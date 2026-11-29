@@ -16,6 +16,16 @@ export function bitNum(k: string) {
 export const hasBit = (flags: bigint | number | string, k: string) => (BigInt(flags) >> BigInt(bitNum(k)) & 1n) === 1n
 export const setBit = (flags: bigint | number | string, k: string, on = true) => on ? BigInt(flags) | bitMask(k) : BigInt(flags) & ~bitMask(k)
 
+// users.risks bits: the bit number is the index in K_ACCT_RISKS (names before the colons)
+export const K_ACCT_RISKS = 'adminOk:-0.3,trusted:-4,UNUSED:-3,hasBank:-3,geography:4,cashCo:2,new:5,moves:3,rents:10,badConx:2,homeCo:20,shady:3,miser:5,UNUSED2:1,addrOff:5,ssnOff:1,dobOff:4,poBox:5,fishy:2,moreIn:2,moreOut:2,bigDay:1,bigWeek:1,big7Week:1,bigYear:2'
+export const RISKS = K_ACCT_RISKS.split(',').map(s => s.split(':')[0])
+export function riskNum(k: string) {
+  const i = RISKS.indexOf(k)
+  if (i < 0) throw new Error(`unknown risk bit: ${k}`)
+  return i
+}
+export const hasRisk = (risks: bigint | number | string, k: string) => (BigInt(risks) >> BigInt(riskNum(k)) & 1n) === 1n
+
 // Membership steps: the bit number in users.steps is the index; a "name:url" entry names a non-default page
 export const S_ALL = 'signup:signup, verifyemail, verifyid, ssn, fund, contact, agree:community/agreement, donate:community/donate, invite:community/invite, proxies, preferences, company, photo, discount:community/discount, backing, stepup:community/stepup, crumbs:community/crumbs, work, partnersteptwo, partnerend, food, wantsPrint, printed'
 const STEP_ITEMS = w(S_ALL).map(s => s.split(':'))
@@ -45,6 +55,10 @@ export const DATA_FLDS = w('legalName shortName newAccount by calling wants gift
 export const PSECURE_FLDS = w('phone email')
 export const VSECURE_FLDS = w('federalId dob bankAccount altId')
 export const SECURE_FLDS = w('pw2 vKeyPw ssnData address postalAddr faxetc emailCode cardCode cardCode2 pin question answer idProof oneTimePass last4bank yob')
+export const R_MONEY_FLDS = 'balance rewards floor giftPot committed'
+export const R_HIDE_CHANGES = w(R_MONEY_FLDS + ' pw2 vKeyPw ssnData changes init login access activated data secure vsecure stepsDone steps stepsLeft lastiCode pass oneTimePass notes picture photo thumb trust risk risks stats getAppData appData special last4bank lastip tickle payrollStart payrollEnd wentNeg') // fields whose changes are not logged
+export const REL_FLAGS = w('employee owner customer autopay r4 r5 r6 draw')
+export const REL_FLDS = w('main other otherNum permission code')
 export const CO_FLDS = w('coType website logo description shortDesc selling coFlags gross zips employees payrollStart payrollEnd staleNudge contact contactTitle mission activities checksIn checksOut founded target targetStart giftThanks')
 
 export const NOTICE_DFTS = 'offer:d,need:d,tip:w,in:i,out:i,misc:d'
