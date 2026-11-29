@@ -4,11 +4,10 @@
 //
 // Differences from PHP, all deliberate:
 // - n2a and a2n handle bases up to 36 (PHP's base 62 has a digit-table quirk we do not copy)
-// - asciiOnly follows glibc iconv ASCII//TRANSLIT as measured on a developer machine (C.UTF-8) for Latin-1 and
-//   Latin Extended-A (U+00A0-U+017F: accents, ligatures, common symbols). Beyond that range node gives "?" (so
-//   shortName drops the character) where glibc gives letters: hooked and barred letters of Latin Extended-B,
-//   currency signs, vulgar fractions, letterlike symbols. The server's locale could also translate some
-//   characters differently (a German locale turns umlauts into "ae" style pairs).
+// - asciiOnly follows glibc iconv ASCII//TRANSLIT in the C locale, which the PHP app sets in boot.inc (the same
+//   on the dev machine, test and members, checked 2026-11-29). Matches PHP for the Unicode ranges the test sweeps
+//   (U+00A0 to U+FFEF in 8 blocks); other blocks are unchecked. Accented letters become "?" there, so shortName
+//   drops them (an accented "Jose" gives "jos").
 
 import { randomBytes, createHash } from 'node:crypto'
 
@@ -66,20 +65,25 @@ export function qidUid(qid: string): number {
   return 1 + R_REGION_MAX * a2n(qid.slice(0, r)) + a2n(qid.slice(r))
 }
 
-// glibc ASCII//TRANSLIT results that Unicode decomposition does not give
+// glibc C-locale ASCII//TRANSLIT results that Unicode compatibility decomposition does not give
 const TRANSLIT: Record<string, string> = {
-  '\u00df': 'ss', '\u00c6': 'AE', '\u00e6': 'ae', '\u0152': 'OE', '\u0153': 'oe', '\u00d8': 'O', '\u00f8': 'o', '\u0141': 'L', '\u0142': 'l',
-  '\u0110': 'D', '\u0111': 'd', '\u00d0': 'D', '\u00f0': 'd', '\u00de': 'TH', '\u00fe': 'th', '\u0131': 'i', '\u20ac': 'EUR',
-  '\u00a2': 'c', '\u00a3': 'GBP', '\u00a5': 'JPY', '\u00a9': '(C)', '\u00ae': '(R)', '\u00b5': 'u', '\u00bc': ' 1/4', '\u00bd': ' 1/2', '\u00be': ' 3/4', '\u00d7': 'x', '\u0126': 'H', '\u0127': 'h', '\u0138': 'q', '\u013f': 'L', '\u0140': 'l', '\u0149': "'n", '\u014a': 'N', '\u014b': 'n', '\u0166': 'T', '\u0167': 't',
+  '\u00df': 'ss', '\u00c6': 'AE', '\u00e6': 'ae', '\u0152': 'OE', '\u0153': 'oe', '\u20ac': 'EUR', '\u00a9': '(C)', '\u00ae': '(R)',
+  '\u00b5': 'u', '\u00d7': 'x', '\u0149': "'n", '\u2022': 'o', '\u02cd': '_', '\u20a1': 'c', '\u20b9': 'INR', '\u2126': 'ohm', '\u212e': 'e',
 }
 
-/** Text with every non-ASCII character replaced by its closest ASCII form, or "?". */
+// decomposable, but glibc's C locale does not translate them: superscripts, subscripts, modifier letters, a few symbols
+const NO_XLAT = /[\u00aa\u00b2\u00b3\u00b9\u00ba\u02b0-\u02ff\u2070-\u209f\u2120\u212a\u213b\ufb05]/
+const FRACTION = /[\u00bc-\u00be\u2153-\u215f]/ // glibc writes them with a space and a plain slash
+
+/**
+ * Text with every non-ASCII character replaced by its closest ASCII form, or "?". Accented letters become "?",
+ * as in PHP's iconv under the C locale the app runs in, so shortName drops them (jose with an accent gives "jos").
+ */
 export function asciiOnly(s: string): string {
   let out = ''
   for (const ch of s.toWellFormed()) {
-    if (ch < '\u0080') { out += ch; continue }
-    const d = ch.normalize('NFKD').replace(/\p{M}/gu, '')
-    out += TRANSLIT[ch] ?? (d && /^[\x00-\x7f]*$/.test(d) ? d : '?')
+    const d = ch.normalize('NFKD')
+    out += ch < '\u0080' ? ch : TRANSLIT[ch] ?? (FRACTION.test(ch) ? ' ' + d.replace('\u2044', '/') : /^[\x00-\x7f]+$/.test(d) && !NO_XLAT.test(ch) ? d : '?')
   }
   return out
 }

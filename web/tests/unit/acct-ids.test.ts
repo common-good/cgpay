@@ -43,11 +43,11 @@ describe('shortName and friends against PHP', () => {
   })
 })
 
-describe('asciiOnly against the PHP machine\'s iconv', () => {
+describe('asciiOnly against PHP iconv in the C locale', () => {
   const { diff, locale } = fx.translit
-  it(`gives shortName("a<char>b") as PHP does for U+00A0-U+017F (PHP locale ${locale}; other ranges are not matched, see acct-ids.ts)`, () => {
+  it(`gives shortName("a<char>b") as PHP does over ${fx.translit.ranges.length} Unicode ranges (U+00A0 up to U+FFEF, PHP locale ${locale})`, () => {
     const bad: string[] = []
-    for (const [a, b] of [[0xa0, 0x17f]]) for (let c = a; c <= b; c++) {
+    for (const [a, b] of fx.translit.ranges) for (let c = a; c <= b; c++) {
       const want = diff[c.toString(16)] ?? 'ab'
       const got = shortName('a' + String.fromCodePoint(c) + 'b')
       if (got !== want) bad.push(`U+${c.toString(16)} want ${want} got ${got}`)

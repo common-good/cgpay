@@ -32,6 +32,7 @@ function test() {return FALSE;}
 function just($these, $info) {return array_intersect_key($info, array_flip(explode(' ', $these)));}
 function ray($s) {return explode(' ', $s);}
 $TAKEN = [];
+setlocale(LC_ALL, 'C'); // boot.inc does this for every request; it makes iconv TRANSLIT drop accented letters (e-acute becomes ?)
 
 eval("namespace CG\\DB; function exists(\$table, \$where, \$subs) {global \$TAKEN; return in_array(\$subs['name'], \$TAKEN);}");
 eval("namespace CG\\Util; use CG\\Util as u;
@@ -77,7 +78,7 @@ foreach ([
   $out['uniqueName'][] = ['fullName' => $fullName, 'info' => (object) $info, 'taken' => $taken, 'now' => now(), 'out' => CG\uniqueName($fullName, $info)];
 }
 
-// iconv ASCII//TRANSLIT depends on the machine's locale; record what this machine does so the test shows drift.
+// iconv ASCII//TRANSLIT depends on the locale, here the C locale the app runs in; same results on the dev machine, test and members.
 // For each code point in these ranges, the shortName of "a<char>b" (when it is not just "ab").
 $ranges = [[0xA0, 0x24F], [0x2B0, 0x2FF], [0x1E00, 0x1EFF], [0x2000, 0x20CF], [0x2100, 0x218F], [0x2460, 0x24FF], [0xFB00, 0xFB06], [0xFF00, 0xFFEF]];
 $tr = [];
