@@ -1,6 +1,6 @@
 <?php
 // Writes phpser.json: values serialized by PHP's own serialize(), for tests/unit/phpser.test.ts.
-// Run: php gen-phpser.php   (plain PHP, no cgmembers code needed)
+// Run: php gen-phpser.php > phpser.json   (plain PHP, no cgmembers code needed)
 // Case fields: name, ser (PHP's output), value (json_encode of the PHP value), and optionally
 //   float: the value is a PHP float with an integral value (JSON loses that), so node writes a PhpFloat
 //   special: NAN, INF or -INF (no JSON form)    bigint: an int outside +-2^53 as a string
@@ -70,6 +70,4 @@ foreach ($cases as $c) {
   if (isset($row['bigint'])) $row['value'] = null;
   $out[] = $row;
 }
-$f = __DIR__ . '/phpser.json';
-file_put_contents($f, json_encode($out, JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n");
-echo "wrote $f (" . count($out) . " cases, PHP " . PHP_VERSION . ")\n";
+echo json_encode(['note' => 'made by gen-phpser.php with PHP ' . PHP_VERSION . ': serialize() of the listed values', 'cases' => $out], JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n";

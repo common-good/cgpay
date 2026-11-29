@@ -1,11 +1,11 @@
 <?php
 // Writes passhash.json: Drupal $S$ hashes made by cgmembers' own includes/password.inc, for
 // tests/unit/drupal-password.test.ts. The passwords are throwaway test values.
-// Run: php gen-passhash.php [path/to/cgmembers-frame]   (default: $CG_DIR or ~/cg)
+// Run: php gen-passhash.php [path/to/cgmembers-frame] > passhash.json   (default: the sibling checkout ~/cg)
 
-$cg = $argv[1] ?? getenv('CG_DIR') ?: getenv('HOME') . '/cg';
+$cg = $argv[1] ?? dirname(__DIR__, 5) . '/cg';
 function variable_get($n, $d = NULL) {return $d;}
-function drupal_random_bytes($n) {return random_bytes($n);}
+function drupal_random_bytes($n) {static $i = 0; return substr(hash('sha256', 'passhash fixture ' . $i++, TRUE), 0, $n);} // fixed salts: reruns give the same file
 require "$cg/cgmembers/includes/password.inc";
 
 $itoa = './0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -20,11 +20,9 @@ foreach ([
 $over = _password_crypt('sha512', str_repeat('x', 513), '$S$Dabcdefgh');
 if ($over !== FALSE) throw new Exception('513 bytes should be refused');
 
-// the real entry point, with a random salt: node must accept these
+// the real entry point (its salt comes from the stub above): node must accept these
 $real = [];
 foreach (['k', "caf\u{e9} 123", 'another throwaway'] as $pw) $real[] = ['password' => $pw, 'hash' => user_hash_password($pw)];
 foreach ($real as $r) if (!user_check_password($r['password'], (object) ['pass' => $r['hash']])) throw new Exception('PHP rejects its own hash');
 
-$f = __DIR__ . '/passhash.json';
-file_put_contents($f, json_encode(['fixed' => $rows, 'random' => $real], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n");
-echo "wrote $f\n";
+echo json_encode(['note' => 'made by gen-passhash.php with includes/password.inc, PHP ' . PHP_VERSION, 'fixed' => $rows, 'random' => $real], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n";

@@ -1,4 +1,5 @@
 {
+    "note": "made by gen-passhash.php with includes/password.inc, PHP 8.2.35",
     "fixed": [
         {
             "password": "k",
@@ -44,15 +45,15 @@
     "random": [
         {
             "password": "k",
-            "hash": "$S$DB.7LBeWCxWeL7exhTgZmS8e.VrZGcuUwU7V5igv4hblM/xbodTA"
+            "hash": "$S$DSZ9AhWddUvB0gxU7veVDUnJLWptrSbWE6NrNOYxY5TqgkqypC1u"
         },
         {
             "password": "caf\u00e9 123",
-            "hash": "$S$DDm7ecvXPKUeX0k92GnK7NRkjvF9VkZQGWisBCCqjd/n9skr3EZk"
+            "hash": "$S$DYREnJWIvUW8FT0Kuuvv7s0F9pdMqEdYvWQ1lp1APtHhx6UkAyky"
         },
         {
             "password": "another throwaway",
-            "hash": "$S$DRpPGe2RB9l7G8rJCxzNvAefS6UZraTAMVcEfVnphxEnCHM7X/nj"
+            "hash": "$S$DL1wNP6/yuJGXvUrL2c1/rcesJh/VIfB9BMWx5//2pce86HcbIJZ"
         }
     ]
 }

@@ -4,7 +4,7 @@ import { serialize, unserialize, PhpFloat, type PhpVal } from '../../src/lib/ser
 
 // Fixtures: PHP's own serialize() output (tests/fixtures/php/gen-phpser.php).
 type Case = { name: string; ser: string; value: PhpVal; float?: boolean; special?: string; bigint?: string; oneWay?: boolean }
-const cases: Case[] = JSON.parse(readFileSync(new URL('../fixtures/php/phpser.json', import.meta.url), 'utf8'))
+const cases: Case[] = JSON.parse(readFileSync(new URL('../fixtures/php/phpser.json', import.meta.url), 'utf8')).cases
 
 const intLike = (n: number) => Number.isSafeInteger(n) || Object.is(n, -0)
 const want = (c: Case): PhpVal => (c.float && intLike(c.value as number) ? new PhpFloat(c.value as number) : c.special ? { NAN: NaN, INF: Infinity, '-INF': -Infinity }[c.special]! : c.bigint ? BigInt(c.bigint) : c.value)
