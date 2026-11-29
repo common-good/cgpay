@@ -32,7 +32,7 @@ describe('hashPassword', () => {
   })
   it('refuses a password over 512 bytes, as PHP does', () => {
     expect(() => hashPassword('x'.repeat(513))).toThrow()
-    expect(() => hashPassword('é'.repeat(257))).toThrow() // 514 bytes
+    expect(() => hashPassword('\u00e9'.repeat(257))).toThrow() // 514 bytes
     expect(() => hashPassword('x'.repeat(512), '$S$7abcdefgh')).not.toThrow()
   })
   it('refuses a setting that is not a $S$ setting', () => {
@@ -47,7 +47,7 @@ const havePhp = (() => { try { execFileSync('php', ['-v'], { stdio: 'ignore' });
 
 describe.skipIf(!havePhp)('hashPassword accepted by PHP', () => {
   it("PHP's user_check_password accepts node's random-salt hashes at the default cost", () => {
-    const rows = ['k', 'café \u{1F600}', 'quote"s;and\\back', 'x'.repeat(512)].map(password => ({ password, hash: hashPassword(password) }))
+    const rows = ['k', 'caf\u00e9 \u{1F600}', 'quote"s;and\\back', 'x'.repeat(512)].map(password => ({ password, hash: hashPassword(password) }))
     const bad = [{ password: 'wrong', hash: rows[0].hash }]
     const out = execFileSync('php', [`${__dirname}/../fixtures/php/check-passhash.php`, cg], { input: JSON.stringify([...rows, ...bad]), encoding: 'utf8' })
     expect(JSON.parse(out)).toEqual([true, true, true, true, false])
