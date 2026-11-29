@@ -1,0 +1,330 @@
+[
+    {
+        "name": "null",
+        "ser": "N;",
+        "value": null
+    },
+    {
+        "name": "true",
+        "ser": "b:1;",
+        "value": true
+    },
+    {
+        "name": "false",
+        "ser": "b:0;",
+        "value": false
+    },
+    {
+        "name": "int zero",
+        "ser": "i:0;",
+        "value": 0
+    },
+    {
+        "name": "int negative",
+        "ser": "i:-5;",
+        "value": -5
+    },
+    {
+        "name": "int",
+        "ser": "i:42;",
+        "value": 42
+    },
+    {
+        "name": "int safe max",
+        "ser": "i:9007199254740991;",
+        "value": 9007199254740991
+    },
+    {
+        "name": "int 64-bit max",
+        "ser": "i:9223372036854775807;",
+        "value": null,
+        "bigint": "9223372036854775807"
+    },
+    {
+        "name": "int 64-bit min",
+        "ser": "i:-9223372036854775808;",
+        "value": null,
+        "bigint": "-9223372036854775808"
+    },
+    {
+        "name": "float 0.1",
+        "ser": "d:0.1;",
+        "value": 0.1
+    },
+    {
+        "name": "float 1.5",
+        "ser": "d:1.5;",
+        "value": 1.5
+    },
+    {
+        "name": "float negative",
+        "ser": "d:-2.25;",
+        "value": -2.25
+    },
+    {
+        "name": "float long",
+        "ser": "d:0.30000000000000004;",
+        "value": 0.30000000000000004
+    },
+    {
+        "name": "float 3.14159",
+        "ser": "d:3.14159;",
+        "value": 3.14159
+    },
+    {
+        "name": "float integral",
+        "ser": "d:100;",
+        "value": 100.0,
+        "float": true
+    },
+    {
+        "name": "float negative zero",
+        "ser": "d:-0;",
+        "value": -0.0,
+        "float": true
+    },
+    {
+        "name": "float 1e-4",
+        "ser": "d:0.0001;",
+        "value": 0.0001
+    },
+    {
+        "name": "float 1.5e-5",
+        "ser": "d:1.5E-5;",
+        "value": 1.5e-5
+    },
+    {
+        "name": "float 1e-5",
+        "ser": "d:1.0E-5;",
+        "value": 1.0e-5
+    },
+    {
+        "name": "float 1e16 integral",
+        "ser": "d:10000000000000000;",
+        "value": 10000000000000000.0,
+        "float": true
+    },
+    {
+        "name": "float 1e17 integral",
+        "ser": "d:1.0E+17;",
+        "value": 1.0e+17,
+        "float": true
+    },
+    {
+        "name": "float 1e25",
+        "ser": "d:1.0E+25;",
+        "value": 1.0e+25,
+        "float": true
+    },
+    {
+        "name": "float 1.2345678901234568e17",
+        "ser": "d:1.2345678901234568E+17;",
+        "value": 1.2345678901234568e+17,
+        "float": true
+    },
+    {
+        "name": "float 1.5e300",
+        "ser": "d:1.5E+300;",
+        "value": 1.5e+300
+    },
+    {
+        "name": "float 1e-300",
+        "ser": "d:1.0E-300;",
+        "value": 1.0e-300
+    },
+    {
+        "name": "float NAN",
+        "ser": "d:NAN;",
+        "value": null,
+        "special": "NAN"
+    },
+    {
+        "name": "float INF",
+        "ser": "d:INF;",
+        "value": null,
+        "special": "INF"
+    },
+    {
+        "name": "float -INF",
+        "ser": "d:-INF;",
+        "value": null,
+        "special": "-INF"
+    },
+    {
+        "name": "string empty",
+        "ser": "s:0:\"\";",
+        "value": ""
+    },
+    {
+        "name": "string ascii",
+        "ser": "s:3:\"abc\";",
+        "value": "abc"
+    },
+    {
+        "name": "string accent",
+        "ser": "s:5:\"caf\u00e9\";",
+        "value": "caf\u00e9"
+    },
+    {
+        "name": "string cjk",
+        "ser": "s:6:\"\u4e2d\u6587\";",
+        "value": "\u4e2d\u6587"
+    },
+    {
+        "name": "string emoji",
+        "ser": "s:6:\"x\ud83d\ude00y\";",
+        "value": "x\ud83d\ude00y"
+    },
+    {
+        "name": "string quotes and syntax",
+        "ser": "s:13:\"a\"b;s:1:\"x\";}\";",
+        "value": "a\"b;s:1:\"x\";}"
+    },
+    {
+        "name": "string newline and tab",
+        "ser": "s:15:\"line1\nline2\ttab\";",
+        "value": "line1\nline2\ttab"
+    },
+    {
+        "name": "string number-like",
+        "ser": "s:2:\"12\";",
+        "value": "12"
+    },
+    {
+        "name": "array empty",
+        "ser": "a:0:{}",
+        "value": []
+    },
+    {
+        "name": "list ints",
+        "ser": "a:3:{i:0;i:1;i:1;i:2;i:2;i:3;}",
+        "value": [
+            1,
+            2,
+            3
+        ]
+    },
+    {
+        "name": "list mixed",
+        "ser": "a:6:{i:0;i:1;i:1;s:3:\"two\";i:2;N;i:3;b:1;i:4;d:4.5;i:5;a:1:{i:0;s:1:\"x\";}}",
+        "value": [
+            1,
+            "two",
+            null,
+            true,
+            4.5,
+            [
+                "x"
+            ]
+        ]
+    },
+    {
+        "name": "assoc",
+        "ser": "a:3:{s:4:\"task\";s:6:\"person\";s:9:\"stepsLeft\";a:3:{i:0;s:6:\"signup\";i:1;s:5:\"agree\";i:2;s:7:\"contact\";}s:9:\"legalName\";s:10:\"Zo\u00eb \u00dcnal\";}",
+        "value": {
+            "task": "person",
+            "stepsLeft": [
+                "signup",
+                "agree",
+                "contact"
+            ],
+            "legalName": "Zo\u00eb \u00dcnal"
+        }
+    },
+    {
+        "name": "assoc nested",
+        "ser": "a:2:{s:1:\"a\";a:1:{s:1:\"b\";a:1:{s:1:\"c\";a:1:{s:1:\"d\";i:1;}}}s:1:\"e\";a:0:{}}",
+        "value": {
+            "a": {
+                "b": {
+                    "c": {
+                        "d": 1
+                    }
+                }
+            },
+            "e": []
+        }
+    },
+    {
+        "name": "assoc int-like string keys",
+        "ser": "a:2:{i:5;s:4:\"five\";i:12;s:6:\"twelve\";}",
+        "value": {
+            "5": "five",
+            "12": "twelve"
+        }
+    },
+    {
+        "name": "assoc non-sequential int keys",
+        "ser": "a:2:{i:3;s:1:\"a\";i:7;s:1:\"b\";}",
+        "value": {
+            "3": "a",
+            "7": "b"
+        }
+    },
+    {
+        "name": "list starting at 1",
+        "ser": "a:2:{i:1;s:1:\"a\";i:2;s:1:\"b\";}",
+        "value": {
+            "1": "a",
+            "2": "b"
+        }
+    },
+    {
+        "name": "assoc key zero-padded stays string",
+        "ser": "a:2:{s:3:\"007\";s:4:\"bond\";s:2:\"-0\";s:1:\"z\";}",
+        "value": {
+            "007": "bond",
+            "-0": "z"
+        }
+    },
+    {
+        "name": "assoc negative int key",
+        "ser": "a:2:{i:-3;s:3:\"neg\";i:-1;s:3:\"one\";}",
+        "value": {
+            "-3": "neg",
+            "-1": "one"
+        }
+    },
+    {
+        "name": "assoc mixed key order",
+        "ser": "a:2:{s:1:\"a\";i:1;i:0;i:2;}",
+        "value": {
+            "a": 1,
+            "0": 2
+        },
+        "oneWay": true
+    },
+    {
+        "name": "assoc empty-string key",
+        "ser": "a:1:{s:0:\"\";s:5:\"blank\";}",
+        "value": {
+            "": "blank"
+        }
+    },
+    {
+        "name": "assoc proto key",
+        "ser": "a:2:{s:9:\"__proto__\";s:1:\"p\";s:1:\"x\";i:1;}",
+        "value": {
+            "__proto__": "p",
+            "x": 1
+        }
+    },
+    {
+        "name": "secure-like",
+        "ser": "a:5:{s:3:\"ssn\";s:11:\"123-45-6789\";s:3:\"dob\";i:631152000;s:3:\"fid\";a:2:{s:4:\"type\";s:3:\"ssn\";s:5:\"last4\";s:4:\"6789\";}s:6:\"answer\";s:5:\"caf\u00e9\";s:5:\"flags\";a:3:{i:0;b:1;i:1;b:0;i:2;N;}}",
+        "value": {
+            "ssn": "123-45-6789",
+            "dob": 631152000,
+            "fid": {
+                "type": "ssn",
+                "last4": "6789"
+            },
+            "answer": "caf\u00e9",
+            "flags": [
+                true,
+                false,
+                null
+            ]
+        }
+    }
+]
