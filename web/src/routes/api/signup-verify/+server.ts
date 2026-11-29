@@ -74,7 +74,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
         'content-type': 'application/json',
         'x-cg-internal-token': secret
       },
-      body: JSON.stringify({ uid, qid, code, newPassword })
+      body: JSON.stringify({ uid, qid, code, newPassword, ip }) // ip: PHP counts wrong codes per member address, not per server
     })
   } catch (e) {
     console.error('[signup-verify] PHP network error:', e)
