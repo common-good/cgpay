@@ -15,7 +15,7 @@ import { serialize, unserialize, type PhpVal } from './phpser'
 export class AcctError extends Error {}
 export type Conn = PoolConnection
 export type Data = { [k: string]: PhpVal }
-export type Acct = { uid: number; flags: bigint; steps: bigint; risks: bigint; floor: number; activated: number; state: string; data: Data }
+export type Acct = { uid: number; flags: bigint; steps: bigint; risks: bigint; floor: number; activated: number; state: string; fullName: string; data: Data }
 
 /** Run f in a transaction (commit when it returns, roll back when it throws). */
 export async function inTx<T>(f: (c: Conn) => Promise<T>): Promise<T> {
@@ -46,9 +46,9 @@ function parseData(s: string | null): Data {
 /** The account as the views show it (no lock); undefined if there is none. */
 export async function getAcct(uid: number): Promise<Acct | undefined> {
   const [[r]] = await pool.query<RowDataPacket[]>(
-    `SELECT CAST(a.flags AS CHAR) flags, CAST(a.steps AS CHAR) steps, CAST(a.risks AS CHAR) risks, a.floor, a.activated, a.data, s.abbreviation state
+    `SELECT CAST(a.flags AS CHAR) flags, CAST(a.steps AS CHAR) steps, CAST(a.risks AS CHAR) risks, a.floor, a.activated, a.data, s.abbreviation state, p.fullName
      FROM accounts a LEFT JOIN upeople p ON p.id = a.id LEFT JOIN r_states s ON s.id = p.state WHERE a.id = ?`, [uid])
-  return r && { uid, flags: BigInt(r.flags), steps: BigInt(r.steps), risks: BigInt(r.risks), floor: Number(r.floor), activated: Number(r.activated), state: r.state ?? '', data: parseData(r.data) }
+  return r && { uid, flags: BigInt(r.flags), steps: BigInt(r.steps), risks: BigInt(r.risks), floor: Number(r.floor), activated: Number(r.activated), state: r.state ?? '', fullName: r.fullName ?? '', data: parseData(r.data) }
 }
 
 async function lock(c: Conn, uid: number) {

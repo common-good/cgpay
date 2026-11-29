@@ -109,6 +109,8 @@ describe.skipIf(!have)('cg-defs module matches PHP defs.inc', () => {
     for (const k of ['DATA_FLDS', 'PSECURE_FLDS', 'VSECURE_FLDS', 'SECURE_FLDS', 'CO_FLDS', 'R_HIDE_CHANGES', 'REL_FLAGS', 'REL_FLDS'] as const) {
       expect(D[k], k).toEqual(words(php[k]))
     }
+    expect(D.CGF_LEGALNAME).toBe(php.CGF_LEGALNAME)
+    expect(D.CGF_POSTALADDR).toBe(php.CGF_POSTALADDR)
     expect(D.R_MONEY_FLDS).toBe(php.R_MONEY_FLDS)
     expect(D.NOTICE_DFTS).toBe(php.NOTICE_DFTS)
     expect(D.NOTICE_DFTS_CTTY).toBe(php.NOTICE_DFTS_CTTY)

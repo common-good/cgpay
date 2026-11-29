@@ -64,3 +64,7 @@ export const CO_FLDS = w('coType website logo description shortDesc selling coFl
 export const NOTICE_DFTS = 'offer:d,need:d,tip:w,in:i,out:i,misc:d'
 export const NOTICE_DFTS_CTTY = 'offer:n,need:n,tip:n,in:d,out:d,misc:d'
 export const R_REGION_MAX = 3000000000
+
+// The legal entity and its mailing address, printed on the electronic-statements disclaimer
+export const CGF_LEGALNAME = 'Society to Benefit Everyone, Inc.'
+export const CGF_POSTALADDR = 'PO Box 21, Ashfield, MA 01330'
