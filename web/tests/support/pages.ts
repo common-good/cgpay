@@ -64,6 +64,7 @@ export default {
     const req = app.page.request, a = acct(app.who), uid = uidOf(as)
     if (!app.appToken) app.appToken = (await (await req.post('/api/app/signin', { data: { identifier: a.fullName, password: a.password, label: 'test' } })).json()).token
     if (!app.appToken) throw new Error(`in the store app: signing the app in as "${app.who}" gave no token`)
+    app.vars.set('token', app.appToken)
     const m = await (await req.post('/api/app/device', { data: { token: app.appToken } })).json()
     const device = m.accounts?.find((x: { uid: number }) => x.uid === uid)?.device
     if (!device) throw new Error(`in the store app: "${app.who}" cannot use the app for "${as}"`)
