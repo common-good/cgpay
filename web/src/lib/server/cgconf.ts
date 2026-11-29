@@ -1,0 +1,55 @@
+// The few values node needs from PHP's config.json (cgmembers-frame config/config.json).
+// Only the named keys are kept; the rest of the file (V and R keys, privk, other secrets) is dropped
+// as soon as it is parsed. Never log or return these values.
+
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { dev } from '$app/environment'
+import { env } from '$env/dynamic/private'
+
+export const CRY_TYPES = ['C', 'H', 'P', 'S'] as const
+export type CryType = (typeof CRY_TYPES)[number]
+export type CryHow = { hows: string[]; pw: Buffer; iv: Buffer }
+
+let hows: Record<CryType, CryHow> | null = null
+
+// Path to config.json: CG_CONFIG_PATH, or (dev only) the sibling cgmembers-frame checkout.
+function confPath() {
+  if (env.CG_CONFIG_PATH) return env.CG_CONFIG_PATH
+  if (dev) return resolve(process.cwd(), '../../cg/config/config.json')
+  throw new Error('CG_CONFIG_PATH is not set')
+}
+
+function load() {
+  const path = confPath()
+  let conf
+  try { conf = JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error('cannot read config.json at CG_CONFIG_PATH') }
+  setCryConf(conf?.db?.encryption)
+}
+
+/**
+ * Keep the C, H, P and S entries of a db.encryption object ([steps, pw, iv], pw and iv in base64) and nothing else.
+ * PHP lets an entry refer to another type's entry by its letter (see u\cry); that works here only among these four.
+ * Called by load(), and directly by tests and tools that bring their own keys.
+ */
+export function setCryConf(enc: Record<string, unknown>) {
+  const at = (t: string, i: number) => (enc?.[t] as unknown[] | undefined)?.[i]
+  const raw = (t: string, i: number) => {
+    const v = at(t, i)
+    if (typeof v !== 'string' || !enc[v]) return v
+    if (!(CRY_TYPES as readonly string[]).includes(v)) throw new Error(`config.json db.encryption.${t} refers to ${v}`)
+    return at(v, i)
+  }
+  const res = {} as Record<CryType, CryHow>
+  for (const t of CRY_TYPES) {
+    const [h, pw, iv] = [0, 1, 2].map(i => raw(t, i))
+    if (![h, pw, iv].every(v => typeof v === 'string' && v)) throw new Error(`config.json db.encryption.${t} is missing or malformed`)
+    res[t] = { hows: (h as string).split(' '), pw: Buffer.from(pw as string, 'base64url'), iv: Buffer.from(iv as string, 'base64url') }
+  }
+  hows = res
+}
+
+export function cryHow(t: CryType): CryHow {
+  if (!hows) load()
+  return hows![t]
+}
