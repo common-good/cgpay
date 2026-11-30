@@ -5,7 +5,7 @@ const query = vi.fn(async (..._a: unknown[]): Promise<unknown> => [[{ id: 4, uid
 const execute = vi.fn(async (..._a: unknown[]) => [{ affectedRows: 2 }])
 vi.mock('../../src/lib/server/db', () => ({ default: { query: (...a: unknown[]) => query(...a), execute: (...a: unknown[]) => execute(...a) } }))
 
-const { revokeToken, sha256 } = await import('../../src/lib/server/app-token')
+const { revokeToken, redeemCode, sha256 } = await import('../../src/lib/server/app-token')
 
 describe('revokeToken', () => {
   beforeEach(() => { query.mockClear(); execute.mockClear() })
@@ -32,5 +32,22 @@ describe('revokeToken', () => {
     query.mockResolvedValueOnce([[]])
     expect(await revokeToken('nope', true, 100)).toBeNull()
     expect(execute).not.toHaveBeenCalled()
+  })
+})
+
+describe('redeemCode', () => {
+  beforeEach(() => { query.mockClear(); execute.mockClear() })
+
+  it('claims the code with one atomic update, then reads who it is for', async () => {
+    query.mockResolvedValueOnce([[{ uid: '9', account: 10, dest: 'dashboard', tokenId: null }]])
+    expect(await redeemCode('c0de', 100)).toEqual({ uid: 9, account: 10, to: 'dashboard', tokenId: 0 })
+    expect(execute).toHaveBeenCalledWith('UPDATE `app_codes` SET `usedAt` = ? WHERE `codeHash` = ? AND `usedAt` IS NULL AND `expires` > ?', [100, sha256('c0de'), 100])
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('FROM app_codes WHERE codeHash = ?'), [sha256('c0de')])
+  })
+
+  it('gives nothing for a code that was used, expired or never existed', async () => {
+    execute.mockResolvedValueOnce([{ affectedRows: 0 }])
+    expect(await redeemCode('nope', 100)).toBeNull()
+    expect(query).not.toHaveBeenCalled()
   })
 })
