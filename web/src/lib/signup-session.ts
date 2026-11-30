@@ -4,7 +4,7 @@
 
 const KEY = 'cgpay.signup'
 
-export type SignupSession = { uid: number; qid: string; code?: string }
+export type SignupSession = { uid: number; qid: string; code?: string; fullName?: string; email?: string } // name and email: words the password must not lean on
 
 export function readSignupSession(): SignupSession | null {
   if (typeof sessionStorage === 'undefined') return null

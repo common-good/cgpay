@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation'
   import Brand from '$lib/components/Brand.svelte'
   import { validatePassword, validatePasswordConfirm } from '$lib/signup-validation'
+  import { pwAvoid } from '$lib/pw-score'
   import { readSignupSession, clearSignupSession } from '$lib/signup-session'
 
   let password = $state('')
@@ -20,8 +21,10 @@
     }
   })
 
+  const avoid = () => { const s = readSignupSession(); return pwAvoid(s?.fullName, s?.email) }
+
   function onPasswordBlur() {
-    passwordError = validatePassword(password)
+    passwordError = validatePassword(password, avoid())
     // Re-check confirm against the new password so a stale "doesn't match" clears.
     if (confirm) confirmError = validatePasswordConfirm(password, confirm)
   }
@@ -33,7 +36,7 @@
   async function submit(e: Event) {
     e.preventDefault()
     submitError = null
-    passwordError = validatePassword(password)
+    passwordError = validatePassword(password, avoid())
     confirmError = validatePasswordConfirm(password, confirm)
     if (passwordError || confirmError) return
 
