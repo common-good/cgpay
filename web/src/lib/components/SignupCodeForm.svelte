@@ -12,7 +12,7 @@
     if (codeError = validateCode(code)) return
     submitting = true
     const session = readSignupSession()
-    writeSignupSession({ uid: session?.uid ?? 0, qid: qid || session?.qid || '', code: code.trim() })
+    writeSignupSession({ ...session, uid: session?.uid ?? 0, qid: qid || session?.qid || '', code: code.trim() })
     await goto('/signup/password')
   }
 </script>
