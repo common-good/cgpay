@@ -307,6 +307,50 @@ Scenario: The home screen's dashboard button opens the live site as the member
   Then on page ""
   And signed in as "Bea"
 
+Scenario: A one-time link opens the live site once, and the code is marked used
+  Given signed in as "Bea"
+  And in the store app
+  When post "app/enter":
+  | token  |
+  | %token |
+  Then count "app_codes" is 1
+  And these "app_codes" rows:
+  | uid | dest      | usedAt |
+  | Bea | dashboard |        |
+
+  When open reply "url"
+  Then on page ""
+  And signed in as "Bea"
+  And these "app_codes" rows:
+  | uid | usedAt |
+  | Bea | !      |
+
+Scenario: A one-time link used a second time opens nothing
+  Given signed in as "Bea"
+  And in the store app
+  And post "app/enter":
+  | token  |
+  | %token |
+  And open reply "url"
+  When open reply "url"
+  Then see "This link has expired. Open it again from the app."
+  And count "app_codes" is 1
+
+Scenario: A one-time link opens nothing after a minute
+  Given signed in as "Bea"
+  And in the store app
+  And post "app/enter":
+  | token  |
+  | %token |
+  And these "app_codes" rows:
+  | uid | expires    |
+  | Bea | %now-1m |
+  When open reply "url"
+  Then see "This link has expired. Open it again from the app."
+  And these "app_codes" rows:
+  | uid | usedAt |
+  | Bea |        |
+
 Rule: The account menu changes the account the app acts for, and can make it the one that comes up after signing in on this phone
 
 Scenario: A member changes account from the dashboard's menu

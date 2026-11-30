@@ -153,6 +153,9 @@ export default {
 
   async onPage(app: App, path: string) { await app.page.goto('/' + path) },
 
+  /** Open the link a reply carried (a field with a whole address, like the one-time link of app/enter). */
+  async openReply(app: App, field: string) { await app.page.goto(String(app.reply?.[field])) },
+
   async onPhpPage(app: App, path: string) { await app.page.goto(`${(process.env.PUBLIC_PHP_BASE_URL ?? 'http://localhost/cg/cgmembers').replace(/\/+$/, '')}/${path}`) },
   async press(app: App, key: string, n = 1) { for (let i = 0; i < n; i++) await app.page.keyboard.press(key) },
 
