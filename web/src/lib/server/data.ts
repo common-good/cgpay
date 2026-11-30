@@ -13,6 +13,11 @@ type Row = Record<string, string | number | null>
 // If it has any, do not add it here; give it its own code.
 // Never add `users`, tx_* or *_all tables. A unit test fails if you do.
 export const ALLOWLIST: Record<string, { ops: Op[]; columns: string[] }> = {
+  // Reviewed: no encrypted columns, no `modified`, not in TRACK_DELETED or DELETED_BY_VIEW, no triggers. Node only signs tokens out; PHP makes and slides them.
+  app_tokens: {
+    ops: ['update'],
+    columns: ['id', 'uid', 'revoked', 'trusted']
+  },
   reset_codes: {
     ops: ['insert', 'update', 'remove'],
     columns: ['id', 'uid', 'codeHash', 'expires', 'tries', 'channel', 'created', 'usedAt']
