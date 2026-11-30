@@ -9,7 +9,7 @@ import appCodes from './app-codes'
 // Data in the test database (through the PHP test endpoint, see test-db.ts) and scenario variables.
 type Rows = Record<string, unknown>[]
 
-const readers: Record<string, (app: App) => Promise<Rows>> = { grants: app => app.testDb.rows('grants'), txs: app => app.testDb.rows('txs'), tx_requests: app => app.testDb.rows('tx_requests'), app_tokens: app => app.testDb.rows('app_tokens'), app_codes: () => appCodes.rows(), reset_codes: () => resetCodes.rows() }
+const readers: Record<string, (app: App) => Promise<Rows>> = { grants: app => app.testDb.rows('grants'), txs: app => app.testDb.rows('txs'), tx_requests: app => app.testDb.rows('tx_requests'), signups: app => app.testDb.signups(), app_tokens: app => app.testDb.rows('app_tokens'), app_codes: () => appCodes.rows(), reset_codes: () => resetCodes.rows() }
 const writers: Record<string, (app: App, rows: Rows) => Promise<unknown>> = {
   users: (app, rows) => app.testDb.update('users', rows), app_tokens: (app, rows) => app.testDb.update('app_tokens', rows), app_codes: (_, rows) => appCodes.update(rows), u_relations: (app, rows) => app.testDb.relate(rows), reset_codes: (app, rows) => resetCodes.insert(rows, app.now),
   txs: (app, rows) => app.testDb.insert('txs', rows), tx_requests: (app, rows) => app.testDb.insert('tx_requests', rows) }
@@ -44,7 +44,7 @@ export default {
     app.vars.set(name, tableData(table, shape, app, { nicknames: false }))
   },
 
-  /** The app has this many records ("txs", "tx_requests", "grants", "app_tokens", "app_codes" and "reset_codes"). */
+  /** The app has this many records ("txs", "tx_requests", "grants", "app_tokens", "app_codes", "reset_codes", and "signups": the accounts made by signing up). */
   async soCount(app: App, name: string, n: number) {
     await settled(async () => {
       const got = (await read(app, name)).length
@@ -52,7 +52,7 @@ export default {
     })
   },
 
-  /** The app has all of these records (and maybe more), comparing only the columns the table lists ("txs", "tx_requests", "grants" and "reset_codes"). */
+  /** The app has all of these records (and maybe more), comparing only the columns the table lists ("txs", "tx_requests", "grants", "reset_codes", and "signups": the accounts made by signing up, see TestDb.signups). */
   async soThese(app: App, name: string, table: { raw(): string[][] }) {
     const want = tableData(table, 'rows', app) as Rows
     await settled(async () => {
