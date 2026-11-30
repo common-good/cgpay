@@ -94,6 +94,7 @@ describe('cgconf', () => {
   it('refuses a malformed entry without showing values', () => {
     expect(() => setCryConf({ ...fx.cryHows, H: ['aes-256-ctr', ''] })).toThrow('db.encryption.H is missing or malformed')
     expect(() => setCryConf({ ...fx.cryHows, S: ['xor', '!!!!', '!!!!'] })).toThrow('db.encryption.S is missing or malformed')
+    expect(() => setCryConf({ ...fx.cryHows, P: [fx.cryHows.P[0], fx.cryHows.P[1], 'NONCE'] })).toThrow('node does not handle a NONCE iv')
   })
 
   it('reads the file at CG_CONFIG_PATH, and says so without the path when it cannot', async () => {
