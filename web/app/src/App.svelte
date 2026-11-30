@@ -11,9 +11,9 @@
   import { store } from './storage'
   import { dropUnused, flush, lastTx, money, oldestWaiting, refusals, undoLast, unqueue, waiting, UNDO_MS, type Last } from './lib/tx'
   import { toDashboard } from './lib/leave'
-  import { enterUrl, keep, refresh, signOut, token, type Signed } from './lib/auth'
+  import { claimCode, enterUrl, keep, movedCode, refresh, signOut, token, type Signed } from './lib/auth'
   import { choose, current, member, several, type Account } from './lib/accounts'
-  import { endOf, isRegister, lock, release, selfServe, sendLock, setOwnerOperated, touch, unlockBy, unlocked, type Scope } from './lib/register'
+  import { endOf, isRegister, lock, release, selfServe, sendLock, setOwnerOperated, setSelfServe, touch, unlockBy, unlocked, type Scope } from './lib/register'
   import { settings, setSetting, type Settings as Sets } from './lib/settings'
   import { cardKind, type Card } from './lib/qr'
   import { isDemo, live, mismatch, switchTo, target } from './lib/env'
@@ -67,6 +67,8 @@
   $effect(() => { if (Capacitor.isNativePlatform()) (register ? KeepAwake.keepAwake() : KeepAwake.allowSleep()).catch(() => {}) }) // a cash register's screen stays on
   let scope = $state<Scope | ''>('') // what a manager's unlock opens ('' while locked)
   let notice = $state(''), unlockError = $state(''), busy = $state(false)
+  let signinMsg = $state('') // why the sign-in screen shows instead of the account a legacy app's link was for
+  const ALREADY = 'This app is already signed in, so the link from the old app was not used.'
   let update = $state<string | null>(null) // the store page for a needed update ('' if none named)
   let clock = $state(0) // minutes the phone's clock is slow (or, negative, fast), when far off
   let stale = $state(false), low = $state(false) // a transaction has waited more than a day to send; the battery is low
@@ -113,6 +115,10 @@
     dropUnused().catch(() => {})
     const hasToken = !!await token()
     signedIn = hasToken
+    if (Capacitor.isNativePlatform()) CapApp.addListener('appUrlOpen', e => { const c = movedCode(e.url); if (c) claim(c) })
+    const moved = hash.get('claim') || (Capacitor.isNativePlatform() ? movedCode((await CapApp.getLaunchUrl())?.url) : '')
+    if (moved && !signedIn) return void await claim(moved)
+    if (moved) notice = ALREADY
     if (!signedIn) return void (screen = 'signin') // no account on the phone: skip the home screen
     // With no credentials yet the screens wait for them; otherwise check in the background, but not when the live site sent us here
     // (it just checked the session, and a late refresh could undo an account the member is choosing now).
@@ -241,6 +247,21 @@
     screen = 'signin'
   }
 
+  /**
+   * A phone that ran the legacy app opened its link (/moved?c=...): sign in with the code, for the legacy app's one account,
+   * starting as it was there: both locks on, and a company's cash register self-serve or owner-operated as before.
+   */
+  async function claim(code: string) {
+    if (signedIn) return void (notice = ALREADY, screen = 'home')
+    const r = await claimCode(code).catch(() => null)
+    if (!r?.data.token) return void (signinMsg = r ? 'That link from the old app has expired or was used already. Sign in with your password.' : 'No connection. Connect to the internet and open the link from the old app again.', screen = 'signin')
+    const { account, mode } = r.data as { account: number, mode?: { selfServe?: boolean, ownerOperated?: boolean } }
+    for (const k of ['lockAccount', 'lockSettings'] as const) await setSetting(k, true)
+    if (mode?.selfServe) await setSelfServe(account, true)
+    if (mode?.ownerOperated) await setOwnerOperated(account, true)
+    await onsignedin(r.data as Signed)
+  }
+
   // A sign-in succeeded: keep the token and accounts, then carry on to what the member came for (the dashboard, unless it was paying or charging).
   async function onsignedin(s: Signed) {
     await keep(s)
@@ -325,7 +346,7 @@
   {#if register && scope && screen && screen !== 'signin'}<ManagerBanner {until} onexit={relock} slim={screen === 'scan'} />{/if}
   {#if screen && screen !== 'home' && screen !== 'signin'}<button class="back" data-testid="btn-back" onclick={back}>Back</button>{/if}
   {#if screen === 'signin'}
-    <Signin {onsignedin} ondemo={s => { to = 'demo'; onswitched(s) }} />
+    <Signin {onsignedin} ondemo={s => { to = 'demo'; onswitched(s) }} msg={signinMsg} />
   {:else if screen === 'unlock'}
     <Unlock onunlocked={passwordIn} />
   {:else if screen === 'accounts'}

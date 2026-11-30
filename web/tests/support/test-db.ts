@@ -4,7 +4,7 @@ import type { APIRequestContext } from '@playwright/test'
 // cgmembers/rcredits/forms/api.inc). It refuses to run on production/stage.
 //
 // Ops: initialize (reset to the default test accounts), update (users table
-// only), insert ("txs" or "tx_requests", between test accounts), rows ("txs", "tx_requests", "grants" or "app_tokens"), signups and clearSignups (accounts made by signing up), mfaOn, passcode, demo. Same protocol the old app's tests used.
+// only), insert ("txs" or "tx_requests", between test accounts), rows ("txs", "tx_requests", "grants", "app_tokens" or "app_migrations"), signups and clearSignups (accounts made by signing up), mfaOn, passcode, demo. Same protocol the old app's tests used.
 const API = (process.env.TEST_API_URL ?? 'http://localhost/cg/cgmembers/api/').replace(/\/?$/, '/')
 
 // Must match the format fixVersion() in cgmembers/rcredits/forms/api.inc accepts.
@@ -55,6 +55,18 @@ export class TestDb {
 
   /** All the test accounts' records in a table ("txs", "tx_requests" or "grants"), in key order. */
   rows(table: string): Promise<Record<string, unknown>[]> { return this.post('rows', { fieldList: '*', table }) }
+
+  /**
+   * The legacy app on a phone signs in (password k) and picks the account with this name, as it did (/api/accounts), then asks to move
+   * to the store app (/api/migrate) with its deviceId, actorId and card code, plus more (selfServe, payOk). Returns the reply: {code, link} or {error}.
+   */
+  async legacyMove(identifier: string, name: string, more: Record<string, string> = {}) {
+    const form = (f: Record<string, string>) => ({ form: { version: API_VERSION, ...f } })
+    const res = await this.request.post(API + 'accounts', form({ identifier, password: 'k' }))
+    const a = ((await res.json().catch(() => ({}))).accounts ?? []).find((a: { name: string }) => a.name === name)
+    if (!a) throw new Error(`legacy app: ${identifier} has no account "${name}" (HTTP ${res.status()})`)
+    return (await this.request.post(API + 'migrate', form({ deviceId: a.deviceId, actorId: a.accountId, cardCode: a.cardCode, ...more }))).json()
+  }
 
   /** The accounts a scenario made by signing up, decoded: email, phone, flags and risks by name, steps and stepsLeft by name, and the emailed one-time code. */
   signups(): Promise<Record<string, unknown>[]> { return this.post('signups') }
