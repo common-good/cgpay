@@ -245,7 +245,7 @@
                   {#each suggestions as p, i}
                     <li role="option" aria-selected={i === suggestIndex} class:active={i === suggestIndex}
                       onmousedown={(e) => { e.preventDefault(); pickSuggestion(p) }}>
-                      <span class="suggest-name">{p.fullName}</span>
+                      <span class="suggest-name" data-testid="suggest-name">{p.fullName}</span>
                       {#if p.city || p.zip}
                         <span class="suggest-meta">{[p.city, p.zip].filter(Boolean).join(' - ')}</span>
                       {/if}
