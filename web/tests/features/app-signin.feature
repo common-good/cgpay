@@ -191,6 +191,51 @@ Scenario: A token signed out on the server signs the app out the next time it op
   | uid | label   | revoked |
   | Bea | web app | !       |
 
+Scenario: Signing out one device leaves it trusted for the passcode
+  Given signed in as "Bea"
+  And in the store app
+  And these "app_tokens" rows:
+  | uid | trusted |
+  | Bea | 1       |
+  When post "app/revoke":
+  | token  |
+  | %token |
+  Then reply row:
+  | http | revoked |
+  | 200  | 1       |
+  And these "app_tokens" rows:
+  | uid | trusted | revoked |
+  | Bea | 1       | !       |
+
+Scenario: Signing out everywhere ends the trust of every device
+  Given signed in as "Bea"
+  And in the store app
+  And these "app_tokens" rows:
+  | uid | trusted |
+  | Bea | 1       |
+  When post "app/revoke":
+  | token  | everywhere |
+  | %token | 1          |
+  Then reply row:
+  | http | revoked |
+  | 200  | 1       |
+  And these "app_tokens" rows:
+  | uid | trusted | revoked |
+  | Bea | 0       | !       |
+
+Scenario: A made-up or signed-out token is refused and changes nothing
+  Given signed in as "Bea"
+  And in the store app
+  When post "app/revoke":
+  | token   |
+  | made-up |
+  Then reply row:
+  | http | error     |
+  | 401  | bad-token |
+  And these "app_tokens" rows:
+  | uid | revoked |
+  | Bea |         |
+
 Rule: A member with transactions still waiting to send is warned before signing out, and can cancel
 
 Scenario: A member cancels signing out

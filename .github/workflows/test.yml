@@ -30,7 +30,11 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix app # the unit tests also cover the store app's code (web/app), which needs its own packages
       - run: npm run check
+      - name: Fetch PHP's defs.inc for the cg-defs drift test
+        run: curl -fsSL -o "$RUNNER_TEMP/defs.inc" https://raw.githubusercontent.com/common-good/cgmembers-frame/develop/cgmembers/rcredits/defs.inc
       - run: npm run test:unit
+        env:
+          CG_DEFS_PATH: ${{ runner.temp }}/defs.inc
 
   e2e:
     name: E2E tests (Playwright)

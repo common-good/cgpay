@@ -54,10 +54,10 @@ export const UNDO_MS = 15 * 60_000
 export type Last = { k: string, tx: Tx, name: string, at: number }
 const lastKey = () => `last:${env()}`
 
-export const keepLast = (k: string, tx: Tx, name: string) => store.set(lastKey(), { k, tx, name, at: Date.now() }).catch(() => {}) // tx: a plain object (a Svelte state proxy cannot be stored)
+export const keepLast = (k: string, tx: Tx, name: string) => store.set(lastKey(), { k, tx, name, at: now() }).catch(() => {}) // tx: a plain object (a Svelte state proxy cannot be stored)
 
 /** The last transaction, while it can still be undone. */
-export async function lastTx() { const l = await store.get<Last>(lastKey()).catch(() => undefined); return l && Date.now() - l.at < UNDO_MS ? l : null }
+export async function lastTx() { const l = await store.get<Last>(lastKey()).catch(() => undefined); return l && now() - l.at < UNDO_MS ? l : null }
 
 /**
  * Undo the last transaction: forget it if it never went out, otherwise queue its reversal, the same transaction with the amount negated,
