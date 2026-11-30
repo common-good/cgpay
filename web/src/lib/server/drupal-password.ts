@@ -4,7 +4,7 @@
 // The upstream Drupal port also handles $P$, $H$, and U$ prefixes; those aren't in use here
 // so we don't carry the code (per William, 2026-07-06).
 
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 
 const ITOA64 = './0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 
@@ -51,6 +51,23 @@ function passwordCryptSha512(password: string, setting: string): string | null {
   const expected = 12 + Math.ceil((8 * hash.length) / 6)
   if (output.length !== expected) return null
   return output.slice(0, 55) // DRUPAL_HASH_LENGTH
+}
+
+const HASH_COUNT_LOG2 = 15 // DRUPAL_HASH_COUNT in cgmembers/includes/password.inc: 2^15 rounds
+
+/** A fresh `$S$` setting: marker, cost, 8 random salt characters (what PHP's _password_generate_salt makes). */
+function newSetting(countLog2 = HASH_COUNT_LOG2): string {
+  return '$S$' + ITOA64[Math.min(30, Math.max(7, countLog2))] + passwordBase64Encode(randomBytes(6), 6)
+}
+
+/**
+ * Hash a password as PHP's user_hash_password does, so PHP accepts it (and checkPassword accepts PHP's).
+ * `setting` (the first 12 chars of a hash) is for tests; leave it out to get a new random salt.
+ */
+export function hashPassword(password: string, setting = newSetting()): string {
+  const h = setting.startsWith('$S$') ? passwordCryptSha512(password, setting) : null
+  if (!h) throw new Error('hashPassword: password or setting not acceptable')
+  return h
 }
 
 /**
