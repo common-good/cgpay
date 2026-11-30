@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation'
   import { env } from '$env/dynamic/public'
   import {
-    validateFullName, validateEmail, validatePhone, validateZip, validateAgreement,
+    validateFullName, validateEmail, validatePhone, validateZip,
     validateSignup, type FieldErrors
   } from '$lib/signup-validation'
   import { writeSignupSession } from '$lib/signup-session'
@@ -21,7 +21,6 @@
   let email = $state('')
   let phone = $state('')
   let zip = $state('')
-  let agreementAccepted = $state(false)
   let outsideUS = $state(false)
   // Country stub: 1228 is PHP's US_COUNTRY_ID. Non-US gets expanded later; for
   // now the "Not in the US?" link just reveals a message that non-US isn't
@@ -67,7 +66,7 @@
   async function submit(e: Event) {
     e.preventDefault()
     submitError = null
-    const input = { fullName, email, phone, zip, country, agreementAccepted }
+    const input = { fullName, email, phone, zip, country }
     const errs = validateSignup(input, !outsideUS)
     fieldErrors = errs
     if (Object.keys(errs).length > 0) return
@@ -192,18 +191,6 @@
         {/if}
       </div>
 
-      <div class="field">
-        <label class="check">
-          <input
-            type="checkbox"
-            data-testid="agreement"
-            bind:checked={agreementAccepted}
-            onblur={() => onBlur('agreementAccepted', validateAgreement(agreementAccepted))}
-          />
-          <span>I agree to the <a class="link" href="/agreement" target="_blank" rel="noopener">Common Good Agreement</a>.</span>
-        </label>
-        {#if fieldErrors.agreementAccepted}<span class="field-err" role="alert">{fieldErrors.agreementAccepted}</span>{/if}
-      </div>
 
       <div class="turnstile" bind:this={turnstileEl}>
         <div class="cf-turnstile" data-sitekey={turnstileSitekey} data-size="flexible"></div>
