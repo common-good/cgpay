@@ -17,6 +17,13 @@ describe('data layer', () => {
     expect(isForbidden('reset_codes')).toBe(false)
   })
 
+  it('lets node only update the sign-out columns of app_tokens', async () => {
+    await update('app_tokens', { revoked: 5, trusted: 0 }, { uid: 1, revoked: null })
+    await expect(insert('app_tokens', { uid: 1 })).rejects.toThrow(/not allowed/)
+    await expect(remove('app_tokens', { id: 1 })).rejects.toThrow(/not allowed/)
+    await expect(update('app_tokens', { tokenHash: 'x' }, { id: 1 })).rejects.toThrow(/column not allowed/)
+  })
+
   it('refuses tables not in the allowlist', async () => {
     await expect(insert('users', { uid: 1 })).rejects.toThrow(DataError)
     await expect(insert('nope', { uid: 1 })).rejects.toThrow(/not allowed/)

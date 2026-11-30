@@ -41,12 +41,16 @@ routes/
   login/                   sign-in page
   grants/                  fiscal-sponsorship grant intake + list
   api/                     server endpoints (JSON)
+    app/                   store app token sign-in: signin, mfa, device, account, enter, unlock, revoke (proxies to PHP /cgpay/*; CORS for the app's origins only)
     login/                 POST /api/login - verifies password, hands off to PHP SSO
     logout/                POST /api/logout - clears the PHP session cookie
     me/                    /api/me/info, /api/me/balance
     grants/                grants CRUD (proxies to PHP)
     people-autocomplete/   grantor typeahead (proxies to PHP)
   preview/                 design previews for review (isolated from real auth)
+  app-enter/               one-time link from the store app: PHP session cookie, then the page
+  app-signout/             store app sign-out: clears the live site's cookie, then back to the app
+  forgot/                  redirect to the password reset page (link on the store app's sign-in screen)
 lib/
   server/                  server-only code
     db.ts                  MySQL pool (`<DB_NAME>_cgpay` user: SELECT everywhere; writes only to allowlisted tables via data.ts, all other writes go via PHP)
@@ -58,7 +62,11 @@ lib/
     php-people.ts          server-to-server client for /cgpay/people-autocomplete
     drive.ts               Google Drive upload for grant agreement PDFs
     rate-limit.ts          in-memory rate limiter for auth endpoints
+    app-api.ts             the /api/app/* proxies (fields passed on, error codes, per-IP limit)
+    app-cors.ts            the store app's origins: CORS for /api/app/*, and where /app-signout may send it back
+    php-login.ts           server-to-server clients for /cgpay/lookup and /cgpay/sso (login, reset, /app-enter)
   components/              shared Svelte components (Brand, etc.)
+    AcctMenu.svelte        the account picture and its menu (change account, settings, sign out); live header and the store app's screens
   assets/                  static assets bundled at build time
 ```
 
@@ -69,6 +77,7 @@ lib/
 - **Login flow:** `/api/login` verifies password against `users.pass` (via `drupal-password.ts`), calls PHP `/cgpay/sso` to create a session, sets the SSO cookie on the browser scoped to the PHP host.
 - **Identity on every request:** `+layout.server.ts` reads the SSO cookie and calls PHP `/cgpay/whoami` to get `{uid, name, sponsored, menu}`. This runs on every full page load (SSR), but client-side navigation reuses the cached layout data unless something invalidates it (see Common gotchas), so a PHP account switch shows up on the next full load.
 - **Sign out:** `/api/logout` clears the SSO cookie.
+- **Store app:** the bundled screens sign in with a revocable token through `/api/app/*` (PHP checks the password, MFA and flood control, and keeps only a hash of the token in `app_tokens`; the app keeps the token in Keychain/Keystore). No cookie between the app and the server. A live page opened from the app gets its cookie session from the token through a one-time link (`/app-enter`). This path does not have the known login gap below.
 
 **No JWT:** endpoints authenticate with the SSO cookie. Use `requireUser(cookies)` (401 when signed out) or `currentUser(cookies)` (null when signed out) from `lib/server/auth.ts`.
 
@@ -114,7 +123,7 @@ Set per environment in `.env` on the deploy target (see [PR #155](https://github
 - `cd web && npm run test:unit` - Vitest unit tests
 - `cd web && npm run test:e2e` - Playwright E2E: runs `bddgen` (compiles Gherkin features), then the plain specs and the Gherkin features. Builds and previews the app itself.
 - `cd web && npm run build` - production build (verifies adapter-node output)
-- Test accounts (non-production PHP side): the standard accounts Abe One, Bea Two, Citre, ... Ida Nine (`.ZPA` ... `.ZPI`), made by `makeTestAccounts()` in cgmembers-frame `admin/admin.inc`. The individual ones have password `k`; the companies (Citre, Gisette) have none. Abe is an administrator. Bea manages Citre (Abe sells for it). Gisette is a fiscally sponsored company, managed by Flo.
+- Test accounts (non-production PHP side): the standard accounts Abe One, Bea Two, Citre, ... Ida Nine (`.ZPA` ... `.ZPI`), made by `makeTestAccounts()` in cgmembers-frame `admin/admin.inc`. The individual ones have password `k`; the companies (Citre, Gisette) have none. Abe is an administrator. Bea manages Citre, its only agent. Gisette is a fiscally sponsored company, managed by Flo.
 
 Always run at least `svelte-check` + `npm run build` before opening a PR.
 
@@ -124,7 +133,7 @@ Plain specs (`web/tests/e2e/`) are being replaced gradually by Gherkin features 
 
 - All steps are one-liners in `tests/steps/steps.ts` that call `t.something` (`tests/support/t.ts`). Run `npm run bddgen` after editing a feature or step.
 - One worker only (shared test DB, in-memory rate limiter). Scenarios must be independent: set up state in fixtures, never rely on a previous scenario.
-- The Gherkin project is skipped in CI: its `testDb` fixture needs the PHP test endpoint (`testops()` in cgmembers-frame `forms/api.inc`, which refuses to run on production or stage).
+- The Gherkin project is skipped in CI: its `testDb` fixture needs the PHP test endpoint (`testops()` in cgmembers-frame `forms/api.inc`, which answers only on a developer's own machine and in the feature tests).
 - Scenarios refer to the standard test accounts by first name (Abe, Bea, Cit, ...). These are the PHP accounts `.ZPA`, `.ZPB`, ... (`NEWZPA`...; the same accounts as the legacy app's `K6...` ids). cgmembers-frame's own features use other uids (`.ZZA`...); in cgpay features always use the names.
 - Write a BDD feature test for every new feature, and for existing functionality you touch.
 - Reuse existing steps as much as possible.
@@ -171,7 +180,17 @@ When you learn durable infra facts (not secret values), propose the edit to the 
 ### Local setup (varies by developer; clone the repos wherever suits you)
 
 - **Windows:** work in WSL mode. Keep both repos in WSL (e.g. `~/cgpay` and `~/cg`) and open them in VS Code through the Remote - WSL extension (the lower left corner should read "WSL: Ubuntu-22.04"), so node, npm, git, PHP and Claude Code all run natively in Ubuntu and files keep LF line endings. Serve cgmembers-frame from WSL with nginx, PHP 8.2-FPM and MariaDB 10.11 (the test server's versions), so the PHP side is reachable at a local URL such as `http://localhost/cg/cgmembers`.
-- **Mac:** TODO (Chris or another Mac developer): document how to run the PHP side locally and where the repos live.
+- **Mac:** keep both repos side by side (e.g. `~/cg` and `~/cgpay`). PHP 8.5 from Homebrew works out of the box; the custom bootstrap in `rcredits/boot.inc` suppresses PHP 8.4+ deprecations. MariaDB 10.11+ from Homebrew with default unix-socket auth. Serve cgmembers-frame with PHP's built-in server from inside `cgmembers/` so `DRUPAL_ROOT = getcwd()` resolves correctly:
+  ```bash
+  cd /path/to/cgmembers-frame/cgmembers
+  php -S localhost:8000 -t . index.php
+  ```
+  First-time DB (matches `config/config.json`'s `cg_user:pass`): create the `cg` database + the user and grant, then from the cgmembers-frame root run `./importdb.sh startup` and `vendor/robmorgan/phinx/bin/phinx migrate -e development -c config/phinx.json`. Known gotcha: `cgmembers/gherkin/test.php` strips the port when it HTTP-fetches the compile endpoint, so a PHP server on port 8000 ends up hitting port 80 (where a Docker container or another dev server often lives) and the recompile step fails. Workaround: CLI-compile the module first, then hit the test endpoint with `compile=0`:
+  ```bash
+  cd cgmembers/gherkin
+  TZ=America/New_York php -d date.timezone=America/New_York compile.php PHP /path/to/cgmembers-frame/cgmembers/rcredits/<module>
+  # Then in a browser: http://localhost:8000/tests?module=rcredits/<module>&feature=<name>&restart=1&compile=0
+  ```
 - Run the dev server from `web/` (`cd web && npm run dev`). Running it from the repo root starts the legacy PWA.
 
 ## People
