@@ -17,6 +17,7 @@ export const test = base.extend<Fixtures>({
     async ({ request }, use) => {
       const db = new TestDb(request)
       await db.initialize()
+      await db.clearSignups()
       await resetCodes.clear()
       await use(db)
     },
