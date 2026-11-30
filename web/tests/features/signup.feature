@@ -28,3 +28,41 @@ Scenario: Empty submit shows a field error on every required field
   And error "Please enter your ZIP code."
   And error "You must agree to continue."
   And on page "signup"
+
+Rule: A visitor opens an account and finishes it from the emailed link
+
+Scenario: A visitor signs up, then sets a password from the emailed link
+  When on page "signup"
+  And input:
+  | fullName        | email                | phone        | zip   |
+  | Zelda Phasezero | zelda.p0@example.com | 413-555-0199 | 01301 |
+  And click "agreement"
+  And click "btn-signup"
+  Then on page "signup/check-email"
+  And these "signups" rows:
+  | fullName        | email                | phone        | flags | risks | steps  | stepsLeft                                                        | signed |
+  | Zelda Phasezero | zelda.p0@example.com | +14135550199 |       | rents | signup | agree verifyid photo contact preferences donate fund verifyemail | 0      |
+
+  When signup code emailed to "zelda.p0@example.com"
+  And on page "signup/verify?qid=%qid&code=%code"
+  And click "btn-verify"
+  And input:
+  | password        | confirm         |
+  | Tr0ub4dor&3xyz! | Tr0ub4dor&3xyz! |
+  And click "btn-set-password"
+  Then signed in as "Zelda Phasezero"
+  And these "signups" rows:
+  | email                | flags | steps                    | stepsLeft                                      | signed | signedBy        |
+  | zelda.p0@example.com |       | signup verifyemail agree | verifyid photo contact preferences donate fund | !0     | Zelda Phasezero |
+
+Rule: An email already in use cannot open another account
+
+Scenario: A visitor signs up with the email of an existing member
+  When on page "signup"
+  And input:
+  | fullName  | email         | phone        | zip   |
+  | Bea Again | b@example.com | 413-555-0198 | 01301 |
+  And click "agreement"
+  And click "btn-signup"
+  Then error "That email address is already in use. Sign in, or reset your password if you forgot it."
+  And count "signups" is 0

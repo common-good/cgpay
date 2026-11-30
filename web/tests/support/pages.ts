@@ -1,6 +1,6 @@
 import { expect, type Frame, type Route } from '@playwright/test'
 import type { App } from '../steps/fixtures'
-import { acct } from './accounts'
+import { acct, isNickname } from './accounts'
 import { resolve } from './magic'
 import { writeCameraVideo } from './camera'
 import { qrOf, uidOf } from './accounts'
@@ -41,7 +41,7 @@ async function tapPad(app: App, keys: string) { for (const k of keys) await app.
 
 async function checkSignedIn(app: App, who: string) {
   if (who === 'nobody') return await expect(hi(app), `signed in as "nobody"`).toHaveCount(0)
-  await expect(hi(app), `signed in as "${who}"`).toHaveText(`Hi, ${acct(who).fullName}`, { timeout: 15_000 })
+  await expect(hi(app), `signed in as "${who}"`).toHaveText(`Hi, ${isNickname(who) ? acct(who).fullName : who}`, { timeout: 15_000 }) // a full name for an account made in the scenario
 }
 
 export default {
@@ -150,7 +150,15 @@ export default {
     app.vars.set('passcode', await app.testDb.passcode(app.mfa!))
   },
 
-  async onPage(app: App, path: string) { await app.page.goto('/' + path) },
+  /** Read the code PHP emailed to this new account for finishing its signup into the variables "qid" and "code" (the email itself is out of reach of a test). */
+  async signupCodeEmailed(app: App, email: string) {
+    const a = (await app.testDb.signups()).find(r => r.email === email)
+    if (!a) throw new Error(`signup code emailed to "${email}": no account made by signing up has that email`)
+    app.vars.set('qid', a.qid)
+    app.vars.set('code', a.code)
+  },
+
+  async onPage(app: App, path: string) { await app.page.goto('/' + text(app, path)) },
 
   async onPhpPage(app: App, path: string) { await app.page.goto(`${(process.env.PUBLIC_PHP_BASE_URL ?? 'http://localhost/cg/cgmembers').replace(/\/+$/, '')}/${path}`) },
   async press(app: App, key: string, n = 1) { for (let i = 0; i < n; i++) await app.page.keyboard.press(key) },
