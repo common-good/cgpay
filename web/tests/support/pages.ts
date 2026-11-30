@@ -113,7 +113,13 @@ export default {
     if (!app.page.url().includes('/login')) await this.appSignIn(app)
   },
 
-  async click(app: App, id: string) { await app.page.getByTestId(id).click() },
+  // Wait until it is enabled first: Playwright's own wait on a disabled button sometimes loses the click, the mouse events never
+  // reaching the page (the signup button, enabled when the captcha's token arrives: 6 clicks lost in 20, none in 40 this way).
+  async click(app: App, id: string) {
+    const el = app.page.getByTestId(id)
+    await expect(el, `click "${id}"`).toBeEnabled({ timeout: 15_000 })
+    await el.click()
+  },
 
   async input(app: App, id: string, value: unknown) { await setField(app, id, value) },
 
