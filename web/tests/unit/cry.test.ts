@@ -93,6 +93,7 @@ describe('cgconf', () => {
 
   it('refuses a malformed entry without showing values', () => {
     expect(() => setCryConf({ ...fx.cryHows, H: ['aes-256-ctr', ''] })).toThrow('db.encryption.H is missing or malformed')
+    expect(() => setCryConf({ ...fx.cryHows, S: ['xor', '!!!!', '!!!!'] })).toThrow('db.encryption.S is missing or malformed')
   })
 
   it('reads the file at CG_CONFIG_PATH, and says so without the path when it cannot', async () => {

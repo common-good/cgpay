@@ -23,7 +23,8 @@ function confPath() {
 function load() {
   const path = confPath()
   let conf
-  try { conf = JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error('cannot read config.json at CG_CONFIG_PATH') }
+  const where = env.CG_CONFIG_PATH ? 'at CG_CONFIG_PATH' : 'in the cg checkout beside this repo (or set CG_CONFIG_PATH)'
+  try { conf = JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error(`cannot read config.json ${where}`) }
   setCryConf(conf?.db?.encryption)
 }
 
@@ -43,8 +44,10 @@ export function setCryConf(enc: Record<string, unknown>) {
   const res = {} as Record<CryType, CryHow>
   for (const t of CRY_TYPES) {
     const [h, pw, iv] = [0, 1, 2].map(i => raw(t, i))
-    if (![h, pw, iv].every(v => typeof v === 'string' && v)) throw new Error(`config.json db.encryption.${t} is missing or malformed`)
+    const bad = () => new Error(`config.json db.encryption.${t} is missing or malformed`)
+    if (![h, pw, iv].every(v => typeof v === 'string' && v)) throw bad()
     res[t] = { hows: (h as string).split(' '), pw: Buffer.from(pw as string, 'base64url'), iv: Buffer.from(iv as string, 'base64url') }
+    if (res[t].pw.length < 4) throw bad() // an empty xor mask would store plaintext; rot reads 4 bytes
   }
   hows = res
 }
