@@ -4,10 +4,9 @@
 //
 // Differences from PHP, all deliberate:
 // - n2a and a2n handle bases up to 36 (PHP's base 62 has a digit-table quirk we do not copy)
-// - asciiOnly follows glibc iconv ASCII//TRANSLIT in the C locale, which the PHP app sets in boot.inc (the same
-//   on the dev machine, test and members, checked 2026-11-29). Matches PHP for the Unicode ranges the test sweeps
-//   (U+00A0 to U+FFEF in 8 blocks); other blocks are unchecked. Accented letters become "?" there, so shortName
-//   drops them (an accented "Jose" gives "jos").
+// - shortName keeps Unicode letters, marks and digits (PHP: preg \p{L}\p{M}\p{N} with /u); the sweep in tests/unit/acct-ids.test.ts
+//   compares both over planes 0 to 3. They can differ for characters newer than PHP's PCRE Unicode tables.
+// - lower case is done one character at a time, because PHP's mb_strtolower has no final-sigma form
 
 import { randomBytes, createHash } from 'node:crypto'
 
@@ -65,40 +64,18 @@ export function qidUid(qid: string): number {
   return 1 + R_REGION_MAX * a2n(qid.slice(0, r)) + a2n(qid.slice(r))
 }
 
-// glibc C-locale ASCII//TRANSLIT results that Unicode compatibility decomposition does not give
-const TRANSLIT: Record<string, string> = {
-  '\u00df': 'ss', '\u00c6': 'AE', '\u00e6': 'ae', '\u0152': 'OE', '\u0153': 'oe', '\u20ac': 'EUR', '\u00a9': '(C)', '\u00ae': '(R)',
-  '\u00b5': 'u', '\u00d7': 'x', '\u0149': "'n", '\u2022': 'o', '\u02cd': '_', '\u20a1': 'c', '\u20b9': 'INR', '\u2126': 'ohm', '\u212e': 'e',
-}
-
-// decomposable, but glibc's C locale does not translate them: superscripts, subscripts, modifier letters, a few symbols
-const NO_XLAT = /[\u00aa\u00b2\u00b3\u00b9\u00ba\u02b0-\u02ff\u2070-\u209f\u2120\u212a\u213b\ufb05]/
-const FRACTION = /[\u00bc-\u00be\u2153-\u215f]/ // glibc writes them with a space and a plain slash
-
-/**
- * Text with every non-ASCII character replaced by its closest ASCII form, or "?". Accented letters become "?",
- * as in PHP's iconv under the C locale the app runs in, so shortName drops them (jose with an accent gives "jos").
- */
-export function asciiOnly(s: string): string {
-  let out = ''
-  for (const ch of s.toWellFormed()) {
-    const d = ch.normalize('NFKD')
-    out += ch < '\u0080' ? ch : TRANSLIT[ch] ?? (FRACTION.test(ch) ? ' ' + d.replace('\u2044', '/') : /^[\x00-\x7f]+$/.test(d) && !NO_XLAT.test(ch) ? d : '?')
-  }
-  return out
-}
-
 /** A random string of letters and digits (what PHP's u\code() gives). */
 export const randomWord = (len = 8) => Array.from(randomBytes(len), b => 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[b % 62]).join('')
 
 /**
- * A short lowercase name from a full name: company suffixes dropped, "&" to "and", ASCII only, then every
- * non-word character replaced by `filler`. Random letters if nothing is left (`code` makes them).
+ * A short lowercase name from a full name: company suffixes dropped, "&" to "and", then every character that is not a letter, mark,
+ * digit or underscore (so not an emoji, a space or punctuation) replaced by `filler`. Accented letters stay. Random letters if
+ * nothing is left (`code` makes them).
  */
 export function shortName(fullName: string, filler = '', code: () => string = randomWord): string {
   for (const one of NAME_DELETIONS) fullName = fullName.replaceAll(' ' + one, '')
-  const r = asciiOnly(fullName.replaceAll('&', 'and')).replace(/\W/g, () => filler)
-  return (r === '' ? code() : r).toLowerCase()
+  const r = fullName.replaceAll('&', 'and').replace(/\p{Cs}/gu, '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_]/gu, () => filler)
+  return Array.from(r === '' ? code() : r, c => c.toLowerCase()).join('')
 }
 
 /** A phone number as PHP's fmtPhone($phone, 'n') makes it: digits only, no country code for US numbers; false if not a phone number. */

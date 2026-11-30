@@ -1,9 +1,9 @@
 <?php
 // Writes acct-ids.json: results of cgmembers' own n2a, a2n, uidRegion, Qo::uid2 (mainQid), shortName,
-// asciiOnly, fmtPhone and uniqueName, for tests/unit/acct-ids.test.ts.
+// fmtPhone and uniqueName, for tests/unit/acct-ids.test.ts.
 // The functions are cut out of the PHP source files and run as they are, with small stubs for what they
 // call (the framework is too big to load for this). Run: php gen-acct-ids.php [path/to/cgmembers-frame] > acct-ids.json
-// (default: the sibling checkout ~/cg), JSON on stdout: php gen-acct-ids.php > acct-ids.json. Output depends on the machine's iconv locale (see translit below).
+// (default: the sibling checkout ~/cg), JSON on stdout: php gen-acct-ids.php > acct-ids.json.
 
 $cg = $argv[1] ?? dirname(__DIR__, 5) . '/cg';
 $rc = "$cg/cgmembers/rcredits";
@@ -32,12 +32,11 @@ function test() {return FALSE;}
 function just($these, $info) {return array_intersect_key($info, array_flip(explode(' ', $these)));}
 function ray($s) {return explode(' ', $s);}
 $TAKEN = [];
-setlocale(LC_ALL, 'C'); // boot.inc does this for every request; it makes iconv TRANSLIT drop accented letters (e-acute becomes ?)
 
 eval("namespace CG\\DB; function exists(\$table, \$where, \$subs) {global \$TAKEN; return in_array(\$subs['name'], \$TAKEN);}");
 eval("namespace CG\\Util; use CG\\Util as u;
 function code() {return 'rnd';}
-" . fnSrc($util, 'n2a') . fnSrc($util, 'a2n') . fnSrc($util, 'asciiOnly') . fnSrc($util, 'shortName') . fnSrc($util, 'noPhonePunc') . fnSrc($util, 'fmtPhone'));
+" . fnSrc($util, 'n2a') . fnSrc($util, 'a2n') . fnSrc($util, 'shortName') . fnSrc($util, 'noPhonePunc') . fnSrc($util, 'fmtPhone'));
 eval("namespace CG; use CG as r; use CG\\Util as u; use CG\\DB as db;\n" . fnSrc($cgf, 'uidRegion') . fnSrc($cgf, 'uniqueName') . fnSrc("$rc/classes/qo.class", 'uid2')
   . "\nfunction qid(\$main, \$agent = '') {return uid2(\$main, \$agent);}");
 
@@ -59,8 +58,10 @@ foreach ($uids as $uid) {
   $out['mainQid'][] = ['uid' => $uid, 'qid' => $q];
 }
 
-foreach (['Acme Inc.', 'Acme & Sons LLC', 'Bob\'s Cafe Co.', 'Corp. Thing Corp.', 'Zoe Unal', "Zo\u{eb} \u{dc}nal", "Jos\u{e9} Mu\u{f1}oz-Smith", "Stra\u{df}e & M\u{fc}ller GmbH", "\u{c6}gir \u{d8}stby", "\u{141}\u{f3}d\u{17a}", '  spaced   out  ', 'A.B.C. P.C. Partners LLP', 'x_y z', '123 Main', '!!!', '', '0', "\u{4e2d}\u{6587}", 'Mary-Jane O\'Neil', 'tab' . "\t" . 'bed', "caf\u{e9}\ncrepe", '\\$1 $0']
+foreach (['Acme Inc.', 'Acme & Sons LLC', 'Bob\'s Cafe Co.', 'Corp. Thing Corp.', 'Zoe Unal', "Zo\u{eb} \u{dc}nal", "Jos\u{e9} Mu\u{f1}oz-Smith", "Stra\u{df}e & M\u{fc}ller GmbH", "\u{c6}gir \u{d8}stby", "\u{141}\u{f3}d\u{17a}", '  spaced   out  ', 'A.B.C. P.C. Partners LLP', 'x_y z', '123 Main', '!!!', '', '0', "\u{4e2d}\u{6587}", "Zo\u{eb} Un\u{308}al", "e\u{301}", "\u{41f}\u{440}\u{438}\u{432}\u{435}\u{442} \u{41c}\u{438}\u{440}", "\u{924}\u{93e}\u{91c}", "\u{39f}\u{394}\u{3a5}\u{3a3}\u{3a3}\u{395}\u{3a5}\u{3a3}", "\u{130}stanbul", "Smile \u{1F600}!", "\u{212b}ngstr\u{f6}m", "\u{ff21}\u{ff22}\u{ff23} 123", "x\u{2122}y\u{b2}z\u{2460}", 'Mary-Jane O\'Neil', 'tab' . "\t" . 'bed', "caf\u{e9}\ncrepe", '\\$1 $0']
   as $n) $out['shortName'][] = ['in' => $n, 'filler' => '', 'out' => CG\Util\shortName($n)];
+// input that is not valid UTF-8, as hex; PHP drops the bad bytes
+foreach (["bad\xffbyte", "caf\xc3", "\xe4\xb8x", "ok\xed\xa0\x80ok"] as $n) $out['shortNameBytes'][] = ['hex' => bin2hex($n), 'out' => CG\Util\shortName($n)];
 foreach ([['Mary-Jane O\'Neil', ' '], ['A & B', '-'], ['a.b', '_'], ["caf\u{e9} au lait", '.']] as [$n, $f]) $out['shortName'][] = ['in' => $n, 'filler' => $f, 'out' => CG\Util\shortName($n, $f)];
 
 foreach (['(413) 555-1234', '413-555-1234', '+1 413 555 1234', '14135551234', '413.555.1234', '1135551234', '413555123', '+44 20 7946 0958', '+7 495 123 4567', '555', '', 'abc', '413 555 1234 x5', '0123456789', '+442079460958123456'] as $p) {
@@ -78,15 +79,21 @@ foreach ([
   $out['uniqueName'][] = ['fullName' => $fullName, 'info' => (object) $info, 'taken' => $taken, 'now' => now(), 'out' => CG\uniqueName($fullName, $info)];
 }
 
-// iconv ASCII//TRANSLIT depends on the locale, here the C locale the app runs in; same results on the dev machine, test and members.
-// For each code point in these ranges, the shortName of "a<char>b" (when it is not just "ab").
-$ranges = [[0xA0, 0x24F], [0x2B0, 0x2FF], [0x1E00, 0x1EFF], [0x2000, 0x20CF], [0x2100, 0x218F], [0x2460, 0x24FF], [0xFB00, 0xFB06], [0xFF00, 0xFFEF]];
-$tr = [];
+// Which single characters shortName keeps. For every code point c (except surrogates) in the ranges below, the shortName of
+// "0<c>b" (a digit before it, so a combining mark has nothing to compose with): 'kept' lists the code point ranges for which it is not just "0b", and 'changed' maps those whose middle part is not c itself
+// (lower case, NFC) to what it is, and 'unassigned' the code points PCRE's tables do not know. Ranges: planes 0 to 3 and the tag block (the rest of Unicode holds no letters, digits or marks).
+$ranges = [[0, 0xD7FF], [0xE000, 0x3FFFF], [0xE0000, 0xE0FFF]];
+$kept = []; $changed = []; $unassigned = []; // unassigned: code points PCRE's Unicode tables do not know yet (node may keep newer letters)
 foreach ($ranges as [$a, $b]) for ($c = $a; $c <= $b; $c++) {
-  $s = CG\Util\shortName('a' . mb_chr($c) . 'b');
-  if ($s !== 'ab') $tr[dechex($c)] = $s;
+  $ch = mb_chr($c);
+  if (preg_match('/\p{Cn}/u', $ch)) { $n = count($unassigned); if ($n and $unassigned[$n - 1][1] == $c - 1) $unassigned[$n - 1][1] = $c; else $unassigned[] = [$c, $c]; }
+  $s = CG\Util\shortName('0' . $ch . 'b');
+  if ($s === '0b') continue;
+  $n = count($kept);
+  if ($n and $kept[$n - 1][1] == $c - 1) $kept[$n - 1][1] = $c; else $kept[] = [$c, $c];
+  if ($s !== '0' . $ch . 'b') $changed[dechex($c)] = bin2hex(substr($s, 1, -1));
 }
-$out['translit'] = ['locale' => setlocale(LC_CTYPE, 0), 'ranges' => $ranges, 'diff' => $tr];
+$out['chars'] = ['ranges' => $ranges, 'kept' => $kept, 'changed' => $changed, 'unassigned' => $unassigned, 'pcre' => PCRE_VERSION, 'icu' => INTL_ICU_VERSION];
 
 $out['note'] = 'made by gen-acct-ids.php from the cgmembers-frame PHP source (functions run as they are); PHP ' . PHP_VERSION;
 echo json_encode($out, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n";

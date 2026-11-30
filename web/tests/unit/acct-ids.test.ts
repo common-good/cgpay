@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { n2a, a2n, uidRegion, mainQid, qidUid, shortName, phoneDigits, nameBase, uniqueName, asciiOnly, randomWord, R_REGION_MAX } from '../../src/lib/server/acct-ids'
+import { n2a, a2n, uidRegion, mainQid, qidUid, shortName, phoneDigits, nameBase, uniqueName, randomWord, R_REGION_MAX } from '../../src/lib/server/acct-ids'
 
 // Fixtures: results of cgmembers' own PHP functions (tests/fixtures/php/gen-acct-ids.php).
 const fx = JSON.parse(readFileSync(new URL('../fixtures/php/acct-ids.json', import.meta.url), 'utf8'))
@@ -43,18 +43,32 @@ describe('shortName and friends against PHP', () => {
   })
 })
 
-describe('asciiOnly against PHP iconv in the C locale', () => {
-  const { diff, locale } = fx.translit
-  it(`gives shortName("a<char>b") as PHP does over ${fx.translit.ranges.length} Unicode ranges (U+00A0 up to U+FFEF, PHP locale ${locale})`, () => {
+describe('shortName keeps Unicode letters like PHP', () => {
+  const { ranges, kept, changed, unassigned, pcre, icu } = fx.chars
+  it(`gives shortName("0<char>b") as PHP does for every code point in planes 0 to 3 (PHP's PCRE ${pcre}, ICU ${icu})`, () => {
+    const within = (rs: number[][], c: number) => rs.some(([a, b]) => c >= a && c <= b)
+    const keep = (c: number) => within(kept, c)
     const bad: string[] = []
-    for (const [a, b] of fx.translit.ranges) for (let c = a; c <= b; c++) {
-      const want = diff[c.toString(16)] ?? 'ab'
-      const got = shortName('a' + String.fromCodePoint(c) + 'b')
-      if (got !== want) bad.push(`U+${c.toString(16)} want ${want} got ${got}`)
+    for (const [a, b] of ranges) for (let c = a; c <= b; c++) {
+      if (c >= 0xd800 && c <= 0xdfff || within(unassigned, c)) continue // PHP's tables do not know newer characters
+      const ch = String.fromCodePoint(c)
+      const mid = keep(c) ? (changed[c.toString(16)] !== undefined ? Buffer.from(changed[c.toString(16)], 'hex').toString() : ch) : ''
+      const got = shortName('0' + ch + 'b')
+      if (got !== '0' + mid + 'b') bad.push(`U+${c.toString(16)} want ${JSON.stringify(mid)} got ${JSON.stringify(got)}`)
     }
-    expect(bad).toEqual([])
+    expect(bad.slice(0, 20)).toEqual([])
   })
-  it('replaces a lone surrogate and an unknown letter with ?', () => {
-    expect(asciiOnly('a\ud800b\u4e2d')).toBe('a?b?')
+  it('gives what PHP gives for input with invalid UTF-8 (the bad bytes are dropped)', () => {
+    for (const { hex, out } of fx.shortNameBytes) expect(shortName(Buffer.from(hex, 'hex').toString('utf8'))).toBe(out)
+  })
+  it('drops a lone surrogate', () => {
+    expect(shortName('a\ud800b\u4e2d')).toBe('ab\u4e2d')
+  })
+  it('keeps the accent and lowercases it: an accented name stays accented', () => {
+    expect(shortName('Jos\u00e9 Mu\u00f1oz')).toBe('jos\u00e9mu\u00f1oz')
+    expect(shortName('Jose\u0301')).toBe('jos\u00e9')
+  })
+  it('lowercases a final sigma like PHP, without the final form', () => {
+    expect(shortName('\u039f\u0394\u03a5\u03a3\u03a3')).toBe('\u03bf\u03b4\u03c5\u03c3\u03c3')
   })
 })
