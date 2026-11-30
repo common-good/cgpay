@@ -32,7 +32,7 @@
     // Seed sessionStorage from the URL so the /signup/password step (which
     // reads from session) has what it needs. uid stays 0 when we only have qid.
     if (urlQid && (!session || session.qid !== urlQid)) {
-      writeSignupSession({ uid: session?.uid ?? 0, qid: urlQid })
+      writeSignupSession({ uid: 0, qid: urlQid }) // another account's signup: its uid would win over this qid at PHP
     }
   })
 

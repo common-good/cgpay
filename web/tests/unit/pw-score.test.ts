@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pwScore, pwStrengthRatio, PW_MIN_SCORE } from '../../src/lib/pw-score'
+import { pwScore, pwStrengthRatio, pwAvoid, PW_MIN_SCORE } from '../../src/lib/pw-score'
 
 // Mirrors cgmembers-frame cgmembers/rcredits/js/scraps.js pwScore.
 // 1 point per class present (unicode, upper, lower, digit, punctuation) + length/7.
@@ -52,6 +52,19 @@ describe('pwScore', () => {
     expect(s).toBeCloseTo(4 + 13 / 7, 10)
     expect(s).toBeGreaterThanOrEqual(PW_MIN_SCORE)
   })
+})
+
+// Scores PHP's u\pwScore gave for the same passwords (checked 2026-11-29).
+describe('pwScore with common words and the member\'s own words', () => {
+  it('shrinks a common word to its first letter', () => { expect(pwScore('Password123!')).toBeCloseTo(3 + 5 / 7, 10) })
+  it('shrinks the member\'s own words too, ignoring case', () => { expect(pwScore('Zelda!2Phasezero', ['Zelda', 'Phasezero'])).toBeCloseTo(3 + 4 / 7, 10) })
+  it('leaves a password without such words alone', () => { expect(pwScore('Zelda!2Phasezero')).toBeCloseTo(4 + 16 / 7, 10) })
+  it('counts characters, not bytes or UTF-16 units', () => { expect(pwScore('\u{1F600}')).toBeCloseTo(2 + 1 / 7, 10) })
+})
+
+describe('pwAvoid', () => {
+  it('takes name parts and the email\'s local part of 4+ characters', () => { expect(pwAvoid('Zelda Al Phasezero', 'zp@example.com')).toEqual(['Zelda', 'Phasezero']) })
+  it('includes a long email local part', () => { expect(pwAvoid('Al', 'zelda.p0@example.com')).toEqual(['zelda.p0']) })
 })
 
 describe('pwStrengthRatio', () => {
