@@ -101,7 +101,7 @@
       }
       const body = await res.json().catch(() => ({}))
       if (typeof body.uid === 'number' && typeof body.qid === 'string') {
-        writeSignupSession({ uid: body.uid, qid: body.qid })
+        writeSignupSession({ uid: body.uid, qid: body.qid, fullName, email })
       }
       await goto('/signup/check-email')
     } catch {

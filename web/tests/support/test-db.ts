@@ -4,7 +4,7 @@ import type { APIRequestContext } from '@playwright/test'
 // cgmembers/rcredits/forms/api.inc). It refuses to run on production/stage.
 //
 // Ops: initialize (reset to the default test accounts), update (users table
-// only), insert ("txs" or "tx_requests", between test accounts), rows ("txs", "tx_requests", "grants", "app_tokens", "users" or "changes"), mfaOn, passcode, demo. Same protocol the old app's tests used.
+// only), insert ("txs" or "tx_requests", between test accounts), rows ("txs", "tx_requests", "grants", "app_tokens", "users" or "changes"), signups and clearSignups (accounts made by signing up), mfaOn, passcode, demo. Same protocol the old app's tests used.
 const API = (process.env.TEST_API_URL ?? 'http://localhost/cg/cgmembers/api/').replace(/\/?$/, '/')
 
 // Must match the format fixVersion() in cgmembers/rcredits/forms/api.inc accepts.
@@ -55,6 +55,12 @@ export class TestDb {
 
   /** All the test accounts' records in a table ("txs", "tx_requests", "grants", "app_tokens", "users" without its encrypted columns, or the "changes" made to them), in key order. */
   rows(table: string): Promise<Record<string, unknown>[]> { return this.post('rows', { fieldList: '*', table }) }
+
+  /** The accounts a scenario made by signing up, decoded: email, phone, flags and risks by name, steps and stepsLeft by name, and the emailed one-time code. */
+  signups(): Promise<Record<string, unknown>[]> { return this.post('signups') }
+
+  /** Delete the accounts made by signing up (the fixture does this before every scenario). */
+  clearSignups() { return this.post('clearSignups') }
 
   /** Turn multi-factor authentication on for a test account (initialize turns it off). */
   mfaOn(uid: number) { return this.post('mfaOn', { uid: String(uid) }) }

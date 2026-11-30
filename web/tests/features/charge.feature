@@ -172,3 +172,166 @@ Scenario: The buyer has plenty, but the charge is more than the app allows
   Then text "messageText": "CGPay transactions are limited to $10,000.00"
   And on page "tx"
   And count "txs" is 0
+
+Rule: A company's descriptions are offered as choices, the first one chosen
+
+Scenario: A company picks another description from its list
+  Given signed in as "Bea"
+  And acting as "Cit"
+  When scan "Dee" to "charge"
+  Then text "input-description": "groceries"
+  And see "desc-3"
+
+  When click "desc-2"
+  And input "input-amount": "12.34"
+  And click "btn-submit"
+  And click "btn-done"
+  Then these "txs" rows:
+  | uid1 | uid2 | agt1 | agt2 | amt   | for2  |
+  | Dee  | Cit  | Dee  | Bea  | 12.34 | gifts |
+
+Scenario: An account with no description list offers no choices
+  Given signed in as "Bea"
+  When scan "Dee" to "charge"
+  Then see "input-description"
+  And see not "desc-choices"
+
+Rule: The same transaction again within 3 minutes asks first, since the server cannot warn until it is too late
+
+Scenario: A cashier charges the same member the same amount again, and goes ahead
+  Given signed in as "Bea"
+  And acting as "Cit"
+  When scan "Dee" to "charge"
+  And input:
+  | input-amount | input-description |
+  | 12.34        | food              |
+  And click "btn-submit"
+  And click "btn-done"
+  And scan "Dee" to "charge"
+  And input:
+  | input-amount | input-description |
+  | 12.34        | food              |
+  And click "btn-submit"
+  Then see "messageText"
+
+  When click "btn1"
+  And click "btn-done"
+  Then count "txs" is 2
+
+Scenario: A cashier charges the same member the same amount again, and stops
+  Given signed in as "Bea"
+  And acting as "Cit"
+  When scan "Dee" to "charge"
+  And input:
+  | input-amount | input-description |
+  | 12.34        | food              |
+  And click "btn-submit"
+  And click "btn-done"
+  And scan "Dee" to "charge"
+  And input:
+  | input-amount | input-description |
+  | 12.34        | food              |
+  And click "btn-submit"
+  And click "btn2"
+  Then on page "tx"
+  And count "txs" is 1
+
+Scenario: An undone transaction does not count as a repeat
+  Given signed in as "Bea"
+  And acting as "Cit"
+  When scan "Dee" to "charge"
+  And input:
+  | input-amount | input-description |
+  | 12.34        | food              |
+  And click "btn-submit"
+  And click "btn-undo"
+  And click "btn1"
+  And scan "Dee" to "charge"
+  And input:
+  | input-amount | input-description |
+  | 12.34        | food              |
+  And click "btn-submit"
+  Then see "tx-summary"
+
+Rule: An exchange for cash is marked as one, not as a purchase, and is limited to what the customer can cash out
+
+Scenario: A company charges an individual for cash
+  Given signed in as "Bea"
+  And acting as "Cit"
+  When scan "Dee" to "charge"
+  And click "cash"
+  Then text "input-description": "cash"
+
+  When input "input-amount": "20"
+  And click "btn-submit"
+  And click "btn-done"
+  Then these "txs" rows:
+  | uid1 | uid2 | agt1 | agt2 | amt   | goods |
+  | Dee  | Cit  | Dee  | Bea  | 20.00 | 1     |
+
+Scenario: A cashier cannot give more cash than the customer can cash out, though the customer could buy that much
+  Given these "users" rows:
+  | uid | balance | floor | bankAccount              |
+  | Dee | 23      | -4    | USkk21187028101234567890 |
+  And signed in as "Bea"
+  And acting as "Cit"
+  When scan "Dee" to "charge"
+  And click "cash"
+  And input "input-amount": "25"
+  And click "btn-submit"
+  Then text "messageText": "This transaction is limited to $23.00."
+  And count "txs" is 0
+
+Rule: After a charge the cashier sees the customer's new balance, unless the customer keeps it secret
+
+Scenario: A company charges an individual and sees the new balance
+  Given these "users" rows:
+  | uid | balance |
+  | Dee | 100     |
+  And signed in as "Bea"
+  And acting as "Cit"
+  When scan "Dee" to "charge"
+  And input:
+  | input-amount | input-description |
+  | 12.34        | food!             |
+  And click "btn-submit"
+  And click "btn-done"
+  Then see "notice-info"
+  And text "msg": "Dee Four's balance is now $87.66."
+
+Rule: The last transaction can still be undone for 15 minutes after it was sent, from the app's home screen
+
+Scenario: A company charges an individual, then undoes the charge after it was sent
+  Given signed in as "Bea"
+  And in the store app
+  And acting as "Cit"
+  When scan "Dee" to "charge"
+  And input:
+  | input-amount | input-description |
+  | 12.34        | food!             |
+  And click "btn-submit"
+  And click "btn-done"
+  Then count "txs" is 1
+
+  When click "nav-app"
+  And click "btn-undo-last"
+  And click "btn-undo-yes"
+  Then see "notice"
+  And see not "btn-undo-last"
+  And count "txs" is 2
+
+Scenario: After 15 minutes the app no longer offers to undo
+  Given signed in as "Bea"
+  And in the store app
+  And acting as "Cit"
+  When scan "Dee" to "charge"
+  And input:
+  | input-amount | input-description |
+  | 12.34        | food!             |
+  And click "btn-submit"
+  And click "btn-done"
+  And click "nav-app"
+  Then see "btn-undo-last"
+
+  When wait 960 seconds
+  Then see not "btn-undo-last"
