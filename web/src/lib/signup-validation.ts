@@ -11,7 +11,6 @@ export type SignupInput = {
   phone: string
   zip: string
   country?: number
-  agreementAccepted: boolean
 }
 
 export type FieldErrors = Partial<Record<keyof SignupInput, string>>
@@ -91,7 +90,5 @@ export function validateSignup(input: SignupInput, isUS: boolean = true): FieldE
   if (phone) errors.phone = phone
   const zip = validateZip(input.zip, isUS)
   if (zip) errors.zip = zip
-  const agreement = validateAgreement(input.agreementAccepted)
-  if (agreement) errors.agreementAccepted = agreement
   return errors
 }

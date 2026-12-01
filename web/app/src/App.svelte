@@ -58,7 +58,7 @@
   let confirming = $state(false) // asking whether to sign out with transactions still waiting
   let last = $state<Last | null>(null), undoing = $state(false) // the last transaction, while it can be undone; asking whether to
   $effect(() => { if (screen === 'home') lastTx().then(l => last = l) })
-  $effect(() => { if (last) { const t = setTimeout(() => last = null, last.at + UNDO_MS - Date.now()); return () => clearTimeout(t) } })
+  $effect(() => { if (last) { const t = setTimeout(() => last = null, last.at + UNDO_MS - now()); return () => clearTimeout(t) } })
   let txView = $state<Tx>()
   let seen = '' // the card the scanner returned last: still in view when Back returns to the scanner, so it is not taken again
   let register = $state(false) // the chosen account is a company's cash register on this phone (see lib/register)

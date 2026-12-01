@@ -45,7 +45,7 @@ function evalExpr(s: string, vals: Record<string, string | number>) {
 
 const words = (v: unknown) => String(v).split(/[\s,]+/).filter(Boolean)
 const defsPath = process.env.CG_DEFS_PATH || resolve(__dirname, '../../../../cg/cgmembers/rcredits/defs.inc')
-const have = existsSync(defsPath)
+const have = !!process.env.CG_DEFS_PATH || existsSync(defsPath) // a path given on purpose (as in CI) must exist: fail, never skip
 
 describe('cg-defs module', () => {
   it('maps bit and step names to their numbers', () => {
