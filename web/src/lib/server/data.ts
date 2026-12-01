@@ -13,16 +13,19 @@ type Where = Record<string, string | number | null | { gt: number }>
 // soft deletes through the *_all views (DELETED_BY_VIEW), balance recomputation.
 // If it has any, do not add it here; give it its own code.
 // Never add `users`, tx_* or *_all tables. A unit test fails if you do.
-export const ALLOWLIST: Record<string, { ops: Op[]; columns: string[] }> = {
+// columns: what node may write; keys: what it may only match on in a where (the DB user's UPDATE grant covers columns alone).
+export const ALLOWLIST: Record<string, { ops: Op[]; columns: string[]; keys?: string[] }> = {
   // Reviewed: no encrypted columns, no `modified`, not in TRACK_DELETED or DELETED_BY_VIEW, no triggers. Node only signs tokens out; PHP makes and slides them.
   app_tokens: {
     ops: ['update'],
-    columns: ['id', 'uid', 'revoked', 'trusted']
+    columns: ['revoked', 'trusted'],
+    keys: ['id', 'uid']
   },
   // Same review. Node only marks a one-time code used (PHP makes the codes).
   app_codes: {
     ops: ['update'],
-    columns: ['codeHash', 'usedAt', 'expires']
+    columns: ['usedAt'],
+    keys: ['codeHash', 'expires']
   },
   reset_codes: {
     ops: ['insert', 'update', 'remove'],
@@ -36,15 +39,14 @@ export function isForbidden(table: string) {
 
 export class DataError extends Error {}
 
-// Throw unless table is allowlisted for op and every key of every row is an allowed column.
-function check(table: string, op: Op, ...rows: Where[]) {
+// Throw unless table is allowlisted for op, every column set is writable, and every column in the where is writable or a key.
+function check(table: string, op: Op, set: Row, where: Where = {}) {
   if (isForbidden(table) || !Object.hasOwn(ALLOWLIST, table)) throw new DataError(`table not allowed: ${table}`)
   const entry = ALLOWLIST[table]
   if (!entry.ops.includes(op)) throw new DataError(`${op} not allowed on ${table}`)
-  for (const row of rows) {
-    for (const k of Object.keys(row)) {
-      if (!entry.columns.includes(k)) throw new DataError(`column not allowed on ${table}: ${k}`)
-    }
+  const ok = (k: string, key: boolean) => entry.columns.includes(k) || (key && !!entry.keys?.includes(k))
+  for (const [row, key] of [[set, false], [where, true]] as const) {
+    for (const k of Object.keys(row)) if (!ok(k, key)) throw new DataError(`column not allowed on ${table}: ${k}`)
   }
 }
 
@@ -80,7 +82,7 @@ export async function update(table: string, set: Row, where: Where) {
 }
 
 export async function remove(table: string, where: Where) {
-  check(table, 'remove', where)
+  check(table, 'remove', {}, where)
   if (!Object.keys(where).length) throw new DataError('remove needs a where')
   const w = conditions(where)
   const [res] = await pool.execute(`DELETE FROM \`${table}\` WHERE ${w.sql}`, w.values)

@@ -22,6 +22,7 @@ describe('data layer', () => {
     await expect(insert('app_tokens', { uid: 1 })).rejects.toThrow(/not allowed/)
     await expect(remove('app_tokens', { id: 1 })).rejects.toThrow(/not allowed/)
     await expect(update('app_tokens', { tokenHash: 'x' }, { id: 1 })).rejects.toThrow(/column not allowed/)
+    await expect(update('app_tokens', { id: 1 }, { id: 999 })).rejects.toThrow(/column not allowed/) // a key matches, never changes
   })
 
   it('lets node only update used and expiry-checked columns of app_codes, with a greater-than where', async () => {
@@ -30,6 +31,7 @@ describe('data layer', () => {
     await expect(insert('app_codes', { uid: 1 })).rejects.toThrow(/not allowed/)
     await expect(update('app_codes', { dest: 'x' }, { codeHash: 'h' })).rejects.toThrow(/column not allowed/)
     await expect(update('app_codes', { usedAt: 5 }, { uid: { gt: 1 } })).rejects.toThrow(/column not allowed/)
+    await expect(update('app_codes', { expires: 9 }, { codeHash: 'h' })).rejects.toThrow(/column not allowed/)
   })
 
   it('refuses tables not in the allowlist', async () => {
