@@ -11,6 +11,8 @@
 //   a= (go-to-app)     -> /welcome (this app)
 //   w= (go-to-website) -> https://commongood.earth (WordPress)
 //   q= (company ID)    -> /welcome (this app)
+//   c= (a Common Good card scanned with the camera app; rc2.me/rc4.me pass the card's
+//       compressed QID) -> /get-app, recorded as c:<regular QID>; nothing recorded if it is not one
 //
 // The `ad` cookie accumulates every tag the visitor touched before signing up,
 // space-separated, so later reports can score by any path (any-three-sources,
@@ -18,6 +20,8 @@
 // most-recent-last: re-touching an earlier source promotes it to the end
 // instead of preserving first-touch order. That's intentional so a staff view
 // of the raw cookie reads the same as a sign-in log.
+
+import { cardQid } from './acct-ids'
 
 // Max cookie length. Browsers cap each cookie at 4096 bytes including the
 // name + attributes; we cap the sent value (URL-encoded) well below that so
@@ -29,7 +33,7 @@ const MAX_AD_COOKIE_BYTES = 2048
 // marketing-cookie conventions.
 const AD_COOKIE_MAX_AGE_SECS = 60 * 60 * 24 * 365
 
-const PATH_RE = /^\/(a|w|q)=([A-Za-z0-9][A-Za-z0-9-]{0,99})$/
+const PATH_RE = /^\/(a|w|q|c)=([A-Za-z0-9][A-Za-z0-9-]{0,99})$/
 
 export type AttributionRedirect = {
   headers: Headers
@@ -48,13 +52,12 @@ export function handleQrAttribution(
   const m = PATH_RE.exec(url.pathname)
   if (!m) return null
 
-  const prefix = m[1] as 'a' | 'w' | 'q'
-  const token = m[2]
-  const nextAd = appendToken(currentAdCookie ?? '', `${prefix}:${token}`)
-  const destination = prefix === 'w' ? 'https://commongood.earth' : '/welcome'
+  const prefix = m[1] as 'a' | 'w' | 'q' | 'c'
+  const token = prefix === 'c' ? cardQid(m[2]) : m[2]
+  const destination = prefix === 'w' ? 'https://commongood.earth' : prefix === 'c' ? '/get-app' : '/welcome'
 
   const headers = new Headers({ Location: destination })
-  headers.set('Set-Cookie', serializeAdCookie(nextAd, cookieDomain))
+  if (token) headers.set('Set-Cookie', serializeAdCookie(appendToken(currentAdCookie ?? '', `${prefix}:${token}`), cookieDomain))
   return { headers }
 }
 

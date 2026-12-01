@@ -92,3 +92,24 @@ describe('handleQrAttribution', () => {
     expect(setCookie).toMatch(/Max-Age=\d+/)
   })
 })
+
+describe('card scans (c=)', () => {
+  const domain = '.commongood.earth'
+  const go = (path: string, ad?: string) => handleQrAttribution(new URL('https://pay.commongood.earth' + path), ad, domain)
+
+  it('records the regular QID, not the compressed one, and lands on /get-app', () => {
+    const r = go('/c=K6vmDCB')!
+    expect(r.headers.get('Location')).toBe('/get-app')
+    expect(r.headers.get('Set-Cookie')).toContain('ad=c%3ANEWZPB;')
+  })
+
+  it('keeps the agent part', () => expect(go('/c=L6VMDCB1')!.headers.get('Set-Cookie')).toContain('ad=c%3ANEWZPB-B;'))
+
+  it('adds to the sources already there', () => expect(go('/c=K6VMDCB', 'a:cge2606')!.headers.get('Set-Cookie')).toContain('ad=a%3Acge2606%20c%3ANEWZPB;'))
+
+  it('records nothing for what is not a card, but still shows the landing', () => {
+    const r = go('/c=8101')!
+    expect(r.headers.get('Location')).toBe('/get-app')
+    expect(r.headers.get('Set-Cookie')).toBeNull()
+  })
+})
