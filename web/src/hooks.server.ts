@@ -12,6 +12,7 @@ import { assertRequiredEnv, phpCookieDomain } from '$lib/server/env'
 import { healSsoCookies } from '$lib/server/sso-cookies'
 import { phpWhoami } from '$lib/server/php-whoami'
 import { handleQrAttribution } from '$lib/server/qr-attribution'
+import { appCors } from '$lib/server/app-cors'
 
 try {
   assertRequiredEnv()
@@ -43,6 +44,7 @@ const qrAttribution: Handle = async ({ event, resolve }) => {
 
 // A browser that sends the session cookie twice (an old scope left behind) is healed before anything reads it.
 const ssoHealer: Handle = async ({ event, resolve }) => {
+  if (event.url.pathname.startsWith('/api/app/')) return appCors(event.request, event.request.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await resolve(event))
   await healSsoCookies(event.cookies, event.request.headers.get('cookie'), async v => (await phpWhoami(v)).ok)
   return resolve(event)
 }

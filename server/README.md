@@ -19,8 +19,25 @@ The scripts and the lsyncd conf need the ssh client settings (port, and the alia
 | `bin/fix-pay-env`, `systemd/fix-pay-env.{service,path}` | `/usr/local/bin/`, `/etc/systemd/system/` | 755, 644 | standby (re-owns the synced pay `.env` files) |
 | `bin/make-superadmin` | run in place: `server/bin/make-superadmin <env> <uid or email>` | - | test server (makes an account a superAdmin and saves its scan-QR PNG; refuses main and beta; needs cgmembers-frame `admin/makeSuperAdmin.php`) |
 | `bin/bootstrap-lock` | run in place: `server/bin/bootstrap-lock on or off <env>` | - | main and beta first-time setup (locks an env to your IP and sets a one-time admin password while the temporary admin account exists; see the superadmin bootstrap runbook section) |
+| `bin/ws-cert-sync` | `/usr/local/bin/`, plus a symlink in `/etc/cron.daily/` | 755 | members, standby (copies the cert where the legacy app's websocket expects it; on standby set `L=/etc/letsencrypt-synced`) |
 | `lsyncd/lsyncd.conf.lua` | `/etc/lsyncd/` | 644 | members |
-| `nginx/{main,pay.main,beta,pay.beta,rc2}.conf` | `/etc/nginx/sites-available/` | 644 | members as is; standby with the cert path rewritten (below) |
+| `nginx/{main,new,pay.main,pay.members,beta,pay.beta,rc2,pay.redirect,cgpay}.conf` | `/etc/nginx/sites-available/` | 644 | members as is; standby with the cert path rewritten (below) |
+
+## Legacy-app websocket
+
+The legacy app hears about payments and requests from other devices through a websocket switchboard (cgmembers-frame
+`rcron/app-socket.php`). Each environment runs its own: one map of connected apps per environment, because the
+standard test accounts have the same ids everywhere and the switchboard trusts only its own environment's notices.
+For each environment (never beta, which shares main's config):
+
+- `config.json`: `appSocketLocalPort`, a port on `127.0.0.1` unique on that server; `appSocketPort`, the TLS port
+  that installed legacy apps reach directly (main keeps it until those apps are replaced; elsewhere `0`).
+- The env user's crontab: `* * * * * flock -n /tmp/<env>-app-socket.lock php /home/<env>/cg/current/cgmembers/rcredits/rcron/app-socket.php > /dev/null 2>&1`
+- In the env's cg server block (`new.conf` here; the test server's own confs there), the `location = /app-socket`
+  block from `new.conf` with that env's port.
+
+The server's own notices (`tellApp`) go to `ws://127.0.0.1:<appSocketLocalPort>` when it is set. A legacy build
+chooses its switchboard with `VITE_TEST_SOCKET_URL` / `VITE_REAL_SOCKET_URL` (see `.env.example` at the repo root).
 
 Standby nginx confs differ only in the TLS cert path:
 
