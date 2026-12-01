@@ -4,7 +4,8 @@ const env: Record<string, string | undefined> = {}
 vi.mock('$env/dynamic/private', () => ({ get env() { return env } }))
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => 'web', isNativePlatform: () => false } }))
 vi.mock('../../app/src/storage', () => ({ store: { get: async () => undefined, set: async () => {}, del: async () => {} } }))
-const { assetLinks, appleLinks, APP_ID } = await import('../../src/lib/server/app-links')
+const { assetLinks, appleLinks } = await import('../../src/lib/server/app-links')
+const { ANDROID_ID } = await import('../../src/lib/server/app-stores')
 const { movedCode, movedParam } = await import('../../app/src/lib/auth')
 
 beforeEach(() => { for (const k of Object.keys(env)) delete env[k] })
@@ -16,7 +17,7 @@ describe('app links', () => {
   })
   it('lists each Android fingerprint for the app', () => {
     env.ANDROID_CERT_SHA256 = 'AA:BB, CC:DD'
-    expect(assetLinks()).toEqual([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: APP_ID, sha256_cert_fingerprints: ['AA:BB', 'CC:DD'] } }])
+    expect(assetLinks()).toEqual([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: ANDROID_ID, sha256_cert_fingerprints: ['AA:BB', 'CC:DD'] } }])
   })
   it('sends only /moved links with a code to the iOS app', () => {
     env.APPLE_APP_ID = 'TEAM.earth.commongood.cgpay'

@@ -1,8 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit'
 import type { Actions, PageServerLoad } from './$types'
-import { env } from '$env/dynamic/public'
+import { env } from '$env/dynamic/private'
 import { callPhp } from '$lib/server/php-client'
-import { APP_ID } from '$lib/server/app-links'
+import { storeUrls } from '$lib/server/app-stores'
 
 // The legacy app sends a phone here with a one-time code (/moved?c=...). A phone with the store app opens this address in the app instead;
 // anything else lands on this page: get the app, or (a personal account) go on to the live dashboard in this browser.
@@ -12,9 +12,9 @@ export const load: PageServerLoad = async ({ url }) => ({
   code: url.searchParams.get('c') ?? '',
   back: url.searchParams.has('n'),
   none: url.searchParams.get('none') === '1',
-  play: `https://play.google.com/store/apps/details?id=${APP_ID}`,
-  appStore: env.PUBLIC_APP_STORE_URL ?? '',
-  appStoreId: env.PUBLIC_APP_STORE_ID ?? '',
+  play: storeUrls().android,
+  appStore: storeUrls().ios,
+  appStoreId: env.APP_IOS_STORE_ID ?? '',
   self: url.href
 })
 
