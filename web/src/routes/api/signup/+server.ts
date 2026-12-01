@@ -42,8 +42,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
     email: String(input.email ?? ''),
     phone: String(input.phone ?? ''),
     zip: String(input.zip ?? ''),
-    country: typeof input.country === 'number' ? input.country : undefined,
-    agreementAccepted: !!input.agreementAccepted
+    country: typeof input.country === 'number' ? input.country : undefined
   }, !input.country || input.country === 1228)
   if (Object.keys(errs).length > 0) {
     return json({ errors: errs, message: 'Please fix the errors above.' }, { status: 400 })
@@ -71,7 +70,6 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
     phone: String(input.phone),
     zip: String(input.zip),
     country: typeof input.country === 'number' ? input.country : 1228,
-    agreementAccepted: true,
     ...(input.captchaToken ? { captchaToken: String(input.captchaToken) } : {}),
     ...(input.invitationCode ? { invitationCode: String(input.invitationCode) } : {}),
     ...(input.source ? { source: String(input.source) } : {}),

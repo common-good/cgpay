@@ -2,13 +2,16 @@
   import { onMount } from 'svelte'
   import { goto } from '$app/navigation'
   import Brand from '$lib/components/Brand.svelte'
-  import { validatePassword, validatePasswordConfirm } from '$lib/signup-validation'
+  import { validatePassword, validatePasswordConfirm, validateAgreement } from '$lib/signup-validation'
+  import { pwAvoid } from '$lib/pw-score'
   import { readSignupSession, clearSignupSession } from '$lib/signup-session'
 
   let password = $state('')
   let confirm = $state('')
   let passwordError = $state<string | null>(null)
   let confirmError = $state<string | null>(null)
+  let agreementAccepted = $state(false)
+  let agreementError = $state<string | null>(null)
   let submitError = $state<string | null>(null)
   let submitting = $state(false)
 
@@ -20,8 +23,10 @@
     }
   })
 
+  const avoid = () => { const s = readSignupSession(); return pwAvoid(s?.fullName, s?.email) }
+
   function onPasswordBlur() {
-    passwordError = validatePassword(password)
+    passwordError = validatePassword(password, avoid())
     // Re-check confirm against the new password so a stale "doesn't match" clears.
     if (confirm) confirmError = validatePasswordConfirm(password, confirm)
   }
@@ -33,9 +38,10 @@
   async function submit(e: Event) {
     e.preventDefault()
     submitError = null
-    passwordError = validatePassword(password)
+    passwordError = validatePassword(password, avoid())
     confirmError = validatePasswordConfirm(password, confirm)
-    if (passwordError || confirmError) return
+    agreementError = validateAgreement(agreementAccepted)
+    if (passwordError || confirmError || agreementError) return
 
     const session = readSignupSession()
     if (!session || !session.code) {
@@ -48,7 +54,7 @@
       const res = await fetch('/api/signup-verify', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ uid: session.uid, qid: session.qid, code: session.code, newPassword: password })
+        body: JSON.stringify({ uid: session.uid, qid: session.qid, code: session.code, newPassword: password, agreementAccepted })
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -58,8 +64,9 @@
           setTimeout(() => goto('/signup/verify'), 1500)
           return
         }
-        if (body?.errors?.newPassword) {
-          passwordError = body.errors.newPassword
+        if (body?.errors?.newPassword || body?.errors?.agreementAccepted) {
+          passwordError = body.errors.newPassword ?? null
+          agreementError = body.errors.agreementAccepted ?? null
           return
         }
         submitError = body?.message ?? `Could not finish setting up your account (${res.status}). Try again.`
@@ -115,6 +122,14 @@
           aria-invalid={!!confirmError}
         />
         {#if confirmError}<span class="field-err">{confirmError}</span>{/if}
+      </div>
+
+      <div class="field">
+        <label class="check">
+          <input type="checkbox" data-testid="agreement" bind:checked={agreementAccepted} onchange={() => agreementError = validateAgreement(agreementAccepted)} />
+          <span>I agree to the <a class="link" href="/agreement" target="_blank" rel="noopener">Common Good Agreement</a>.</span>
+        </label>
+        {#if agreementError}<span class="field-err" role="alert">{agreementError}</span>{/if}
       </div>
 
       {#if submitError}
