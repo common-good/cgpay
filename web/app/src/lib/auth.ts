@@ -43,8 +43,12 @@ export const cardSignIn = async (to: string, qr: string, password: string, skipM
 /** Sign in with the one-time code the legacy app gave this phone (its /moved link): the reply is as for signIn, for that one account, plus the mode to start in. */
 export const claimCode = async (code: string) => call('claim', { code, label: label(), deviceKey: await deviceKey() })
 
-/** The code in a legacy app's link to the live site's /moved page, or ''. */
-export const movedCode = (url?: string) => { try { const u = new URL(url ?? ''); return u.pathname === '/moved' ? u.searchParams.get('c') ?? '' : '' } catch { return '' } }
+/** Sign in with the nonce this app made when it opened the legacy app itself (see lookForLegacy in App.svelte): as claimCode, or bad-code until the legacy app has asked. */
+export const claimNonce = async (nonce: string) => call('claim', { nonce, label: label(), deviceKey: await deviceKey() }, 8000)
+
+/** A parameter of a link to the live site's /moved page (c: a legacy app's code; n, none: the legacy app found nothing to move), or ''. */
+export const movedParam = (url: string | undefined, k = 'c') => { try { const u = new URL(url ?? ''); return u.pathname === '/moved' ? u.searchParams.get(k) ?? '' : '' } catch { return '' } }
+export const movedCode = (url?: string) => movedParam(url)
 
 /** Keep what a sign-in gave: the token (secret) and the member's accounts, choosing the phone's default one. */
 export async function keep(s: Signed) {

@@ -5,7 +5,7 @@ vi.mock('$env/dynamic/private', () => ({ get env() { return env } }))
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => 'web', isNativePlatform: () => false } }))
 vi.mock('../../app/src/storage', () => ({ store: { get: async () => undefined, set: async () => {}, del: async () => {} } }))
 const { assetLinks, appleLinks, APP_ID } = await import('../../src/lib/server/app-links')
-const { movedCode } = await import('../../app/src/lib/auth')
+const { movedCode, movedParam } = await import('../../app/src/lib/auth')
 
 beforeEach(() => { for (const k of Object.keys(env)) delete env[k] })
 
@@ -31,5 +31,9 @@ describe('movedCode', () => {
     expect(movedCode('https://pay.test.commongood.earth/moved')).toBe('')
     expect(movedCode(undefined)).toBe('')
     expect(movedCode('not a url')).toBe('')
+  })
+  it('reads the legacy app saying it is done', () => {
+    expect(movedParam('https://pay.test.commongood.earth/moved?n=ab12&none=1', 'n')).toBe('ab12')
+    expect(movedParam('https://pay.test.commongood.earth/moved?c=ab12', 'n')).toBe('')
   })
 })

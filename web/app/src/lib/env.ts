@@ -4,6 +4,8 @@ import { store } from '../storage'
 import { secret } from './secure'
 
 export const START: string = import.meta.env.VITE_START_ENV || 'test'
+/** Where the legacy CGPay app lived for this env (only main had real members), or '' (nothing to look for). */
+export const LEGACY: string = import.meta.env.VITE_LEGACY_URL ?? (START === 'main' ? 'https://cgpay.commongood.earth' : '')
 const urls: Record<string, string | undefined> = { [START]: import.meta.env.VITE_LIVE_URL, demo: import.meta.env.VITE_DEMO_URL }
 
 /** The env the app is in now: a pointer in localStorage so it can be read at once, and also kept with the tokens (restoreEnv), since a phone can clear a WebView's storage and leave the Keychain alone. */

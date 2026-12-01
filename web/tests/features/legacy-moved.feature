@@ -59,6 +59,24 @@ Scenario: The link works only once
   Then on page "signin"
   And error "That link from the old app has expired or was used already. Sign in with your password."
 
+Rule: On Android, the store app's first run opens the legacy app in a browser sheet and claims the move by its own nonce
+
+Scenario: The store app claims by the nonce it gave the legacy app
+  Given legacy app on "Bea" asks to move with row:
+  | nonce                            |
+  | 0123456789abcdef0123456789abcdef |
+  When post "app/claim":
+  | nonce                            | label |
+  | 0123456789abcdef0123456789abcdef | Pixel |
+  Then reply row:
+  | http | uid | account |
+  | 200  | Bea | Bea     |
+
+Scenario: The legacy app found nothing to move and says so in the browser sheet
+  When on page "moved?n=0123456789abcdef0123456789abcdef&none=1"
+  Then see "moved-back"
+  And see not "btn-web"
+
 Rule: Without the store app, the browser offers the app, and a personal account can go on to its dashboard
 
 Scenario: A phone without the store app goes on in the browser

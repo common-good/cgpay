@@ -9,8 +9,17 @@
   }
 </script>
 
-<svelte:head><title>CGPay has a new app</title></svelte:head>
+<svelte:head>
+  <title>CGPay has a new app</title>
+  {#if data.appStoreId && data.code}<meta name="apple-itunes-app" content="app-id={data.appStoreId}, app-argument={data.self}" />{/if}
+</svelte:head>
 
+{#if data.back}
+<main class="container moved" data-testid="moved-back">
+  <h1>{data.none ? 'No old CGPay app here' : 'Done'}</h1>
+  <p>{data.none ? 'There is nothing to move from the old CGPay app on this phone.' : 'The old CGPay app is moved.'} Close this to go back to the new app.</p>
+</main>
+{:else}
 <main class="container moved" data-testid="moved">
   <h1>CGPay has a new app</h1>
   <p>Install it, then open the link from the old CGPay app again: the new app opens signed in, set up as before.</p>
@@ -27,6 +36,7 @@
   {#if form?.error}<p class="err" role="alert" data-testid="moved-error">{ERRORS[form.error] ?? ERRORS.unavailable}</p>{/if}
   <p><a class="link" href="/login" data-testid="lnk-signin">Sign in</a></p>
 </main>
+{/if}
 
 <style>
   .moved { max-width: 32rem; display: flex; flex-direction: column; gap: 16px; }

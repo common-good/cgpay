@@ -11,12 +11,13 @@
   import { store } from './storage'
   import { dropUnused, flush, lastTx, money, oldestWaiting, refusals, undoLast, unqueue, waiting, UNDO_MS, type Last } from './lib/tx'
   import { toDashboard } from './lib/leave'
-  import { claimCode, enterUrl, keep, movedCode, refresh, signOut, token, type Signed } from './lib/auth'
+  import { claimCode, claimNonce, enterUrl, keep, movedCode, movedParam, refresh, signOut, token, type Signed } from './lib/auth'
+  import { Browser } from '@capacitor/browser'
   import { choose, current, member, several, type Account } from './lib/accounts'
   import { endOf, isRegister, lock, release, selfServe, sendLock, setOwnerOperated, setSelfServe, touch, unlockBy, unlocked, type Scope } from './lib/register'
   import { settings, setSetting, type Settings as Sets } from './lib/settings'
   import { cardKind, type Card } from './lib/qr'
-  import { isDemo, live, mismatch, switchTo, target } from './lib/env'
+  import { isDemo, LEGACY, live, mismatch, switchTo, target } from './lib/env'
   import AcctMenu from '$lib/components/AcctMenu.svelte'
   import Signin from './Signin.svelte'
   import Accounts from './Accounts.svelte'
@@ -39,7 +40,7 @@
   const sent = Number(hash.get('acct')) || 0
   history.replaceState(null, '', location.pathname)
 
-  type Screen = 'signin' | 'home' | 'tx-start' | 'scan' | 'switch' | 'tx' | 'accounts' | 'settings' | 'unlock' | 'feedback'
+  type Screen = 'signin' | 'home' | 'tx-start' | 'scan' | 'switch' | 'tx' | 'accounts' | 'settings' | 'unlock' | 'feedback' | 'moving'
   let device = $state<Device | null>(null)
   let acct = $state<Account | null>(null) // the account chosen on this phone (null before a token sign-in)
   let unlocking: 'accounts' | 'settings' = 'accounts' // what the password opens
@@ -69,6 +70,7 @@
   let notice = $state(''), unlockError = $state(''), busy = $state(false)
   let signinMsg = $state('') // why the sign-in screen shows instead of the account a legacy app's link was for
   const ALREADY = 'This app is already signed in, so the link from the old app was not used.'
+  let legacyBack = false // the legacy app, opened by lookForLegacy, sent the phone back (found nothing to move)
   let update = $state<string | null>(null) // the store page for a needed update ('' if none named)
   let clock = $state(0) // minutes the phone's clock is slow (or, negative, fast), when far off
   let stale = $state(false), low = $state(false) // a transaction has waited more than a day to send; the battery is low
@@ -115,10 +117,11 @@
     dropUnused().catch(() => {})
     const hasToken = !!await token()
     signedIn = hasToken
-    if (Capacitor.isNativePlatform()) CapApp.addListener('appUrlOpen', e => { const c = movedCode(e.url); if (c) claim(c) })
+    if (Capacitor.isNativePlatform()) CapApp.addListener('appUrlOpen', e => { const c = movedCode(e.url); if (c) claim(c); else if (movedParam(e.url, 'n')) legacyBack = true })
     const moved = hash.get('claim') || (Capacitor.isNativePlatform() ? movedCode((await CapApp.getLaunchUrl())?.url) : '')
     if (moved && !signedIn) return void await claim(moved)
     if (moved) notice = ALREADY
+    if (!signedIn && await lookForLegacy()) return
     if (!signedIn) return void (screen = 'signin') // no account on the phone: skip the home screen
     // With no credentials yet the screens wait for them; otherwise check in the background, but not when the live site sent us here
     // (it just checked the session, and a late refresh could undo an account the member is choosing now).
@@ -255,11 +258,40 @@
     if (signedIn) return void (notice = ALREADY, screen = 'home')
     const r = await claimCode(code).catch(() => null)
     if (!r?.data.token) return void (signinMsg = r ? 'That link from the old app has expired or was used already. Sign in with your password.' : 'No connection. Connect to the internet and open the link from the old app again.', screen = 'signin')
-    const { account, mode } = r.data as { account: number, mode?: { selfServe?: boolean, ownerOperated?: boolean } }
+    await claimed(r.data)
+  }
+
+  // Signed in for a legacy app's one account: start as it was there (both locks on; a company's cash register self-serve or owner-operated as before).
+  async function claimed(data: Record<string, any>) {
+    const { account, mode } = data as { account: number, mode?: { selfServe?: boolean, ownerOperated?: boolean } }
     for (const k of ['lockAccount', 'lockSettings'] as const) await setSetting(k, true)
     if (mode?.selfServe) await setSelfServe(account, true)
     if (mode?.ownerOperated) await setOwnerOperated(account, true)
-    await onsignedin(r.data as Signed)
+    await onsignedin(data as Signed)
+  }
+
+  /**
+   * On its first run on Android, look for the legacy app on this phone: the browser keeps the installed legacy app's data, so the last legacy build,
+   * opened there in a browser sheet, uploads what waits and registers the move under a nonce made here; the app claims by it (no link needed).
+   * The sheet closing, or the legacy app saying it found nothing, ends the wait. Returns whether the app is now signed in.
+   */
+  async function lookForLegacy() {
+    if (Capacitor.getPlatform() !== 'android' || !LEGACY || await store.get('legacyLooked')) return false
+    await store.set('legacyLooked', true)
+    const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')
+    let open = true; legacyBack = false; screen = 'moving'
+    const closed = await Browser.addListener('browserFinished', () => { open = false })
+    await Browser.open({ url: `${LEGACY}/#move=${nonce}` }).catch(() => { open = false })
+    let r = null
+    for (const end = Date.now() + 60_000; Date.now() < end; await new Promise(ok => setTimeout(ok, 1500))) {
+      r = await claimNonce(nonce).catch(() => null)
+      if (r?.data.token || !open || legacyBack) break // a last try after the sheet closed, since the legacy app may have just asked
+    }
+    await closed.remove()
+    if (open) await Browser.close().catch(() => {})
+    if (!r?.data.token) return false
+    await claimed(r.data)
+    return true
   }
 
   // A sign-in succeeded: keep the token and accounts, then carry on to what the member came for (the dashboard, unless it was paying or charging).
@@ -344,8 +376,10 @@
   {#if low && screen === 'home'}<p class="notice" data-testid="battery-warning">The battery is low. Plug in the phone, so payments do not stop.</p>{/if}
   {#if clock && screen === 'home'}<p class="notice" data-testid="clock-notice">This phone's clock is {Math.abs(clock)} minutes {clock > 0 ? 'slow' : 'fast'}. The app records transactions at the right time anyway, but please set the phone to get its time automatically.</p>{/if}
   {#if register && scope && screen && screen !== 'signin'}<ManagerBanner {until} onexit={relock} slim={screen === 'scan'} />{/if}
-  {#if screen && screen !== 'home' && screen !== 'signin'}<button class="back" data-testid="btn-back" onclick={back}>Back</button>{/if}
-  {#if screen === 'signin'}
+  {#if screen && screen !== 'home' && screen !== 'signin' && screen !== 'moving'}<button class="back" data-testid="btn-back" onclick={back}>Back</button>{/if}
+  {#if screen === 'moving'}
+    <p class="notice" data-testid="moving">Looking for the old CGPay app on this phone...</p>
+  {:else if screen === 'signin'}
     <Signin {onsignedin} ondemo={s => { to = 'demo'; onswitched(s) }} msg={signinMsg} />
   {:else if screen === 'unlock'}
     <Unlock onunlocked={passwordIn} />
