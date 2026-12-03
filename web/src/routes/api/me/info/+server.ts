@@ -1,8 +1,8 @@
-// Phase 2 endpoint — returns the data the production member dashboard needs in one call.
+// Phase 2 endpoint - returns the data the production member dashboard needs in one call.
 // Mirrors the shape of cgmembers/rcredits/forms/api.inc info() so we stay consistent with
 // what the PHP app already serves to the existing CGPay PWA.
 //
-// Status: STUBBED — queries match the documented schema but haven't been verified against
+// Status: STUBBED - queries match the documented schema but haven't been verified against
 // real data yet (waiting on staging DB access). Treat each query as a starting point;
 // expect small adjustments once we run against staging.
 
@@ -15,7 +15,9 @@ import type { InfoResponse, InfoSummary, InfoTx } from '$lib/info'
 
 // Drupal/CG constants from cgmembers/rcredits/defs.inc
 const TX_PENDING = -1
+const TX_DENIED = -2 // a request its payer declined
 const E_PRIME = 1
+const BANKS = [255, 256] // UID_OUTER (transfers with nonmembers) and UID_BANK
 
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 100
@@ -35,6 +37,11 @@ type TxRow = RowDataPacket & {
   other_uid: number
   description: string | null
   created: number
+  actorId: number
+  reversesXid: number | null
+  reversed: number
+  refundAsked: number
+  disputed: number
 }
 type PendingSumRow = RowDataPacket & { pay: string | null; receive: string | null; payN: string | null; receiveN: string | null }
 type NameRow = RowDataPacket & { uid: number; fullName: string | null; name: string }
@@ -87,20 +94,23 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
     [me.uid, me.uid, me.uid, me.uid, me.uid, me.uid, TX_PENDING]
   )
 
-  // 3) Recent completed transactions (from txs) — main pair only (type = E_PRIME)
-  // description is for2 when receiving (uid2 = me), for1 when paying — matches PHP info()
+  // 3) Recent completed transactions (from txs), main pair only (type = E_PRIME).
+  // description is for2 when receiving (uid2 = me), for1 when paying, as PHP info() does. The rest says whether and how it can be undone.
   const [txRows] = await pool.query<TxRow[]>(
     `SELECT
        xid,
        CASE WHEN uid2 = ? THEN amt ELSE -amt END AS amount,
        CASE WHEN uid2 = ? THEN uid1 ELSE uid2 END AS other_uid,
        CASE WHEN uid2 = ? THEN for2 ELSE for1 END AS description,
-       created
+       created, actorId, reversesXid,
+       EXISTS (SELECT 1 FROM tx_hdrs r WHERE r.reversesXid = txs.xid) AS reversed,
+       EXISTS (SELECT 1 FROM tx_requests q WHERE q.reversesXid = txs.xid AND q.status <> ?) AS refundAsked,
+       EXISTS (SELECT 1 FROM tx_disputes d WHERE d.xid = txs.xid AND NOT d.deleted) AS disputed
      FROM txs
      WHERE (uid1 = ? OR uid2 = ?) AND type = ?
      ORDER BY created DESC
      LIMIT ?`,
-    [me.uid, me.uid, me.uid, me.uid, me.uid, E_PRIME, limit]
+    [me.uid, me.uid, me.uid, TX_DENIED, me.uid, me.uid, E_PRIME, limit]
   )
 
   // 4) Look up counterparty names in one query
@@ -136,11 +146,17 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
       amount: Number(r.amount),
       counterparty: names.get(r.other_uid) ?? `Member ${r.other_uid}`,
       description: r.description ?? '',
-      created: r.created
+      created: r.created,
+      byMe: r.actorId === me.uid,
+      reversal: !!r.reversesXid,
+      reversed: !!Number(r.reversed),
+      refundAsked: !!Number(r.refundAsked),
+      disputed: !!Number(r.disputed),
+      bank: BANKS.includes(r.other_uid)
     }))
   ].sort((a, b) => b.created - a.created)
 
-  // Bank-side pending (from txs2) — per William's note: the bank ledger uses a `completed`
+  // Bank-side pending (from txs2), per William's note: the bank ledger uses a `completed`
   // flag, payer/payee are the two sides. Failures (table missing, etc) downgrade to zeros
   // rather than 500-ing the whole dashboard.
   let pendingTransferIn = 0
@@ -157,7 +173,7 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
     pendingTransferIn = Number(transferRows[0]?.transfer_in ?? 0)
     pendingTransferOut = Number(transferRows[0]?.transfer_out ?? 0)
   } catch {
-    // txs2 absent or schema-different — leave at 0; UI will simply hide Transfer pending.
+    // txs2 absent or schema-different: leave at 0; UI will simply hide Transfer pending.
   }
 
   const summary: InfoSummary = {
@@ -176,7 +192,8 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
     balance,
     sponsored,
     summary,
-    txs
+    txs,
+    asOf: Math.floor(Date.now() / 1000)
   }
 
   return json(body)

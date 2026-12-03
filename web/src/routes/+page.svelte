@@ -5,7 +5,7 @@
   import type { PageData } from './$types'
   import Icon from '$lib/components/Icon.svelte'
   import Dashboard, { type Notice } from '$lib/components/Dashboard.svelte'
-  import type { InfoResponse } from '$lib/info'
+  import { undoNotice, type InfoResponse, type InfoTx, type UndoResult } from '$lib/info'
   import { phpUrl } from '$lib/utils'
   import { inApp, appUrl } from '$lib/app-shell'
 
@@ -101,6 +101,18 @@
   function onVisible() { if (document.visibilityState === 'visible' && info) loadInfo(true) }
 
   const link = (path: string) => phpBase ? phpUrl(path) : ''
+
+  // Undo a transaction the member confirmed on the dashboard, then show what the server did and the list as it is now.
+  async function undo(t: InfoTx) {
+    let r: UndoResult
+    try {
+      const res = await fetch('/api/me/undo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ xid: t.xid }) })
+      if (res.status === 401) return void await goto('/login')
+      r = res.ok ? await res.json() : { ok: false, message: (await res.json().catch(() => ({}))).message }
+    } catch { r = { ok: false, message: 'Network error - please try again.' } }
+    message = undoNotice(t, r)
+    await loadInfo(true)
+  }
 </script>
 
 <svelte:window onpageshow={onPageShow} onvisibilitychange={onVisible} />
@@ -114,7 +126,7 @@
     </main>
   {:else if info}
     <Dashboard {info} notice={message} ondismiss={() => message = null} {link}
-      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} txOff={!phpBase && !(hasCamera && data.cgpayPwaUrl)} />
+      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} txOff={!phpBase && !(hasCamera && data.cgpayPwaUrl)} onundo={undo} />
   {/if}
 </div>
 
