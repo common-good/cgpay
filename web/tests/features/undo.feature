@@ -7,9 +7,9 @@ Rule: A transaction shows the undo icon for 15 minutes, until it is undone
 
 Scenario: A member sees the undo icon on a recent payment and not on an older one
   Given these "txs" rows:
-  | actorId | uid1 | uid2 | amt   | for1      | for2      | created  |
-  | Bea     | Bea  | Dee  | 10    | old lunch | old lunch | %now-20n |
-  | Bea     | Bea  | Dee  | 12.50 | new lunch | new lunch | %now-5n  |
+  | uid1 | uid2 | amt   | for1      | for2      | created  |
+  | Bea  | Dee  | 10    | old lunch | old lunch | %now-20n |
+  | Bea  | Dee  | 12.50 | new lunch | new lunch | %now-5n  |
   And signed in as "Bea"
   And on page ""
   Then see "new lunch"
@@ -20,8 +20,8 @@ Rule: A payment undone within 15 minutes is reversed at once when the payee's ba
 
 Scenario: A member undoes a payment the payee's balance covers
   Given these "txs" rows:
-  | actorId | uid1 | uid2 | amt   | for1   | for2   | created |
-  | Bea     | Bea  | Dee  | 12.50 | coffee | coffee | %now-3n |
+  | uid1 | uid2 | amt   | for1   | for2   | created |
+  | Bea  | Dee  | 12.50 | coffee | coffee | %now-3n |
   And these "users" rows:
   | uid | balance |
   | Dee | 100     |
@@ -35,13 +35,13 @@ Scenario: A member undoes a payment the payee's balance covers
   And these "txs" rows:
   | uid1 | uid2 | amt    |
   | Bea  | Dee  | -12.50 |
-  And see "reversed"
+  And see "tx-reversed"
   And see not "btn-undo"
 
 Scenario: A member undoes a payment the payee's balance does not cover
   Given these "txs" rows:
-  | actorId | uid1 | uid2 | amt   | for1   | for2   | created |
-  | Bea     | Bea  | Dee  | 12.50 | coffee | coffee | %now-3n |
+  | uid1 | uid2 | amt   | for1   | for2   | created |
+  | Bea  | Dee  | 12.50 | coffee | coffee | %now-3n |
   And these "users" rows:
   | uid | balance |
   | Dee | 5       |
@@ -54,15 +54,15 @@ Scenario: A member undoes a payment the payee's balance does not cover
   | payer | payee | amount | purpose | status |
   | Dee   | Bea   | 12.50  | coffee  | -1     |
   And count "txs" is 1
-  And see "refund requested"
+  And see "tx-refund-requested"
   And see not "btn-undo"
 
 Rule: Money that came to the member is given back at once; a charge someone else made is disputed
 
 Scenario: A member gives back a payment received
   Given these "txs" rows:
-  | actorId | uid1 | uid2 | amt | for1     | for2     | created |
-  | Dee     | Dee  | Bea  | 30  | firewood | firewood | %now-2n |
+  | uid1 | uid2 | amt | for1     | for2     | created |
+  | Dee  | Bea  | 30  | firewood | firewood | %now-2n |
   And signed in as "Bea"
   And on page ""
   When click "btn-undo"
@@ -76,8 +76,8 @@ Scenario: A member gives back a payment received
 
 Scenario: A member disputes a charge a company made
   Given these "txs" rows:
-  | actorId | uid1 | uid2 | amt | for1  | for2  | created |
-  | Cit     | Bea  | Cit  | 20  | bread | bread | %now-2n |
+  | uid1 | uid2 | amt | for1  | for2  | created | taking |
+  | Bea  | Cit  | 20  | bread | bread | %now-2n | 1      |
   And signed in as "Bea"
   And on page ""
   When click "btn-undo"
@@ -88,5 +88,5 @@ Scenario: A member disputes a charge a company made
   And these "tx_disputes" rows:
   | uid | status |
   | Bea | 1      |
-  And see "disputed"
+  And see "tx-disputed"
   And see not "btn-undo"

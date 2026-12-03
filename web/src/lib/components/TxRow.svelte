@@ -16,7 +16,7 @@
   </time>
   <span class="row-text">
     <span class="row-title">{#if signed}<span class="sr-only">{amount >= 0 ? 'Received from' : 'Paid to'}</span> {/if}{counterparty}</span>
-    {#if description || mark}<span class="row-sub">{description}{#if mark}<span class:warn data-testid="tx-mark">{description ? ' \u00b7 ' : ''}{mark}</span>{/if}</span>{/if}
+    {#if description || mark}<span class="row-sub">{description}{#if mark}<span class:warn data-testid="tx-{mark.replaceAll(' ', '-')}">{description ? ' \u00b7 ' : ''}{mark}</span>{/if}</span>{/if}
   </span>
   <span class="amt" class:in={amount >= 0}>{signed ? (amount >= 0 ? '+' : '-') : ''}{fmtMoney(Math.abs(amount))}</span>
   {@render end?.()}
