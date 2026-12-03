@@ -31,6 +31,7 @@ GWhen('wait {int} seconds', async ({}, n: number) => t.wait(n))
 
 Then('address has no {string}', async ({ app }, part: string) => t.soAddressHasNo(app, part))
 Then('app keeps {int} refused', async ({ app }, n: number) => t.soAppKeepsRefused(app, n))
+Then('cookie {string} is {string}', async ({ app }, name: string, value: string) => t.soCookie(app, name, value))
 Then('count {string} is {int}', async ({ app }, name: string, n: number) => t.soCount(app, name, n))
 Then('error {string}', async ({ app }, message: string) => t.soError(app, message))
 Then('on page {string}', async ({ app }, path: string) => t.soOnPage(app, path))
