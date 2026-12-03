@@ -113,6 +113,17 @@ Scenario: A member cancels the consent, and nothing changes
   And unchecked "statements-electronic"
   And see not "irs-disclaimer"
 
+Scenario: Choosing electronic statements with the keyboard asks for consent too
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | paper | steps |
+  | Dee | 1  | 1     | 0     |
+  When on page "settings/preferences"
+  And click "statements-paper"
+  And press "ArrowUp"
+  Then see "irs-disclaimer"
+  And unchecked "statements-electronic"
+
 Rule: The food assistance question explains itself in a popup
 
 Scenario: A member reads about food assistance
