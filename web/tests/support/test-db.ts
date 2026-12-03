@@ -38,7 +38,7 @@ export class TestDb {
     }
   }
 
-  /** Reset the server's test accounts (and remove their stray transactions) to the defaults: from node (test-reset.ts) once PHP has made them, or by PHP when TEST_INIT=php. */
+  /** Reset the test accounts to the defaults: node does it (test-reset.ts) once PHP has made them; TEST_INIT=php leaves it all to PHP. */
   async initialize() {
     if (process.env.TEST_INIT !== 'php' && await reset()) return
     await this.post('initialize')
