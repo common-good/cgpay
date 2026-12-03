@@ -18,8 +18,8 @@ Scenario: A member asks for a transfer from their bank
   Then text "msg": "Your request to transfer $100.00 from your bank is in. It may take up to 4 business days."
   And see "Pending: $100.00 in"
   And these "txs2" rows:
-  | payee | amount | completed |
-  | Bea   | 100    | 0         |
+  | payee | amount | deposit |
+  | Bea   | 100    | 0       |
 
 Scenario: A member asks for more than they have to go to their bank
   Given these "users" rows:
