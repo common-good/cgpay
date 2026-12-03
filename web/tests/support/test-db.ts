@@ -1,11 +1,13 @@
 import type { APIRequestContext } from '@playwright/test'
-import { reset, keepCopy } from './test-reset'
+import { reset, keepCopy, phpQ, type Q } from './test-reset'
+import * as ops from './test-ops'
 
 // Client for the PHP cgmembers "test" API endpoint (testops() in
 // cgmembers/rcredits/forms/api.inc). It refuses to run on production/stage.
 //
 // Ops: initialize (reset to the default test accounts), update (users table
-// only), insert ("txs" or "tx_requests", between test accounts), rows ("txs", "tx_requests", "grants" or "app_tokens"), signups and clearSignups (accounts made by signing up), mfaOn, passcode, demo. Same protocol the old app's tests used.
+// only), insert ("txs" or "tx_requests", between test accounts), rows, signups and clearSignups (accounts made by signing up), mfaOn, passcode, demo. Same protocol the old app's tests used.
+// Node does initialize, rows, clearSignups, mfaOn and demo itself (test-reset.ts, test-ops.ts) when it can reach the DB as PHP does; TEST_OPS=php leaves them to PHP.
 const API = (process.env.TEST_API_URL ?? 'http://localhost/cg/cgmembers/api/').replace(/\/?$/, '/')
 
 // Must match the format fixVersion() in cgmembers/rcredits/forms/api.inc accepts.
@@ -38,9 +40,12 @@ export class TestDb {
     }
   }
 
-  /** Reset the test accounts to the defaults: node does it (test-reset.ts) once PHP has made them; TEST_INIT=php leaves it all to PHP. */
+  // Node does the op when it can reach the DB as PHP does, else PHP.
+  private via<T>(node: (q: Q) => Promise<T>, op: string, args?: Record<string, string>): Promise<T> { const q = phpQ(); return q ? node(q) : this.post(op, args) }
+
+  /** Reset the test accounts to the defaults: node does it once PHP has made them. */
   async initialize() {
-    if (process.env.TEST_INIT !== 'php' && await reset()) return
+    if (phpQ() && await reset()) return
     await this.post('initialize')
     await keepCopy()
   }
@@ -58,20 +63,20 @@ export class TestDb {
   /** Relate test accounts: each row has main, other and permission (a name like "manage"). Initialize removes them again. */
   relate(rows: Record<string, unknown>[]) { return this.post('relate', { rows: JSON.stringify(rows) }) }
 
-  /** All the test accounts' records in a table ("txs", "tx_requests" or "grants"), in key order. */
-  rows(table: string): Promise<Record<string, unknown>[]> { return this.post('rows', { fieldList: '*', table }) }
+  /** All the test accounts' records in a table (txs, tx_requests, grants, app_tokens, users, txs2 or tx_disputes), in key order. */
+  rows(table: string): Promise<Record<string, unknown>[]> { return this.via(q => ops.rows(q, table), 'rows', { fieldList: '*', table }) }
 
   /** The accounts a scenario made by signing up, decoded: email, phone, flags and risks by name, steps and stepsLeft by name, and the emailed one-time code. */
   signups(): Promise<Record<string, unknown>[]> { return this.post('signups') }
 
   /** Delete the accounts made by signing up (the fixture does this before every scenario). */
-  clearSignups() { return this.post('clearSignups') }
+  clearSignups() { return this.via(ops.clearSignups, 'clearSignups') }
 
   /** Turn multi-factor authentication on for a test account (initialize turns it off). */
-  mfaOn(uid: number) { return this.post('mfaOn', { uid: String(uid) }) }
+  mfaOn(uid: number) { return this.via(q => ops.mfaOn(q, uid), 'mfaOn', { uid: String(uid) }) }
 
   /** Make the server act as demo (cards of the other kind, no MFA) or stop; initialize turns it off. */
-  demo(on: boolean) { return this.post('demo', { on: on ? '1' : '0' }) }
+  demo(on: boolean) { return this.via(q => ops.demo(q, on), 'demo', { on: on ? '1' : '0' }) }
 
   /** The passcode PHP emailed for a store app sign-in, read from the sign-in's MFA handle. */
   async passcode(handle: string): Promise<string> { return (await this.post('passcode', { handle })).nonce }
