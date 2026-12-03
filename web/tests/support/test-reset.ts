@@ -29,13 +29,31 @@ function phpDb() {
     dateStrings: true, supportBigNumbers: true, bigNumberStrings: true, multipleStatements: false })
 }
 
-const q = async (sql: string, args: unknown[] = []) => (await phpDb()!.query(sql, args))[0] as Rows & mysql.ResultSetHeader
+type Q = (sql: string, args?: unknown[]) => Promise<Rows & mysql.ResultSetHeader>
+const query = (c: mysql.Pool | mysql.PoolConnection): Q => async (sql, args = []) => (await c.query(sql, args))[0] as Rows & mysql.ResultSetHeader
 
-/** Reset the test accounts from node. Returns false when node cannot (no PHP config, no copy yet, or a relation id is taken): the caller asks PHP. */
+/**
+ * Reset the test accounts from node. Returns false when node cannot (no PHP config, no copy yet, or a relation id is taken): the caller asks PHP.
+ * One transaction, so a request left over from the last scenario cannot slip a row in between the deletes and the inserts; tried again if it collides with one.
+ */
 export async function reset(): Promise<boolean> {
   if (!phpDb() || !copy) return false
-  if ((await q(`SELECT 1 FROM u_relations WHERE reid IN (?) AND NOT (${OWN.u_relations})`, [copy.u_relations.map(r => r.reid).concat(0)])).length) return false
+  if ((await query(pool!)(`SELECT 1 FROM u_relations WHERE reid IN (?) AND NOT (${OWN.u_relations})`, [copy.u_relations.map(r => r.reid).concat(0)])).length) return false
+  for (let i = 1; ; i++) {
+    const c = await pool!.getConnection()
+    try {
+      await c.beginTransaction()
+      await resetIn(query(c), copy)
+      await c.commit()
+      return true
+    } catch (er) {
+      await c.rollback()
+      if (i >= 3) throw er
+    } finally { c.release() }
+  }
+}
 
+async function resetIn(q: Q, copy: Record<string, Rows>) {
   const now = Math.floor(Date.now() / 1000)
   const xids = (await q(`SELECT xid FROM txs WHERE uid1 ${IN} OR uid2 ${IN} UNION SELECT xid FROM txs2 WHERE payee ${IN} AND xid`)).map(r => r.xid)
   if (xids.length) for (const t of ['tx_entries_all', 'tx_hdrs_all']) await q(`UPDATE ${t} SET deleted=? WHERE (deleted IS NULL OR deleted=0) AND xid IN (?)`, [now, xids])
@@ -51,12 +69,11 @@ export async function reset(): Promise<boolean> {
     await q(`INSERT INTO ${t} SET ?`, [row])
   }
   if ((await q(`UPDATE variable SET value='i:0;' WHERE name='testDemo' AND value<>'i:0;'`)).affectedRows) await q(`DELETE FROM cache_bootstrap WHERE cid='variables'`)
-  return true
 }
 
 /** Keep a copy of the accounts' rows, just after PHP has put them back (so node can do it from then on). */
 export async function keepCopy() {
   if (!phpDb()) return
   copy = {}
-  for (const [t, where] of Object.entries(OWN)) copy[t] = await q(`SELECT * FROM ${t} WHERE ${where}`)
+  for (const [t, where] of Object.entries(OWN)) copy[t] = await query(pool!)(`SELECT * FROM ${t} WHERE ${where}`)
 }
