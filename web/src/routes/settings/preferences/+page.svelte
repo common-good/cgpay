@@ -1,11 +1,12 @@
 <script lang="ts">
   import { phpUrl } from '$lib/utils'
+  import Icon from '$lib/components/Icon.svelte'
 
   let { data } = $props()
 
   let roundup = $state(data.values.roundup)
   let snap = $state(data.values.snap)
-  let paper = $state(data.values.paper)
+  let paper = $state<boolean | null>(data.chosen ? data.values.paper : null) // null: not chosen yet (no default)
   let secret = $state(data.values.secret)
   let nosearch = $state(data.values.nosearch)
   let debt = $state(data.values.debt)
@@ -13,10 +14,19 @@
   let advanced = $state(false)
   let error = $state<string | null>(null)
   let saving = $state(false)
+  let foodDlg: HTMLDialogElement, consentDlg: HTMLDialogElement
+
+  // Electronic statements only with consent to the IRS terms: choosing them (by click or keyboard) opens the dialog instead.
+  function electronic(e: Event) {
+    if (paper === false) return
+    e.preventDefault()
+    consentDlg.showModal()
+  }
 
   async function submit(e: Event) {
     e.preventDefault()
     error = null
+    if (paper === null) { error = 'Choose how you want to receive statements.'; return }
     saving = true
     const body: Record<string, boolean> = { paper, secret, balFirst }
     if (!data.co) Object.assign(body, { roundup, snap, nosearch })
@@ -51,16 +61,16 @@
           <span>Round all your payments up to a whole dollar amount and donate the cents toward building the Common Good Economy in your area.</span>
         </div>
 
-        <div class="field">
-          <label><input type="checkbox" data-testid="snap" bind:checked={snap} /> Food Assistance?</label>
-          <span>If you struggle to afford healthy food, consider answering "Yes" here. This is a request for financial assistance from other Common Good members in your community. Your answer is private - only program administrators can tell who is receiving this assistance. Typically answer "Yes" if you are eligible for any of the following (whether or not you have actually applied): {data.snapList}. (Food assistance may not yet be available in your area.)</span>
+        <div class="field with-info">
+          <label><input type="checkbox" data-testid="snap" bind:checked={snap} /> Need Food Assistance?</label>
+          <button type="button" class="info" aria-label="About food assistance" data-testid="btn-snap-info" onclick={() => foodDlg.showModal()}><Icon name="info" /></button>
         </div>
       {/if}
 
       <fieldset class="field">
         <legend>Statements:</legend>
-        <label><input type="radio" name="statements" data-testid="statements-electronic" checked={!paper} onchange={() => (paper = false)} /> I will accept electronic statements**.</label>
-        <label><input type="radio" name="statements" data-testid="statements-paper" checked={paper} onchange={() => (paper = true)} /> I choose to receive printed statements by mail. <span>I agree to pay ${data.cost} per month to cover the postage and handling costs for this service.</span></label>
+        <label><input type="radio" name="statements" data-testid="statements-electronic" checked={paper === false} onclick={electronic} /> I will accept electronic statements.</label>
+        <label><input type="radio" name="statements" data-testid="statements-paper" checked={paper === true} onchange={() => (paper = true)} /> I choose to receive printed statements by mail. <span>I agree to pay ${data.cost} per month to cover the postage and handling costs for this service.</span></label>
       </fieldset>
 
       <button type="button" class="btn btn-link" data-testid="btn-advanced" onclick={() => (advanced = !advanced)}>{advanced ? 'Hide' : 'Show'} advanced options</button>
@@ -101,11 +111,38 @@
       <button type="submit" class="btn btn-primary btn-block" data-testid="btn-save" disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
     </form>
 
-    <div data-testid="irs-disclaimer">
-      <h4>** Disclaimers required by the IRS:</h4>
-      <p>Your choice of how to receive statements applies to all statements you receive from now on. You can change your preference at any time by returning to this Preferences page (on the Settings menu) or by notifying the Regional Administrator by mail: {data.regName}, {data.regAddr}. Any change will be confirmed in writing (electronically if you accept electronic statements, otherwise by US Mail). You may also ask the Regional Administrator for a paper copy without changing your preference for electronic statements in the future.</p>
-      <p>To view your electronic statements, you need a typical computer or mobile device connected to the internet, including an email program and a web browser. To print the statements, you need a printer.</p>
-      <p>Your annual tax statements will be accessible online from January through December.</p>
-    </div>
   </div>
 </main>
+
+<dialog class="dlg" bind:this={foodDlg} aria-labelledby="food-h" data-testid="food-dialog">
+  <h3 id="food-h">Need Food Assistance?</h3>
+  <p>If you struggle to afford healthy food, consider answering "Yes" here. This is a request for financial assistance from other Common Good members in your community. Your answer is private - only program administrators can tell who is receiving this assistance. Typically answer "Yes" if you are eligible for any of the following (whether or not you have actually applied): {data.snapList}. (Food assistance may not yet be available in your area.)</p>
+  <button type="button" class="btn btn-secondary btn-block" data-testid="btn-food-close" onclick={() => foodDlg.close()}>Close</button>
+</dialog>
+
+<dialog class="dlg" bind:this={consentDlg} aria-labelledby="irs-h" data-testid="consent-dialog">
+  <h3 id="irs-h">Disclaimers required by the IRS</h3>
+  <div class="dlg-body" data-testid="irs-disclaimer">
+    <p>Your choice of how to receive statements applies to monthly account statements and annual 1099-K statements (which you are not required to file with your tax return) you receive from now on. You can change your preference at any time by returning to this Preferences page (on the Settings menu) or by notifying the Regional Administrator by mail: {data.regName}, {data.regAddr}. Any change will be confirmed in writing (electronically if you accept electronic statements, otherwise by US Mail). You may also ask the Regional Administrator for a paper copy without changing your preference for electronic statements in the future.</p>
+    <p>To view your electronic statements, you need a typical computer or mobile device connected to the internet, including an email program and a web browser. To print the statements, you need a printer.</p>
+    <p>Your annual tax statements will be accessible online from January through December.</p>
+  </div>
+  <p class="q">Do you consent to electronic notices on these terms?</p>
+  <div class="btns">
+    <button type="button" class="btn btn-primary" data-testid="btn-consent" onclick={() => { paper = false; consentDlg.close() }}>I Consent</button>
+    <button type="button" class="btn btn-secondary" data-testid="btn-consent-cancel" onclick={() => consentDlg.close()}>Cancel</button>
+  </div>
+</dialog>
+
+<style>
+  .with-info { display: flex; align-items: center; }
+  .info { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); margin: -10px 0; border: 0; padding: 0; background: none; color: var(--cg-info); cursor: pointer; }
+  .dlg { width: min(460px, calc(100% - 32px)); max-height: 88vh; border: 0; border-radius: var(--r-md); padding: var(--sp-5); box-shadow: var(--shadow-2); color: var(--cg-text); font-size: var(--fs-sm); line-height: 1.45; }
+  .dlg[open] { display: grid; gap: var(--sp-3); }
+  .dlg::backdrop { background: rgba(16, 24, 20, 0.45); }
+  .dlg h3 { margin: 0; font-size: var(--fs-lg); line-height: 1.3; }
+  .dlg p { margin: 0; }
+  .dlg-body { display: grid; gap: var(--sp-3); }
+  .q { font-weight: 700; font-size: var(--fs-base); }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); margin-top: var(--sp-2); }
+</style>
