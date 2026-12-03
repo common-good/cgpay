@@ -105,7 +105,7 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
        created, actorId, reversesXid,
        EXISTS (SELECT 1 FROM tx_hdrs r WHERE r.reversesXid = txs.xid) AS reversed,
        EXISTS (SELECT 1 FROM tx_requests q WHERE q.reversesXid = txs.xid AND q.status <> ?) AS refundAsked,
-       EXISTS (SELECT 1 FROM tx_disputes d WHERE d.xid = txs.xid AND NOT d.deleted) AS disputed
+       EXISTS (SELECT 1 FROM tx_disputes d WHERE d.xid = txs.xid AND NOT COALESCE(d.deleted, 0)) AS disputed
      FROM txs
      WHERE (uid1 = ? OR uid2 = ?) AND type = ?
      ORDER BY created DESC
