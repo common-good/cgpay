@@ -12,6 +12,7 @@ dependencies {
     implementation project(':capacitor-community-keep-awake')
     implementation project(':capacitor-community-sqlite')
     implementation project(':capacitor-app')
+    implementation project(':capacitor-device')
     implementation project(':capawesome-capacitor-app-update')
     implementation project(':capacitor-secure-storage-plugin')
 
