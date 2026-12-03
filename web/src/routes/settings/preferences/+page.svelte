@@ -14,13 +14,14 @@
   let advanced = $state(false)
   let error = $state<string | null>(null)
   let saving = $state(false)
-  let foodDlg: HTMLDialogElement, consentDlg: HTMLDialogElement
+  let dlg = $state<'food' | 'consent' | null>(null)
+  const modal = (d: HTMLDialogElement) => d.showModal() // a dialog shown while it is in the page (Escape closes it: onclose)
 
   // Electronic statements only with consent to the IRS terms: choosing them (by click or keyboard) opens the dialog instead.
   function electronic(e: Event) {
     if (paper === false) return
     e.preventDefault()
-    consentDlg.showModal()
+    dlg = 'consent'
   }
 
   async function submit(e: Event) {
@@ -63,7 +64,7 @@
 
         <div class="field with-info">
           <label><input type="checkbox" data-testid="snap" bind:checked={snap} /> Need Food Assistance?</label>
-          <button type="button" class="info" aria-label="About food assistance" data-testid="btn-snap-info" onclick={() => foodDlg.showModal()}><Icon name="info" /></button>
+          <button type="button" class="info" aria-label="About food assistance" data-testid="btn-snap-info" onclick={() => dlg = 'food'}><Icon name="info" /></button>
         </div>
       {/if}
 
@@ -114,13 +115,13 @@
   </div>
 </main>
 
-<dialog class="dlg" bind:this={foodDlg} aria-labelledby="food-h" data-testid="food-dialog">
+{#if dlg === 'food'}<dialog class="dlg" use:modal onclose={() => dlg = null} aria-labelledby="food-h" data-testid="food-dialog">
   <h3 id="food-h">Need Food Assistance?</h3>
   <p>If you struggle to afford healthy food, consider answering "Yes" here. This is a request for financial assistance from other Common Good members in your community. Your answer is private - only program administrators can tell who is receiving this assistance. Typically answer "Yes" if you are eligible for any of the following (whether or not you have actually applied): {data.snapList}. (Food assistance may not yet be available in your area.)</p>
-  <button type="button" class="btn btn-secondary btn-block" data-testid="btn-food-close" onclick={() => foodDlg.close()}>Close</button>
-</dialog>
+  <button type="button" class="btn btn-secondary btn-block" data-testid="btn-food-close" onclick={() => dlg = null}>Close</button>
+</dialog>{/if}
 
-<dialog class="dlg" bind:this={consentDlg} aria-labelledby="irs-h" data-testid="consent-dialog">
+{#if dlg === 'consent'}<dialog class="dlg" use:modal onclose={() => dlg = null} aria-labelledby="irs-h" data-testid="consent-dialog">
   <h3 id="irs-h">Disclaimers required by the IRS</h3>
   <div class="dlg-body" data-testid="irs-disclaimer">
     <p>Your choice of how to receive statements applies to monthly account statements and annual 1099-K statements (which you are not required to file with your tax return) you receive from now on. You can change your preference at any time by returning to this Preferences page (on the Settings menu) or by notifying the Regional Administrator by mail: {data.regName}, {data.regAddr}. Any change will be confirmed in writing (electronically if you accept electronic statements, otherwise by US Mail). You may also ask the Regional Administrator for a paper copy without changing your preference for electronic statements in the future.</p>
@@ -129,10 +130,10 @@
   </div>
   <p class="q">Do you consent to electronic notices on these terms?</p>
   <div class="btns">
-    <button type="button" class="btn btn-primary" data-testid="btn-consent" onclick={() => { paper = false; consentDlg.close() }}>I Consent</button>
-    <button type="button" class="btn btn-secondary" data-testid="btn-consent-cancel" onclick={() => consentDlg.close()}>Cancel</button>
+    <button type="button" class="btn btn-primary" data-testid="btn-consent" onclick={() => { paper = false; dlg = null }}>I Consent</button>
+    <button type="button" class="btn btn-secondary" data-testid="btn-consent-cancel" onclick={() => dlg = null}>Cancel</button>
   </div>
-</dialog>
+</dialog>{/if}
 
 <style>
   .with-info { display: flex; align-items: center; }
