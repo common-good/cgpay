@@ -13,7 +13,7 @@ const IN = `BETWEEN ${uidOf('Abe')} AND ${uidOf('Ida')}`
 const DEMO_CTTY = -2 // the community the test accounts belong to (defs.inc)
 const OURS = `uid ${IN} OR uid=${DEMO_CTTY}`
 const OWN: Record<string, string> = { users: OURS, u_photo: OURS, u_company: OURS, admins: OURS, u_relations: `main ${IN} OR other ${IN}` }
-const MORE = 'r_boxes sessions r_ips grants reset_codes app_tokens app_codes'.split(' ') // all keyed by uid
+const MORE = 'r_boxes sessions r_ips grants reset_codes app_tokens app_codes tx_disputes'.split(' ') // all keyed by uid
 
 let pool: mysql.Pool | undefined | null
 let copy: Record<string, Rows> | undefined
