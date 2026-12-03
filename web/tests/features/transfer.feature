@@ -46,10 +46,10 @@ Scenario: A member without a bank account is offered to connect one
 
 Scenario: A fiscally sponsored account can transfer only to its bank
   Given these "users" rows:
-  | uid     | balance | bankAccount              |
-  | Gisette | 300     | USkk21187028101234567890 |
+  | uid | balance | bankAccount              |
+  | Gis | 300     | USkk21187028101234567890 |
   And signed in as "Flo"
-  And acting as "Gisette"
+  And acting as "Gis"
   And on page ""
   When click "btn-transfer"
   Then see "dir-to"

@@ -46,7 +46,6 @@ type TxRow = RowDataPacket & {
 }
 type PendingSumRow = RowDataPacket & { pay: string | null; receive: string | null; payN: string | null; receiveN: string | null }
 type NameRow = RowDataPacket & { uid: number; fullName: string | null; name: string }
-type TransferSumRow = RowDataPacket & { transfer_in: string | null; transfer_out: string | null }
 
 export const GET: RequestHandler = async ({ cookies, url }) => {
   const me = await requireUser(cookies)
@@ -157,33 +156,16 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
     }))
   ].sort((a, b) => b.created - a.created)
 
-  // Bank-side pending (from txs2), per William's note: the bank ledger uses a `completed`
-  // flag, payer/payee are the two sides. Failures (table missing, etc) downgrade to zeros
-  // rather than 500-ing the whole dashboard.
-  let pendingTransferIn = 0
-  let pendingTransferOut = 0
-  try {
-    const [transferRows] = await pool.query<TransferSumRow[]>(
-      `SELECT
-         COALESCE(SUM(CASE WHEN payee = ? THEN amount ELSE 0 END), 0) AS transfer_in,
-         COALESCE(SUM(CASE WHEN payer = ? THEN amount ELSE 0 END), 0) AS transfer_out
-       FROM txs2
-       WHERE (payee = ? OR payer = ?) AND completed = 0`,
-      [me.uid, me.uid, me.uid, me.uid]
-    )
-    pendingTransferIn = Number(transferRows[0]?.transfer_in ?? 0)
-    pendingTransferOut = Number(transferRows[0]?.transfer_out ?? 0)
-  } catch {
-    // txs2 absent or schema-different: leave at 0; UI will simply hide Transfer pending.
-  }
+  // Transfers on the way, as PHP counts them for the Transfer sheet (in: not yet deposited, including those that cannot be canceled; out: not yet sent to the bank).
+  const bank = await callAsMember<BankInfo>(cookies, 'cgpay/bank-info').catch(() => undefined) // the dashboard works without it (Transfer goes to PHP's page)
 
   const summary: InfoSummary = {
     pendingPay: Number(sums?.pay ?? 0),
     pendingReceive: Number(sums?.receive ?? 0),
     pendingPayCount: Number(sums?.payN ?? 0),
     pendingReceiveCount: Number(sums?.receiveN ?? 0),
-    pendingTransferIn,
-    pendingTransferOut
+    pendingTransferIn: bank ? bank.pendingIn + bank.pendingOther : 0,
+    pendingTransferOut: bank?.pendingOut ?? 0
   }
 
   const body: InfoResponse = {
@@ -195,7 +177,7 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
     summary,
     txs,
     asOf: Math.floor(Date.now() / 1000),
-    bank: await callAsMember<BankInfo>(cookies, 'cgpay/bank-info').catch(() => undefined) // the dashboard works without it (Transfer goes to PHP's page)
+    bank
   }
 
   return json(body)

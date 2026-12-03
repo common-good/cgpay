@@ -9,7 +9,7 @@ import appCodes from './app-codes'
 // Data in the test database (through the PHP test endpoint, see test-db.ts) and scenario variables.
 type Rows = Record<string, unknown>[]
 
-const readers: Record<string, (app: App) => Promise<Rows>> = { grants: app => app.testDb.rows('grants'), txs: app => app.testDb.rows('txs'), tx_requests: app => app.testDb.rows('tx_requests'), tx_disputes: app => app.testDb.rows('tx_disputes'), signups: app => app.testDb.signups(), app_tokens: app => app.testDb.rows('app_tokens'), app_codes: () => appCodes.rows(), reset_codes: () => resetCodes.rows() }
+const readers: Record<string, (app: App) => Promise<Rows>> = { grants: app => app.testDb.rows('grants'), txs: app => app.testDb.rows('txs'), tx_requests: app => app.testDb.rows('tx_requests'), txs2: app => app.testDb.rows('txs2'), tx_disputes: app => app.testDb.rows('tx_disputes'), signups: app => app.testDb.signups(), app_tokens: app => app.testDb.rows('app_tokens'), app_codes: () => appCodes.rows(), reset_codes: () => resetCodes.rows() }
 const writers: Record<string, (app: App, rows: Rows) => Promise<unknown>> = {
   users: (app, rows) => app.testDb.update('users', rows), app_tokens: (app, rows) => app.testDb.update('app_tokens', rows), app_codes: (_, rows) => appCodes.update(rows), u_relations: (app, rows) => app.testDb.relate(rows), reset_codes: (app, rows) => resetCodes.insert(rows, app.now),
   txs: (app, rows) => app.testDb.insert('txs', rows), tx_requests: (app, rows) => app.testDb.insert('tx_requests', rows) }
