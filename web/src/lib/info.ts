@@ -34,7 +34,31 @@ export type InfoResponse = {
   summary: InfoSummary
   txs: InfoTx[]
   asOf: number       // the server's time of the answer (unix seconds), to correct the device's clock
+  bank?: BankInfo    // for the Transfer sheet (none if PHP could not say)
 }
+
+/** What the Transfer sheet needs (PHP /cgpay/bank-info): limits, the bank's account id (the other account of a transfer the store app sends as a transaction) and the transfers on the way. */
+export type BankInfo = {
+  hasBank: boolean, sponsored: boolean, bankId: string, achMin: number,
+  maxIn: number, maxOut: number,                                  // the most from and to the bank now
+  pendingIn: number, pendingOut: number, pendingOther: number     // transfers on the way: in and out can be canceled, other cannot
+}
+
+/** The reason to refuse a transfer before sending it ('' if none): amount positive from the bank, negative to it. The server checks again. */
+export function transferErr(b: BankInfo, amount: number) {
+  const a = Math.abs(amount)
+  if (!b.hasBank) return 'You have no bank account connected.'
+  if (!a) return 'Type an amount.'
+  if (amount > 0 && b.sponsored) return 'A fiscally sponsored account can transfer only to its bank.'
+  if (a < b.achMin) return `The least you can transfer is ${fmtMoney(b.achMin)}.`
+  if (amount > 0 && a > b.maxIn) return `The most you can transfer from your bank today is ${fmtMoney(b.maxIn)}.`
+  if (amount < 0 && a > b.maxOut) return `The most you can transfer to your bank today is ${fmtMoney(b.maxOut)}.`
+  return ''
+}
+
+/** The notice once a transfer request is in. */
+export const transferNotice = (amount: number) =>
+  `Your request to transfer ${fmtMoney(Math.abs(amount))} ${amount > 0 ? 'from' : 'to'} your bank is in. It may take up to 4 business days.`
 
 export const UNDO_SECS = 15 * 60 // how long a transaction shows the undo icon: the server's UNDO_WINDOW, in which a payment the payee's balance covers is reversed at once
 

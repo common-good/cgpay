@@ -11,7 +11,8 @@ import type { RequestHandler } from './$types'
 import pool from '$lib/server/db'
 import { requireUser } from '$lib/server/auth'
 import type { RowDataPacket } from 'mysql2'
-import type { InfoResponse, InfoSummary, InfoTx } from '$lib/info'
+import type { BankInfo, InfoResponse, InfoSummary, InfoTx } from '$lib/info'
+import { callAsMember } from '$lib/server/php-member'
 
 // Drupal/CG constants from cgmembers/rcredits/defs.inc
 const TX_PENDING = -1
@@ -193,7 +194,8 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
     sponsored,
     summary,
     txs,
-    asOf: Math.floor(Date.now() / 1000)
+    asOf: Math.floor(Date.now() / 1000),
+    bank: await callAsMember<BankInfo>(cookies, 'cgpay/bank-info').catch(() => undefined) // the dashboard works without it (Transfer goes to PHP's page)
   }
 
   return json(body)
