@@ -45,6 +45,12 @@ async function checkSignedIn(app: App, who: string) {
 }
 
 export default {
+  /** The browser holds this cookie with this value ("" means it holds none). */
+  async soCookie(app: App, name: string, value: string) {
+    const hit = (await app.page.context().cookies()).find(c => c.name === name)
+    expect(hit ? decodeURIComponent(hit.value) : '', `cookie "${name}"`).toBe(value)
+  },
+
   /** Switch the signed-in person to act as a company (PHP does the switch; node follows via whoami). */
   async actingAs(app: App, who: string) {
     const php = (process.env.PUBLIC_PHP_BASE_URL ?? 'http://localhost/cg/cgmembers').replace(/\/+$/, '')
