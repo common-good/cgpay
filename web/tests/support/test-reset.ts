@@ -13,7 +13,7 @@ const IN = `BETWEEN ${uidOf('Abe')} AND ${uidOf('Ida')}`
 const DEMO_CTTY = -2 // the community the test accounts belong to (defs.inc)
 const OURS = `uid ${IN} OR uid=${DEMO_CTTY}`
 const OWN: Record<string, string> = { users: OURS, u_photo: OURS, u_company: OURS, admins: OURS, u_relations: `main ${IN} OR other ${IN}` }
-const MORE = 'r_boxes sessions r_ips grants reset_codes app_tokens app_codes tx_disputes'.split(' ') // all keyed by uid
+const MORE = 'r_boxes sessions r_ips grants reset_codes app_tokens app_codes tx_disputes app_migrations device_trust'.split(' ') // all keyed by uid
 
 let pool: mysql.Pool | undefined | null
 let copy: Record<string, Rows> | undefined
@@ -59,7 +59,7 @@ export async function reset(): Promise<boolean> {
 
 /**
  * What resetTestAccts() does once it has its copy: delete the test accounts' transactions (soft first, as db\del does, then for good),
- * invoices (soft), txs2 rows (kept in x_txs2) and every row of theirs in OWN and MORE, then put the copy back and turn demo off.
+ * invoices (soft), txs2 rows (kept in x_txs2), every row of theirs in OWN and MORE and the changes logged for them, then put the copy back and turn demo off.
  */
 async function resetIn(q: Q, rows: Record<string, Rows>) {
   const now = Math.floor(Date.now() / 1000)
@@ -71,6 +71,7 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
   await q(`DELETE h,e FROM tx_hdrs_all h INNER JOIN tx_entries_all e USING (xid) WHERE uid ${IN}`)
   for (const [t, where] of Object.entries(OWN)) await q(`DELETE FROM ${t} WHERE ${where}`)
   for (const t of MORE) await q(`DELETE FROM ${t} WHERE uid ${IN}`)
+  await q(`DELETE FROM changes WHERE \`table\`='users' AND rid ${IN}`) // what the accounts' updates logged
 
   for (const [t, ts] of Object.entries(rows)) for (const { ...row } of ts) {
     if (t === 'admins') delete row.id // a counter only, and a row outside the test accounts may hold it by now

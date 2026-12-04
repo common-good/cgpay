@@ -63,8 +63,20 @@ export class TestDb {
   /** Relate test accounts: each row has main, other and permission (a name like "manage"). Initialize removes them again. */
   relate(rows: Record<string, unknown>[]) { return this.post('relate', { rows: JSON.stringify(rows) }) }
 
-  /** All the test accounts' records in a table (txs, tx_requests, grants, app_tokens, users, txs2 or tx_disputes), in key order. */
+  /** All the test accounts' records in a table (txs, tx_requests, grants, app_tokens, app_migrations, users without its encrypted columns, txs2, tx_disputes, or the changes made to the users), in key order. */
   rows(table: string): Promise<Record<string, unknown>[]> { return this.via(q => ops.rows(q, table), 'rows', { fieldList: '*', table }) }
+
+  /**
+   * The legacy app on a phone signs in (password k) and picks the account with this name, as it did (/api/accounts), then asks to move
+   * to the store app (/api/migrate) with its deviceId, actorId and card code, plus more (selfServe, payOk). Returns the reply: {code, link} or {error}.
+   */
+  async legacyMove(identifier: string, name: string, more: Record<string, string> = {}) {
+    const form = (f: Record<string, string>) => ({ form: { version: API_VERSION, ...f } })
+    const res = await this.request.post(API + 'accounts', form({ identifier, password: 'k' }))
+    const a = ((await res.json().catch(() => ({}))).accounts ?? []).find((a: { name: string }) => a.name === name)
+    if (!a) throw new Error(`legacy app: ${identifier} has no account "${name}" (HTTP ${res.status()})`)
+    return (await this.request.post(API + 'migrate', form({ deviceId: a.deviceId, actorId: a.accountId, cardCode: a.cardCode, ...more }))).json()
+  }
 
   /** The accounts a scenario made by signing up, decoded: email, phone, flags and risks by name, steps and stepsLeft by name, and the emailed one-time code. */
   signups(): Promise<Record<string, unknown>[]> { return this.post('signups') }
