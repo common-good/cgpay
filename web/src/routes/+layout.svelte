@@ -14,6 +14,7 @@
   import { isDemoSite } from '$lib/demo'
   import AcctMenu, { type Item } from '$lib/components/AcctMenu.svelte'
   import ManagerBanner from '$lib/components/ManagerBanner.svelte'
+  import PhpMessages from '$lib/components/PhpMessages.svelte'
 
   let { data, children } = $props()
   let app = $state(false)
@@ -143,7 +144,7 @@
   {#if menuOpen}<button type="button" class="menu-backdrop" aria-label="Close menu" onclick={() => menuOpen = false} transition:fade={{ duration: ms(200) }}></button>{/if}
 {/if}
 
-<div class="shell-main">{@render children()}</div>
+<div class="shell-main"><PhpMessages messages={data.messages ?? []} />{@render children()}</div>
 
 <footer class="app-version" title="Currently deployed build">
   <span>{appVersion.branch}</span>
