@@ -2,7 +2,7 @@ import { env } from '$env/dynamic/private'
 import { ANDROID_ID } from './app-stores'
 
 // What the phones need to open this site's /moved links in it (Android App Links, iOS Universal Links).
-// ANDROID_CERT_SHA256: the app's signing certificate fingerprints, comma-separated; APPLE_APP_ID: TEAMID.earth.commongood.cgpay. Unset: no links.
+// ANDROID_CERT_SHA256: the app's signing certificate fingerprints, comma-separated; APPLE_APP_ID: TEAMID.earth.commongood.pay. Unset: no links.
 const list = (s?: string) => (s ?? '').split(',').map(v => v.trim()).filter(Boolean)
 
 export const assetLinks = () => {

@@ -20,8 +20,8 @@ describe('app links', () => {
     expect(assetLinks()).toEqual([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: ANDROID_ID, sha256_cert_fingerprints: ['AA:BB', 'CC:DD'] } }])
   })
   it('sends only /moved links with a code to the iOS app', () => {
-    env.APPLE_APP_ID = 'TEAM.earth.commongood.cgpay'
-    expect(appleLinks()).toEqual({ applinks: { details: [{ appIDs: ['TEAM.earth.commongood.cgpay'], components: [{ '/': '/moved', '?': { c: '?*' } }] }] } })
+    env.APPLE_APP_ID = 'TEAM.earth.commongood.pay'
+    expect(appleLinks()).toEqual({ applinks: { details: [{ appIDs: ['TEAM.earth.commongood.pay'], components: [{ '/': '/moved', '?': { c: '?*' } }] }] } })
   })
 })
 
