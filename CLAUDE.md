@@ -39,7 +39,7 @@ Directory map, auth flow details and stale-cookie troubleshooting: `docs/archite
 
 **No JWT:** endpoints authenticate with the SSO cookie. Use `requireUser(cookies)` (401 when signed out) or `currentUser(cookies)` (null when signed out) from `lib/server/auth.ts`.
 
-**Do not extend node-side password checking.** `drupal-password.ts` verifies only `$S$`-prefixed hashes, because that's all cgmembers uses (per William, 2026-07-06). For any other `pass` format `checkPassword` returns false - intentional, fail-closed. Do not add other Drupal hash formats.
+**Do not extend node-side password checking.** `drupal-password.ts` verifies only `$S$`-prefixed hashes, because that's all cgmembers uses. For any other `pass` format `checkPassword` returns false - intentional, fail-closed. Do not add other Drupal hash formats.
 
 ## Working with the PHP side
 

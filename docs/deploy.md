@@ -1,6 +1,6 @@
 # cgpay deploy and environment
 
-How the SvelteKit app is configured and deployed. Branch rules are in `CLAUDE.md`; servers and layout are in the private infrastructure document (`docs/infrastructure.md`).
+How the SvelteKit app is configured and deployed. Branch rules are in `CLAUDE.md`; servers and layout are in the private infrastructure document (see `docs/infrastructure.md` for how to get it).
 
 ## Capistrano
 
