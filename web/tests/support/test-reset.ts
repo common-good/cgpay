@@ -56,7 +56,7 @@ export async function reset(): Promise<boolean> {
 
 /**
  * What resetTestAccts() does once it has its copy: delete the test accounts' transactions (soft first, as db\del does, then for good),
- * invoices (soft), txs2 rows (kept in x_txs2) and every row of theirs in OWN and MORE, then put the copy back and turn demo off.
+ * invoices (soft), txs2 rows (kept in x_txs2), every row of theirs in OWN and MORE and the changes logged for them, then put the copy back and turn demo off.
  */
 async function resetIn(q: Q, rows: Record<string, Rows>) {
   const now = Math.floor(Date.now() / 1000)
@@ -68,6 +68,7 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
   await q(`DELETE h,e FROM tx_hdrs_all h INNER JOIN tx_entries_all e USING (xid) WHERE uid ${IN}`)
   for (const [t, where] of Object.entries(OWN)) await q(`DELETE FROM ${t} WHERE ${where}`)
   for (const t of MORE) await q(`DELETE FROM ${t} WHERE uid ${IN}`)
+  await q(`DELETE FROM changes WHERE \`table\`='users' AND rid ${IN}`) // what the accounts' updates logged
 
   for (const [t, ts] of Object.entries(rows)) for (const { ...row } of ts) {
     if (t === 'admins') delete row.id // a counter only, and a row outside the test accounts may hold it by now
