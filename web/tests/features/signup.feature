@@ -77,6 +77,38 @@ Scenario: A visitor sets a password without agreeing to the Agreement
   | email                | steps  | signed |
   | zelda.p0@example.com | signup | 0      |
 
+Rule: A visitor can describe a company first; it is made, with them as its manager, once their own account is ready
+
+Scenario: A visitor describes a company, opens a personal account, and goes on to the company's setup steps
+  When on PHP page "signup-co"
+  And submit PHP form values:
+  | coType | fullName     | email          | zip   | phone        | selling | sellCG | founded    | federalId  |
+  | 3      | Jan's Bakery | jb@example.com | 01301 | 413-555-0198 | bread   | 0      | 2020-01-15 | 04-3849283 |
+  Then on page "signup"
+  And see "co-notice"
+  And count "signups" is 0
+
+  When input:
+  | fullName        | email                | phone        | zip   |
+  | Zelda Phasezero | zelda.p0@example.com | 413-555-0199 | 01301 |
+  And click "btn-signup"
+  Then on page "signup/check-email"
+  And count "signups" is 1
+
+  When signup code emailed to "zelda.p0@example.com"
+  And on page "signup/verify?qid=%qid&code=%code"
+  And click "btn-verify"
+  And input:
+  | password        | confirm         |
+  | Tr0ub4dor&3xyz! | Tr0ub4dor&3xyz! |
+  And click "agreement"
+  And click "btn-set-password"
+  Then on PHP page "settings/fund"
+  And these "signups" rows:
+  | fullName        | email                | flags        | steps                    | stepsLeft                                                    | signedBy        | manager         |
+  | Zelda Phasezero | zelda.p0@example.com |              | signup verifyemail agree | verifyid photo contact preferences donate fund               | Zelda Phasezero |                 |
+  | Jan's Bakery    | jb@example.com       | co,confirmed | signup agree             | fund contact backing photo donate company crumbs verifyemail | Zelda Phasezero | Zelda Phasezero |
+
 Rule: An email already in use cannot open another account
 
 Scenario: A visitor signs up with the email of an existing member

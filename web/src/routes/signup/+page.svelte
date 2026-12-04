@@ -30,8 +30,13 @@
   let fieldErrors = $state<FieldErrors>({})
   let submitError = $state<string | null>(null)
   let submitting = $state(false)
+  let co = $state('') // company first: the company form's answers, sealed by PHP, kept until the account exists
+  let coName = $state('')
 
   onMount(() => {
+    const h = new URLSearchParams(location.hash.slice(1))
+    co = h.get('co') ?? ''
+    coName = co ? h.get('coName') ?? '' : ''
     // Load the Turnstile script once per page load. The widget div with the
     // cf-turnstile class auto-renders when the script boots.
     if (!document.getElementById('cf-turnstile-script')) {
@@ -82,7 +87,7 @@
       const res = await fetch('/api/signup', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...input, captchaToken })
+        body: JSON.stringify({ ...input, captchaToken, ...(co ? { co } : {}) })
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -120,6 +125,10 @@
     <h1 id="signup-h1">Create your account</h1>
     <p>Already have an account? <a class="link" href="/login">Sign in</a></p>
     </div>
+
+    {#if coName}
+      <p class="alert alert-ok" role="status" data-testid="co-notice"><strong>Next, open your own personal account.</strong> {coName} is created as soon as your account is ready, with you as its manager.</p>
+    {/if}
 
     <form class="stack" onsubmit={submit} novalidate>
       <div class="field">
