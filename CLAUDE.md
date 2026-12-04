@@ -55,7 +55,8 @@ lib/
   server/                  server-only code
     db.ts                  MySQL pool (`<DB_NAME>_cgpay` user: SELECT everywhere; writes only to allowlisted tables via data.ts, all other writes go via PHP)
     data.ts                allowlisted insert/update/remove for tables node owns; read the comment above ALLOWLIST before adding a table
-    drupal-password.ts     verifies $S$-prefixed Drupal 7 hashes
+    password.ts            verifies password hashes: argon2id (what PHP and node make) or the older Drupal kind
+    drupal-password.ts     the older Drupal 7 kind ($S$), for password.ts
     auth.ts                cookie auth: reads the SSO cookie and asks PHP who owns it (currentUser, requireUser)
     php-whoami.ts          server-to-server client for /cgpay/whoami
     php-grants.ts          server-to-server client for /cgpay/grants
@@ -74,16 +75,16 @@ lib/
 
 **PHP is the single source of truth for identity.** The two apps share a session via the `SSESS...` cookie scoped to the PHP host (e.g. `.test.commongood.earth`, derived from `PUBLIC_PHP_BASE_URL`; see `lib/server/env.ts`), so each environment is its own cookie scope. The pay host must be a subdomain of the PHP host (`pay.<env>` under `<env>`).
 
-- **Login flow:** `/api/login` verifies password against `users.pass` (via `drupal-password.ts`), calls PHP `/cgpay/sso` to create a session, sets the SSO cookie on the browser scoped to the PHP host.
+- **Login flow:** `/api/login` verifies password against `users.pass` (via `password.ts`), calls PHP `/cgpay/sso` to create a session, sets the SSO cookie on the browser scoped to the PHP host.
 - **Identity on every request:** `+layout.server.ts` reads the SSO cookie and calls PHP `/cgpay/whoami` to get `{uid, name, sponsored, menu}`. This runs on every full page load (SSR), but client-side navigation reuses the cached layout data unless something invalidates it (see Common gotchas), so a PHP account switch shows up on the next full load.
 - **Sign out:** `/api/logout` clears the SSO cookie.
 - **Store app:** the bundled screens sign in with a revocable token through `/api/app/*` (PHP checks the password, MFA and flood control, and keeps only a hash of the token in `app_tokens`; the app keeps the token in Keychain/Keystore). No cookie between the app and the server. A live page opened from the app gets its cookie session from the token through a one-time link (`/app-enter`). This path does not have the known login gap below.
 
 **No JWT:** endpoints authenticate with the SSO cookie. Use `requireUser(cookies)` (401 when signed out) or `currentUser(cookies)` (null when signed out) from `lib/server/auth.ts`.
 
-**Do not extend node-side password checking.** `drupal-password.ts` verifies only `$S$`-prefixed hashes, because that's all cgmembers uses (per William, 2026-07-06). For any other `pass` format `checkPassword` returns false - intentional, fail-closed. Do not add other Drupal hash formats.
+**Password hashes:** `users.pass` holds argon2id (with the settings in `password.ts`, the same as PHP's `PASS_ARGON`) or the older Drupal `$S$` kind, which PHP rehashes at the member's next good sign-in there. node verifies both and makes only argon2id. For any other format `checkPassword` returns false - intentional, fail-closed. Do not add other Drupal hash formats.
 
-Known gap: `/api/login` verifies the password in node, then `/cgpay/sso` creates the PHP session after checking only that the account is `ok`. So PHP's MFA step and its DB-backed flood control are bypassed (node's rate limiter is in memory and resets on restart). The intended fix is a PHP endpoint that verifies the password and returns a session or "MFA required", leaving node a thin proxy. Once PHP no longer owns login, node should use a modern hash (argon2 or bcrypt, rehashed on login) rather than a port of Drupal's scheme.
+Known gap: `/api/login` verifies the password in node, then `/cgpay/sso` creates the PHP session after checking only that the account is `ok`. So PHP's MFA step and its DB-backed flood control are bypassed (node's rate limiter is in memory and resets on restart). The intended fix is a PHP endpoint that verifies the password and returns a session or "MFA required", leaving node a thin proxy.
 
 ## Working with the PHP side
 
