@@ -29,7 +29,7 @@ Scenario: Empty submit shows a field error on every required field
 
 Rule: A visitor opens an account and finishes it from the emailed link
 
-Scenario: A visitor signs up, then sets a password from the emailed link
+Scenario: A visitor signs up, sets a password from the emailed link, and goes on to the first setup step left
   When on page "signup"
   And input:
   | fullName        | email                | phone        | zip   |
@@ -48,10 +48,13 @@ Scenario: A visitor signs up, then sets a password from the emailed link
   | Tr0ub4dor&3xyz! | Tr0ub4dor&3xyz! |
   And click "agreement"
   And click "btn-set-password"
-  Then signed in as "Zelda Phasezero"
+  Then on PHP page "settings/verifyid"
   And these "signups" rows:
   | email                | flags | steps                    | stepsLeft                                      | signed | signedBy        |
   | zelda.p0@example.com |       | signup verifyemail agree | verifyid photo contact preferences donate fund | !0     | Zelda Phasezero |
+
+  When on page ""
+  Then signed in as "Zelda Phasezero"
 
 Scenario: A visitor sets a password without agreeing to the Agreement
   When on page "signup"

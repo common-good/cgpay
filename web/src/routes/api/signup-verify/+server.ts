@@ -28,6 +28,7 @@ type SsoLike = {
   boxCookieName?: string
   boxCookieValue?: string
   menu?: string[]
+  next?: string
 }
 
 export const POST: RequestHandler = async ({ request, cookies, getClientAddress }) => {
@@ -108,6 +109,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
   return json({
     uid: sso.uid,
     qid: sso.qid,
-    menu: sso.menu ?? ['Dashboard', 'History', 'Community', 'Settings']
+    menu: sso.menu ?? ['Dashboard', 'History', 'Community', 'Settings'],
+    next: typeof sso.next === 'string' ? sso.next.replace(/^\/+/, '') : '' // the first setup step left (a member-site path), or '' for the dashboard
   })
 }
