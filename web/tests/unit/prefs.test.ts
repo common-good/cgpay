@@ -12,7 +12,9 @@ vi.mock('../../src/lib/server/acct-data', () => ({
 vi.mock('../../src/lib/server/php-tell', () => ({ tellAdmin: (...a: unknown[]) => tell(...a) }))
 
 const { prefsView, savePrefs, PrefsError } = await import('../../src/lib/server/prefs')
-const base = { uid: 5, flags: 0n, steps: 0n, risks: 0n, floor: -50, activated: 0, state: 'MA', fullName: 'Dee Four', data: {} }
+const { stepNum } = await import('../../src/lib/cg-defs')
+const DONE = 1n << BigInt(stepNum('preferences')) // steps: preferences saved before
+const base = { uid: 5, flags: 0n, steps: DONE, risks: 0n, floor: -50, activated: 0, state: 'MA', fullName: 'Dee Four', data: {} }
 const BANK = 1n << 3n // risks: hasBank
 const B = { co: 6, roundup: 8, nosearch: 10, refill: 5, paper: 17, underage: 19, debt: 20 }
 
@@ -25,6 +27,12 @@ describe('prefsView', () => {
     expect(v.limit).toBe(50)
     expect(v.snapList).toContain(', HIP')
     expect(prefsView({ ...base, state: 'NY' }).snapList).not.toContain(', HIP')
+  })
+
+  it('shows the statements choice only once the account has made it', () => {
+    expect(prefsView({ ...base, steps: 0n }).chosen).toBe(false)
+    expect(prefsView({ ...base, steps: 0n, flags: flags(B.paper) }).chosen).toBe(true)
+    expect(prefsView(base).chosen).toBe(true)
   })
 
   it('allows debt only with a bank and refills, or when it is already on', () => {
@@ -67,6 +75,13 @@ describe('savePrefs', () => {
     acct.mockResolvedValue({ ...base, flags: flags(B.debt) })
     await savePrefs(5, 9, { debt: false })
     expect(updateAcct).toHaveBeenCalledWith(5, { debt: false }, 9, 'conn')
+  })
+
+  it('refuses to save without a statements choice, unless one was made before', async () => {
+    acct.mockResolvedValue({ ...base, steps: 0n })
+    await expect(savePrefs(5, 9, { roundup: true })).rejects.toThrow('Choose how you want to receive statements.')
+    await savePrefs(5, 9, { paper: false })
+    expect(updateAcct).toHaveBeenCalledWith(5, { paper: false }, 9, 'conn')
   })
 
   it('refuses an unknown account', async () => {
