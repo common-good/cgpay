@@ -7,6 +7,8 @@ export type Account = { uid: number, name: string, isCo: boolean, photo: string 
 export type Member = { uid: number, name?: string, admin: boolean, accounts: Account[], lockedTo?: number } // lockedTo: the company a locked cash register's token works for
 
 export const member = () => store.get<Member>('member')
+/** Whether the member has another account to change to: more than one, or (an admin) any account they type. */
+export const several = async () => { const m = await member(); return !!m && (m.admin || m.accounts.length > 1) }
 export const dftAcct = () => store.get<number>('dftAcct') // survives sign-out: the account that comes up after signing in on this phone
 
 /** The chosen account (or the member's own, if none is chosen or the chosen one is gone). */
