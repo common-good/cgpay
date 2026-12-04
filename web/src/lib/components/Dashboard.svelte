@@ -8,6 +8,7 @@
   import Icon from './Icon.svelte'
   import Sheet from './Sheet.svelte'
   import TxRow from './TxRow.svelte'
+  import TransferSheet from './TransferSheet.svelte'
   import { fmtMoney } from '$lib/money'
 
   // The member's dashboard: welcome and balance, the Pay / Receive / Transfer tiles with their pending lines, recent activity, quick actions and the footer links.
@@ -15,14 +16,17 @@
   // link: the address of a member-site page ('' when there is none, which shows the link as unavailable).
   // onundo: undo a transaction the member confirmed (the page calls the server and shows the outcome); without it no undo icon shows.
   // clock: the time now in unix seconds, as the server counts it (default: the browser's clock corrected by the info answer's asOf).
+  // ontransfer, oncancel: what the Transfer sheet does (see TransferSheet); without ontransfer, or without the bank info, the Transfer tile goes to transferHref.
+  // offline, asOf: the data is as of asOf (a time of day), not now.
   type Props = {
     info: InfoResponse, notice?: Notice | null, ondismiss?: () => void, top?: Snippet,
     payHref: string, receiveHref: string, transferHref: string, txOff?: boolean, link: (path: string) => string,
-    onundo?: (t: InfoTx) => Promise<void>, clock?: () => number
+    onundo?: (t: InfoTx) => Promise<void>, clock?: () => number,
+    ontransfer?: (amount: number) => Promise<string>, oncancel?: (way: 'in' | 'out') => Promise<void>, offline?: boolean, asOf?: string
   }
-  let { info, notice = null, ondismiss, top, payHref, receiveHref, transferHref, txOff = false, link, onundo, clock }: Props = $props()
+  let { info, notice = null, ondismiss, top, payHref, receiveHref, transferHref, txOff = false, link, onundo, clock, ontransfer, oncancel, offline = false, asOf = '' }: Props = $props()
 
-  let modal = $state<'pay' | 'receive' | null>(null)
+  let modal = $state<'pay' | 'receive' | 'transfer' | null>(null)
   let undoing = $state<InfoTx | null>(null), busy = $state(false)
 
   const skew = $derived(info.asOf ? info.asOf - Date.now() / 1000 : 0)
@@ -92,10 +96,12 @@
           {/if}
         </div>
         <div class="action">
-          <a class="action-btn" href={transferHref || '#'} aria-disabled={!transferHref || undefined}>
-            <span class="action-icon info"><Icon name="bank" size={22} /></span>
-            <span class="action-label">Transfer</span>
-          </a>
+          {#snippet tile()}<span class="action-icon info"><Icon name="bank" size={22} /></span><span class="action-label">Transfer</span>{/snippet}
+          {#if info.bank && ontransfer}
+            <button type="button" class="action-btn" data-testid="btn-transfer" onclick={() => modal = 'transfer'}>{@render tile()}</button>
+          {:else}
+            <a class="action-btn" data-testid="btn-transfer" href={transferHref || '#'} aria-disabled={!transferHref || undefined}>{@render tile()}</a>
+          {/if}
           {#if transferLabel()}<span class="pending static">{transferLabel()}</span>{/if}
         </div>
       </div>
@@ -171,7 +177,9 @@
   </Sheet>
 {/if}
 
-{#if modal}
+{#if modal === 'transfer' && info.bank && ontransfer}
+  <TransferSheet bank={info.bank} balance={info.balance} connectHref={link('settings/fund')} {offline} {asOf} onsend={ontransfer} {oncancel} onclose={() => modal = null} />
+{:else if modal}
   {@const pay = modal === 'pay'}
   {@const items = pendingItems(pay)}
   {@const n = pay ? info.summary.pendingPayCount : info.summary.pendingReceiveCount}
@@ -213,7 +221,7 @@
   .action { display: grid; grid-template-rows: 1fr auto; background: var(--cg-surface-2); border-radius: var(--r-md); overflow: hidden; }
   .action-btn {
     display: grid; justify-items: center; align-content: center; gap: var(--sp-2);
-    min-height: 92px; padding: var(--sp-3) var(--sp-2);
+    min-height: 92px; padding: var(--sp-3) var(--sp-2); border: 0; background: none; font: inherit; cursor: pointer;
     color: var(--cg-text); text-align: center; text-decoration: none;
     transition: background-color var(--dur-fast), transform var(--dur-fast) var(--ease-out);
   }
