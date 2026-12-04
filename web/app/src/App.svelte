@@ -5,6 +5,7 @@
   import { clockOff, loadClock, now } from './lib/clock'
   import { batteryLow } from './lib/battery'
   import Feedback from './Feedback.svelte'
+  import CloseAccount from './CloseAccount.svelte'
   import { KeepAwake } from '@capacitor-community/keep-awake'
   import { Capacitor } from '@capacitor/core'
   import type { Device } from '$lib/app-shell'
@@ -39,7 +40,7 @@
   const sent = Number(hash.get('acct')) || 0
   history.replaceState(null, '', location.pathname)
 
-  type Screen = 'signin' | 'home' | 'tx-start' | 'scan' | 'switch' | 'tx' | 'accounts' | 'settings' | 'unlock' | 'feedback'
+  type Screen = 'signin' | 'home' | 'tx-start' | 'scan' | 'switch' | 'tx' | 'accounts' | 'settings' | 'unlock' | 'feedback' | 'close'
   let device = $state<Device | null>(null)
   let acct = $state<Account | null>(null) // the account chosen on this phone (null before a token sign-in)
   let unlocking: 'accounts' | 'settings' = 'accounts' // what the password opens
@@ -333,7 +334,9 @@
   {:else if screen === 'feedback'}
     <Feedback />
   {:else if screen === 'settings'}
-    <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} />
+    <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} onclose={signedIn && !register ? () => screen = 'close' : undefined} />
+  {:else if screen === 'close'}
+    <CloseAccount oncancel={() => screen = 'settings'} />
   {:else if screen === 'tx-start' && device}
     <TxStart {device} {intent} onscan={() => screen = 'scan'} phpBase={device.php} />
   {:else if screen === 'scan'}
