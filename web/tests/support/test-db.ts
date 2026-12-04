@@ -1,4 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
+import { reset, keepCopy } from './test-reset'
 
 // Client for the PHP cgmembers "test" API endpoint (testops() in
 // cgmembers/rcredits/forms/api.inc). It refuses to run on production/stage.
@@ -37,8 +38,12 @@ export class TestDb {
     }
   }
 
-  /** Reset the server's test accounts (and remove their stray transactions) to the defaults. */
-  initialize() { return this.post('initialize') }
+  /** Reset the test accounts to the defaults: node does it (test-reset.ts) once PHP has made them; TEST_INIT=php leaves it all to PHP. */
+  async initialize() {
+    if (process.env.TEST_INIT !== 'php' && await reset()) return
+    await this.post('initialize')
+    await keepCopy()
+  }
 
   /** Update rows of the users table, or the app_tokens table (by uid: all that member's tokens). Each row must include uid. */
   update(table: 'users' | 'app_tokens', rows: Record<string, unknown>[]) {

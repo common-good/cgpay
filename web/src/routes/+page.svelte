@@ -5,7 +5,7 @@
   import type { PageData } from './$types'
   import Icon from '$lib/components/Icon.svelte'
   import Dashboard, { type Notice } from '$lib/components/Dashboard.svelte'
-  import type { InfoResponse } from '$lib/info'
+  import { transferNotice, undoNotice, type InfoResponse, type InfoTx, type UndoResult } from '$lib/info'
   import { phpUrl } from '$lib/utils'
   import { inApp, appUrl } from '$lib/app-shell'
 
@@ -101,6 +101,42 @@
   function onVisible() { if (document.visibilityState === 'visible' && info) loadInfo(true) }
 
   const link = (path: string) => phpBase ? phpUrl(path) : ''
+
+  // Undo a transaction the member confirmed on the dashboard, then show what the server did and the list as it is now.
+  async function undo(t: InfoTx) {
+    let r: UndoResult
+    try {
+      const res = await fetch('/api/me/undo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ xid: t.xid }) })
+      if (res.status === 401) return void await goto('/login')
+      r = res.ok ? await res.json() : { ok: false, message: (await res.json().catch(() => ({}))).message }
+    } catch { r = { ok: false, message: 'Network error - please try again.' } }
+    message = undoNotice(t, r)
+    await loadInfo(true)
+  }
+
+  // POST to one of this member's /api/me endpoints: the answer, or {ok: false, message} when it fails (signed out: to the sign-in page).
+  async function post(path: string, body: object): Promise<{ ok: boolean, message?: string }> {
+    try {
+      const res = await fetch(`/api/me/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      if (res.status === 401) { await goto('/login'); return { ok: false, message: 'Sign in again, please.' } }
+      return res.ok ? await res.json() : { ok: false, message: (await res.json().catch(() => ({}))).message ?? 'That could not be done just now.' }
+    } catch { return { ok: false, message: 'Network error - please try again.' } }
+  }
+
+  // The Transfer sheet: a request that is in shows a notice and the new pending amount; a refusal stays in the sheet.
+  async function transfer(amount: number) {
+    const r = await post('transfer', { amount })
+    if (!r.ok) return r.message || 'That transfer is not possible.'
+    message = { kind: 'info', text: transferNotice(amount) }
+    await loadInfo(true)
+    return ''
+  }
+
+  async function cancelTransfers(way: 'in' | 'out') {
+    const r = await post('transfer-cancel', { way })
+    message = r.ok ? { kind: 'info', text: `Your transfer ${way === 'in' ? 'from' : 'to'} your bank is canceled.` } : { kind: 'error', text: r.message ?? '' }
+    await loadInfo(true)
+  }
 </script>
 
 <svelte:window onpageshow={onPageShow} onvisibilitychange={onVisible} />
@@ -114,7 +150,7 @@
     </main>
   {:else if info}
     <Dashboard {info} notice={message} ondismiss={() => message = null} {link}
-      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} txOff={!phpBase && !(hasCamera && data.cgpayPwaUrl)} />
+      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} txOff={!phpBase && !(hasCamera && data.cgpayPwaUrl)} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
   {/if}
 </div>
 
