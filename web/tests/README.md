@@ -13,6 +13,7 @@ tests/
 ├── unit/       # Vitest tests — run with `npm run test:unit`
 │   ├── app-api.test.ts            The store app's token sign-in proxies (/api/app/*: fields passed on, errors shown, limits) and their CORS origins
 │   ├── acct-data.test.ts          The account record writer: bit operations, data fields, steps, change rows, and exactly which columns it writes
+│   ├── app-links.test.ts          What /.well-known vouches for (the store app opening /moved links), and the code in a legacy app's /moved link
 │   ├── prefs.test.ts              The preferences step: what each kind of account may choose, notices to the staff
 │   ├── drupal-password.test.ts    phpass prefix dispatch + guard behaviour
 │   ├── env.test.ts                Required-env check, PHP URLs and cookie domain derived from PUBLIC_PHP_BASE_URL

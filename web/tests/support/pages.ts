@@ -196,16 +196,24 @@ export default {
 
   async storeAppNoAccount(app: App) { await this.storeAppOpens(app) },
 
+  /** The legacy app's link to /moved (with the code kept by legacyMove) opens in the store app (a phone that has it), or in the browser (one that does not). */
+  async legacyLink(app: App, where: string) {
+    const code = encodeURIComponent(String(app.vars.get('moved')))
+    if (where === 'browser') return void await app.page.goto(`/moved?c=${code}`)
+    if (where !== 'store app') throw new Error(`legacy link opens in "${where}": say "browser" or "store app".`)
+    await this.storeAppOpens(app, `/#claim=${code}`)
+  },
+
   /**
-   * Open the store app's own screens, as when the member opens the app (what the phone keeps stays).
+   * Open the store app's own screens, as when the member opens the app (what the phone keeps stays); path: what the phone opens it with.
    * Pages it opens on the live site run in its WebView, which marks the user agent (see inStoreApp).
    */
-  async storeAppOpens(app: App) {
+  async storeAppOpens(app: App, path = '/') {
     if (!app.storeApp) await app.page.addInitScript(() => {
       const ua = navigator.userAgent + ' CGPayApp'
       Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => ua })
     })
-    await app.page.goto(BUNDLED + '/')
+    await app.page.goto(BUNDLED + path)
     app.storeApp = true
   },
 
