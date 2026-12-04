@@ -5,6 +5,7 @@
   import { clockOff, loadClock, now } from './lib/clock'
   import { batteryLow } from './lib/battery'
   import Feedback from './Feedback.svelte'
+  import CloseAccount from './CloseAccount.svelte'
   import { KeepAwake } from '@capacitor-community/keep-awake'
   import { Capacitor } from '@capacitor/core'
   import type { Device } from '$lib/app-shell'
@@ -40,7 +41,7 @@
   const sent = Number(hash.get('acct')) || 0
   history.replaceState(null, '', location.pathname)
 
-  type Screen = 'signin' | 'home' | 'tx-start' | 'scan' | 'switch' | 'tx' | 'accounts' | 'settings' | 'unlock' | 'feedback' | 'moving'
+  type Screen = 'signin' | 'home' | 'tx-start' | 'scan' | 'switch' | 'tx' | 'accounts' | 'settings' | 'unlock' | 'feedback' | 'close' | 'moving'
   let device = $state<Device | null>(null)
   let acct = $state<Account | null>(null) // the account chosen on this phone (null before a token sign-in)
   let unlocking: 'accounts' | 'settings' = 'accounts' // what the password opens
@@ -60,7 +61,7 @@
   let confirming = $state(false) // asking whether to sign out with transactions still waiting
   let last = $state<Last | null>(null), undoing = $state(false) // the last transaction, while it can be undone; asking whether to
   $effect(() => { if (screen === 'home') lastTx().then(l => last = l) })
-  $effect(() => { if (last) { const t = setTimeout(() => last = null, last.at + UNDO_MS - Date.now()); return () => clearTimeout(t) } })
+  $effect(() => { if (last) { const t = setTimeout(() => last = null, last.at + UNDO_MS - now()); return () => clearTimeout(t) } })
   let txView = $state<Tx>()
   let seen = '' // the card the scanner returned last: still in view when Back returns to the scanner, so it is not taken again
   let register = $state(false) // the chosen account is a company's cash register on this phone (see lib/register)
@@ -388,7 +389,9 @@
   {:else if screen === 'feedback'}
     <Feedback />
   {:else if screen === 'settings'}
-    <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} />
+    <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} onclose={signedIn && !register ? () => screen = 'close' : undefined} />
+  {:else if screen === 'close'}
+    <CloseAccount oncancel={() => screen = 'settings'} />
   {:else if screen === 'tx-start' && device}
     <TxStart {device} {intent} onscan={() => screen = 'scan'} phpBase={device.php} />
   {:else if screen === 'scan'}
@@ -414,7 +417,7 @@
       {#if signedIn}
         <AcctMenu bind:open={menuOpen} name={acct?.name ?? device?.name ?? ''} photo={acct?.photo} items={[
           ...(scope === 'company' ? [] : [{ id: 'accounts', label: 'Change account', onclick: () => open('accounts') }]), // another manager's unlock opens only the company
-          { id: 'settings', label: 'Settings', onclick: () => open('settings') },
+          { id: 'settings', label: 'App Settings', onclick: () => open('settings') },
           { id: 'feedback', label: 'Feedback', onclick: () => screen = 'feedback' },
           { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
         ]} />

@@ -76,11 +76,11 @@ describe('callPhp', () => {
       calledUrl = url
       return new Response(JSON.stringify({ ok: 1 }), { status: 200 })
     }) as unknown as typeof fetch
-    await callPhp('/cgpay/people-autocomplete', {
+    await callPhp('/cgpay/example', {
       method: 'GET',
       query: { uid: 42, search: 'ada', limit: 20 }
     })
-    expect(calledUrl).toBe('https://demo.example/cg/cgmembers/cgpay/people-autocomplete?uid=42&search=ada&limit=20')
+    expect(calledUrl).toBe('https://demo.example/cg/cgmembers/cgpay/example?uid=42&search=ada&limit=20')
   })
 
   it('returns {ok:true, data} on a successful JSON response', async () => {

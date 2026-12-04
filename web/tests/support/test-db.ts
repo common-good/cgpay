@@ -4,7 +4,7 @@ import type { APIRequestContext } from '@playwright/test'
 // cgmembers/rcredits/forms/api.inc). It refuses to run on production/stage.
 //
 // Ops: initialize (reset to the default test accounts), update (users table
-// only), insert ("txs" or "tx_requests", between test accounts), rows ("txs", "tx_requests", "grants", "app_tokens" or "app_migrations"), signups and clearSignups (accounts made by signing up), mfaOn, passcode, demo. Same protocol the old app's tests used.
+// only), insert ("txs" or "tx_requests", between test accounts), rows ("txs", "tx_requests", "grants", "app_tokens", "app_migrations", "users" or "changes"), signups and clearSignups (accounts made by signing up), mfaOn, passcode, demo. Same protocol the old app's tests used.
 const API = (process.env.TEST_API_URL ?? 'http://localhost/cg/cgmembers/api/').replace(/\/?$/, '/')
 
 // Must match the format fixVersion() in cgmembers/rcredits/forms/api.inc accepts.
@@ -53,7 +53,7 @@ export class TestDb {
   /** Relate test accounts: each row has main, other and permission (a name like "manage"). Initialize removes them again. */
   relate(rows: Record<string, unknown>[]) { return this.post('relate', { rows: JSON.stringify(rows) }) }
 
-  /** All the test accounts' records in a table ("txs", "tx_requests" or "grants"), in key order. */
+  /** All the test accounts' records in a table ("txs", "tx_requests", "grants", "app_tokens", "users" without its encrypted columns, or the "changes" made to them), in key order. */
   rows(table: string): Promise<Record<string, unknown>[]> { return this.post('rows', { fieldList: '*', table }) }
 
   /**

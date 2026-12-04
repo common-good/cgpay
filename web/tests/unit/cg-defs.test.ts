@@ -45,7 +45,7 @@ function evalExpr(s: string, vals: Record<string, string | number>) {
 
 const words = (v: unknown) => String(v).split(/[\s,]+/).filter(Boolean)
 const defsPath = process.env.CG_DEFS_PATH || resolve(__dirname, '../../../../cg/cgmembers/rcredits/defs.inc')
-const have = existsSync(defsPath)
+const have = !!process.env.CG_DEFS_PATH || existsSync(defsPath) // a path given on purpose (as in CI) must exist: fail, never skip
 
 describe('cg-defs module', () => {
   it('maps bit and step names to their numbers', () => {
@@ -67,6 +67,13 @@ describe('cg-defs module', () => {
     expect(D.bitMask('member', 'co')).toBe(65n)
   })
 
+  it('maps risk names to their numbers', () => {
+    expect(D.riskNum('hasBank')).toBe(3)
+    expect(D.hasRisk(8n, 'hasBank')).toBe(true)
+    expect(D.hasRisk(0, 'hasBank')).toBe(false)
+    expect(() => D.riskNum('nope')).toThrow()
+  })
+
   it('gives each step its page', () => {
     expect(D.STEP_URL.agree).toBe('community/agreement')
     expect(D.STEP_URL.contact).toBe('settings/contact')
@@ -86,6 +93,10 @@ describe.skipIf(!have)('cg-defs module matches PHP defs.inc', () => {
     }
   })
 
+  it('risk bits', () => {
+    expect(D.K_ACCT_RISKS).toBe(php.K_ACCT_RISKS)
+  })
+
   it('steps and tasks', () => {
     expect(D.S_ALL).toBe(php.S_ALL)
     expect(D.S_ONESTEP).toBe(php.S_ONESTEP)
@@ -95,9 +106,12 @@ describe.skipIf(!have)('cg-defs module matches PHP defs.inc', () => {
   })
 
   it('field lists and defaults', () => {
-    for (const k of ['DATA_FLDS', 'PSECURE_FLDS', 'VSECURE_FLDS', 'SECURE_FLDS', 'CO_FLDS'] as const) {
+    for (const k of ['DATA_FLDS', 'PSECURE_FLDS', 'VSECURE_FLDS', 'SECURE_FLDS', 'CO_FLDS', 'R_HIDE_CHANGES', 'REL_FLAGS', 'REL_FLDS'] as const) {
       expect(D[k], k).toEqual(words(php[k]))
     }
+    expect(D.CGF_LEGALNAME).toBe(php.CGF_LEGALNAME)
+    expect(D.CGF_POSTALADDR).toBe(php.CGF_POSTALADDR)
+    expect(D.R_MONEY_FLDS).toBe(php.R_MONEY_FLDS)
     expect(D.NOTICE_DFTS).toBe(php.NOTICE_DFTS)
     expect(D.NOTICE_DFTS_CTTY).toBe(php.NOTICE_DFTS_CTTY)
     expect(D.R_REGION_MAX).toBe(php.R_REGION_MAX)

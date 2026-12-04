@@ -18,6 +18,10 @@ describe('settings', () => {
     kv.set('settings', { locked: false })
     expect(await settings()).toEqual({ frontCamera: false, lockAccount: false, lockSettings: false })
   })
+  it('lets a new lock setting win over the old lock', async () => {
+    kv.set('settings', { locked: true, lockAccount: false })
+    expect(await settings()).toEqual({ frontCamera: false, lockAccount: false, lockSettings: true })
+  })
   it('drops the old lock at the next change, keeping its effect', async () => {
     kv.set('settings', { locked: true })
     await setSetting('lockSettings', false)

@@ -46,6 +46,7 @@ export function setCryConf(enc: Record<string, unknown>) {
     const [h, pw, iv] = [0, 1, 2].map(i => raw(t, i))
     const bad = () => new Error(`config.json db.encryption.${t} is missing or malformed`)
     if (![h, pw, iv].every(v => typeof v === 'string' && v)) throw bad()
+    if (iv === 'NONCE') throw new Error(`config.json db.encryption.${t}: node does not handle a NONCE iv`) // PHP makes a nonce per value; node would use the word as the iv
     res[t] = { hows: (h as string).split(' '), pw: Buffer.from(pw as string, 'base64url'), iv: Buffer.from(iv as string, 'base64url') }
     if (res[t].pw.length < 4) throw bad() // an empty xor mask would store plaintext; rot reads 4 bytes
   }
