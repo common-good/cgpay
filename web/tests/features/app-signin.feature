@@ -442,7 +442,7 @@ Scenario: A member who is not an admin only chooses from their accounts
   Then see "account"
   And see not "who"
 
-Rule: The app's settings stay on the phone, and can require the password before changing account or settings
+Rule: The app's settings stay on the phone. Two locks ask for the password: one before changing account (only with more than one account), one before changing settings. Turning a lock off needs the password; turning it on does not
 
 Scenario: A member chooses the front camera
   Given store app has no account
@@ -461,7 +461,7 @@ Scenario: A member chooses the front camera
   And click "menu-settings"
   Then checked "set-frontCamera"
 
-Scenario: With sign-in required, changing account asks for the password
+Scenario: With the account lock on, changing account asks for the password
   Given store app has no account
   When input:
   | identifier | password |
@@ -469,7 +469,7 @@ Scenario: With sign-in required, changing account asks for the password
   And click "btn-signin"
   And click "btn-acct-menu"
   And click "menu-settings"
-  And click "set-locked"
+  And click "set-lockAccount"
   And store app opens
   And click "btn-acct-menu"
   And click "menu-accounts"
@@ -484,7 +484,7 @@ Scenario: With sign-in required, changing account asks for the password
   And click "btn-unlock"
   Then on page "accounts"
 
-Scenario: With sign-in required and no connection, settings stay locked
+Scenario: The account lock does not guard the settings
   Given store app has no account
   When input:
   | identifier | password |
@@ -492,7 +492,82 @@ Scenario: With sign-in required and no connection, settings stay locked
   And click "btn-signin"
   And click "btn-acct-menu"
   And click "menu-settings"
-  And click "set-locked"
+  And click "set-lockAccount"
+  And store app opens
+  And click "btn-acct-menu"
+  And click "menu-settings"
+  Then on page "settings"
+  And checked "set-lockAccount"
+  And unchecked "set-lockSettings"
+
+Scenario: Turning the account lock off asks for the password
+  Given store app has no account
+  When input:
+  | identifier | password |
+  | Bea Two    | k        |
+  And click "btn-signin"
+  And click "btn-acct-menu"
+  And click "menu-settings"
+  And click "set-lockAccount"
+  And store app opens
+  And click "btn-acct-menu"
+  And click "menu-settings"
+  And click "set-lockAccount"
+  Then on page "unlock"
+
+  When input "password": "k"
+  And click "btn-unlock"
+  Then on page "settings"
+  And unchecked "set-lockAccount"
+
+Scenario: With the settings lock on, opening settings asks for the password, and then a lock turns off without asking again
+  Given store app has no account
+  When input:
+  | identifier | password |
+  | Bea Two    | k        |
+  And click "btn-signin"
+  And click "btn-acct-menu"
+  And click "menu-settings"
+  And click "set-lockSettings"
+  And store app opens
+  And click "btn-acct-menu"
+  And click "menu-accounts"
+  Then on page "accounts"
+
+  When store app opens
+  And click "btn-acct-menu"
+  And click "menu-settings"
+  Then on page "unlock"
+
+  When input "password": "k"
+  And click "btn-unlock"
+  Then on page "settings"
+
+  When click "set-lockSettings"
+  Then on page "settings"
+  And unchecked "set-lockSettings"
+
+Scenario: A member with one account has no account lock
+  Given store app has no account
+  When input:
+  | identifier | password |
+  | Dee Four   | k        |
+  And click "btn-signin"
+  And click "btn-acct-menu"
+  And click "menu-settings"
+  Then on page "settings"
+  And see "set-lockSettings"
+  And see not "set-lockAccount"
+
+Scenario: With the settings lock on and no connection, settings stay locked
+  Given store app has no account
+  When input:
+  | identifier | password |
+  | Bea Two    | k        |
+  And click "btn-signin"
+  And click "btn-acct-menu"
+  And click "menu-settings"
+  And click "set-lockSettings"
   And network off
   And store app opens
   And click "btn-acct-menu"
