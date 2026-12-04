@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { goto } from '$app/navigation'
+  import { goto, replaceState } from '$app/navigation'
   import { env } from '$env/dynamic/public'
   import {
     validateFullName, validateEmail, validatePhone, validateZip,
@@ -35,8 +35,13 @@
 
   onMount(() => {
     const h = new URLSearchParams(location.hash.slice(1))
-    co = h.get('co') ?? ''
-    coName = co ? h.get('coName') ?? '' : ''
+    if (h.get('co')) {
+      sessionStorage.setItem('signupCo', JSON.stringify({ co: h.get('co'), coName: h.get('coName') ?? '' }))
+      replaceState(location.pathname + location.search, {})
+    }
+    const kept = JSON.parse(sessionStorage.getItem('signupCo') ?? '{}')
+    co = kept.co ?? ''
+    coName = kept.coName ?? ''
     // Load the Turnstile script once per page load. The widget div with the
     // cf-turnstile class auto-renders when the script boots.
     if (!document.getElementById('cf-turnstile-script')) {
@@ -107,6 +112,7 @@
       if (typeof body.uid === 'number' && typeof body.qid === 'string') {
         writeSignupSession({ uid: body.uid, qid: body.qid, fullName, email })
       }
+      sessionStorage.removeItem('signupCo')
       await goto('/signup/check-email')
     } catch {
       submitError = 'Network error - please try again.'

@@ -88,6 +88,9 @@ Scenario: A visitor describes a company, opens a personal account, and goes on t
   And see "co-notice"
   And count "signups" is 0
 
+  When reload
+  Then see "co-notice"
+
   When input:
   | fullName        | email                | phone        | zip   |
   | Zelda Phasezero | zelda.p0@example.com | 413-555-0199 | 01301 |
