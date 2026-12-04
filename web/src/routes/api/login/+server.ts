@@ -1,7 +1,7 @@
 import { json, error } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
 import pool from '$lib/server/db'
-import { checkPassword } from '$lib/server/drupal-password'
+import { checkPassword } from '$lib/server/password'
 import { dbg, phpLookup, phpSso } from '$lib/server/php-login'
 import { setSsoCookies } from '$lib/server/sso-cookies'
 import { rateLimit } from '$lib/server/rate-limit'
@@ -12,7 +12,7 @@ type UserRow = RowDataPacket & { uid: number; name: string; pass: string }
 // A real-looking hash to verify against when the username doesn't exist.
 // Keeps response time roughly constant whether the user is real or not, so attackers
 // can't enumerate valid usernames via timing.
-const DUMMY_HASH = '$S$DummyHashUsedForConstantTimeWhenUserNotFound00000000'
+const DUMMY_HASH = '$argon2id$v=19$m=19456,t=2,p=1$6lg7j+kZbSmze5eFOk0H+w$gmSoaGhe/5w8R1ed5eTcQftHpwyfYKtUQbht+xk0DqI' // argon2id of a random string nobody knows
 
 const DEFAULT_MENU = ['Dashboard', 'History', 'Community', 'Settings']
 
@@ -55,7 +55,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 
   // Always run checkPassword so timing doesn't reveal whether the identifier
   // matched anyone.
-  const ok = checkPassword(body.password, user?.pass ?? DUMMY_HASH)
+  const ok = await checkPassword(body.password, user?.pass ?? DUMMY_HASH)
 
   dbg('auth check:', {
     uid,
