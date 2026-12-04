@@ -1,15 +1,23 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { settings, setSetting, type Settings } from './lib/settings'
+  import { isLock, settings, setSetting, type Settings } from './lib/settings'
+  import { several } from './lib/accounts'
   import { ownerOperated, selfServe, setSelfServe } from './lib/register'
   import type { Account } from './lib/accounts'
 
   // The app's settings, kept on the phone. co: the company account in use, when its manager may choose whether it is a cash register here (the owner-operated setting).
-  let { co = null, onownerop }: { co?: Account | null, onownerop?: (on: boolean) => Promise<boolean> } = $props()
-  let s = $state<Settings>(), own = $state(false), saving = $state(false), error = $state('')
+  // authed: the password (or a manager's unlock) opened these settings; without it, turning a lock off goes to onlockoff, which asks for the password first.
+  let { co = null, onownerop, authed = false, onlockoff }: { co?: Account | null, onownerop?: (on: boolean) => Promise<boolean>, authed?: boolean, onlockoff?: (k: keyof Settings) => void } = $props()
+  let s = $state<Settings>(), own = $state(false), saving = $state(false), error = $state(''), multi = $state(false)
   let self = $state(false)
-  onMount(async () => { s = await settings(); if (co) { own = (await ownerOperated()).includes(co.uid); self = (await selfServe()).includes(co.uid) } })
-  const LABELS: [keyof Settings, string][] = [['frontCamera', 'Use the front camera'], ['locked', 'Require sign-in to change account or settings']]
+  onMount(async () => { [s, multi] = await Promise.all([settings(), several()]); if (co) { own = (await ownerOperated()).includes(co.uid); self = (await selfServe()).includes(co.uid) } })
+  const LABELS: [keyof Settings, string][] = [['frontCamera', 'Use the front camera'], ['lockAccount', 'Require sign-in to change account'], ['lockSettings', 'Require sign-in to change settings']]
+  const shown = $derived(LABELS.filter(([k]) => k !== 'lockAccount' || multi)) // changing account needs no lock with only one account
+
+  function set(k: keyof Settings, box: HTMLInputElement) {
+    if (isLock(k) && !box.checked && !authed) return void (box.checked = true, onlockoff?.(k))
+    setSetting(k, s![k] = box.checked)
+  }
 
   // The box shows the setting only once the server agrees (turning the lock off needs it), so leaving at once cannot lose the change unseen.
   async function setOwn(box: HTMLInputElement) {
@@ -22,8 +30,8 @@
 
 <h1>Settings</h1>
 {#if s}
-  {#each LABELS as [k, label]}
-    <label class="check"><input type="checkbox" data-testid="set-{k}" checked={s[k]} onchange={e => setSetting(k, s![k] = e.currentTarget.checked)} /> {label}</label>
+  {#each shown as [k, label]}
+    <label class="check"><input type="checkbox" data-testid="set-{k}" checked={s[k]} onchange={e => set(k, e.currentTarget)} /> {label}</label>
   {/each}
   {#if co}
     <label class="check"><input type="checkbox" data-testid="set-ownerOperated" checked={own} disabled={saving} onchange={e => setOwn(e.currentTarget)} /> Act as a personal account on this device (no cash register lock)</label>
