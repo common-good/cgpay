@@ -45,6 +45,15 @@ async function checkSignedIn(app: App, who: string) {
 }
 
 export default {
+  /** Request a path without following a redirect (the reply is kept for "location"). */
+  async fetch(app: App, path: string) { app.lastFetch = await app.page.request.get('/' + path, { maxRedirects: 0 }) },
+
+  /** The last fetch redirected here. */
+  async soLocation(app: App, url: string) {
+    if (!app.lastFetch) throw new Error('location "...": use fetch "..." first')
+    expect(app.lastFetch.headers()['location'], `location "${url}"`).toBe(url)
+  },
+
   /** The browser holds this cookie with this value ("" means it holds none). */
   async soCookie(app: App, name: string, value: string) {
     const hit = (await app.page.context().cookies()).find(c => c.name === name)

@@ -30,3 +30,20 @@ Rule: An ad code or card scan records its source and lands on the welcome page
     When on page "c=8101"
     Then on page "welcome"
     And cookie "ad" is ""
+
+Rule: A w= code goes to the website, and a repeated source moves to the end
+
+  Scenario: A w= code redirects to the website and is recorded
+    When fetch "W=CARD2606"
+    Then location "https://commongood.earth"
+    And cookie "ad" is "w:card2606"
+
+  Scenario: A source touched again moves to the end
+    When on page "a=cge2606"
+    Then on page "welcome"
+
+    When fetch "w=card2606"
+    Then cookie "ad" is "a:cge2606 w:card2606"
+
+    When fetch "a=cge2606"
+    Then cookie "ad" is "w:card2606 a:cge2606"
