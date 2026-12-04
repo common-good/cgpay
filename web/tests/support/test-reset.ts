@@ -8,7 +8,7 @@ import { uidOf } from './accounts'
 // photo) stays in PHP: the first reset of a test run asks PHP to initialize, then keeps a copy of the accounts' rows to put back later.
 // It writes many tables, so it signs in as PHP's own DB user (config.json of the cgmembers-frame checkout beside this one, or CG_CONFIG_PATH), not the app's.
 type Rows = Record<string, unknown>[]
-type Q = (sql: string, args?: unknown[]) => Promise<Rows & mysql.ResultSetHeader>
+export type Q = (sql: string, args?: unknown[]) => Promise<Rows & mysql.ResultSetHeader>
 const IN = `BETWEEN ${uidOf('Abe')} AND ${uidOf('Ida')}`
 const DEMO_CTTY = -2 // the community the test accounts belong to (defs.inc)
 const OURS = `uid ${IN} OR uid=${DEMO_CTTY}`
@@ -30,6 +30,9 @@ function phpDb() {
 }
 
 const query = (c: mysql.Pool | mysql.PoolConnection): Q => async (sql, args = []) => (await c.query(sql, args))[0] as Rows & mysql.ResultSetHeader
+
+/** Queries as PHP's DB user, or null when node cannot (no config.json, or TEST_OPS=php): then the tests ask PHP's test endpoint. */
+export const phpQ = () => { const db = process.env.TEST_OPS === 'php' ? null : phpDb(); return db && query(db) }
 
 /**
  * Reset the test accounts from node. Returns false when node cannot (no PHP config, no copy yet, or a relation id is taken): the caller asks PHP.
@@ -74,7 +77,13 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
     if (t === 'admins') delete row.id // a counter only, and a row outside the test accounts may hold it by now
     await q(`INSERT INTO ${t} SET ?`, [row])
   }
-  if ((await q(`UPDATE variable SET value='i:0;' WHERE name='testDemo' AND value<>'i:0;'`)).affectedRows) await q(`DELETE FROM cache_bootstrap WHERE cid='variables'`)
+  await setVar(q, 'testDemo', 0)
+}
+
+/** Set a PHP variable to a whole number, as setV() does (the variable table, and PHP's cached copy of it dropped). */
+export async function setVar(q: Q, name: string, v: number) {
+  await q('INSERT INTO variable (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [name, `i:${v};`])
+  await q(`DELETE FROM cache_bootstrap WHERE cid='variables'`)
 }
 
 export async function keepCopy() {
