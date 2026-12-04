@@ -11,7 +11,7 @@ How the SvelteKit app is configured and deployed. Branch rules are in `CLAUDE.md
 
 Set per environment in `.env` on the deploy target (see [PR #155](https://github.com/common-good/cgpay/pull/155) - loaded via `node --env-file`):
 
-- `PORT` - pm2 port (per environment, e.g. 3001 for test)
+- `PORT` - pm2 port (per environment)
 - `DB_HOST` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` - MySQL (the `<DB_NAME>_cgpay` user: SELECT on the whole DB, write grants only on the tables allowlisted in `data.ts`)
 - `PHP_SSO_SECRET` - shared secret with PHP (matches `cgpaySsoSecret` in cgmembers config.json)
 - `PHP_SSO_COOKIE_NAME` - the `SSESS...` cookie name PHP sets

@@ -46,9 +46,9 @@ lib/
 **PHP is the single source of truth for identity.** The two apps share a session via the `SSESS...` cookie scoped to the PHP host (e.g. `.test.commongood.earth`, derived from `PUBLIC_PHP_BASE_URL`; see `lib/server/env.ts`), so each environment is its own cookie scope. The pay host must be a subdomain of the PHP host (`pay.<env>` under `<env>`).
 
 - **Login flow:** `/api/login` verifies password against `users.pass` (via `drupal-password.ts`), calls PHP `/cgpay/sso` to create a session, sets the SSO cookie on the browser scoped to the PHP host.
-- **Identity on every request:** `+layout.server.ts` reads the SSO cookie and calls PHP `/cgpay/whoami` to get `{uid, name, sponsored, menu}`. This runs on every full page load (SSR), but client-side navigation reuses the cached layout data unless something invalidates it (see Common gotchas), so a PHP account switch shows up on the next full load.
+- **Identity on every request:** `+layout.server.ts` reads the SSO cookie and calls PHP `/cgpay/whoami` to get `{uid, name, sponsored, menu}`. This runs on every full page load (SSR), but client-side navigation reuses the cached layout data unless something invalidates it (see Common gotchas in `CLAUDE.md`), so a PHP account switch shows up on the next full load.
 - **Sign out:** `/api/logout` clears the SSO cookie.
-- **Store app:** the bundled screens sign in with a revocable token through `/api/app/*` (PHP checks the password, MFA and flood control, and keeps only a hash of the token in `app_tokens`; the app keeps the token in Keychain/Keystore). No cookie between the app and the server. A live page opened from the app gets its cookie session from the token through a one-time link (`/app-enter`). This path does not have the known login gap below.
+- **Store app:** the bundled screens sign in with a revocable token through `/api/app/*` (PHP checks the password, MFA and flood control, and keeps only a hash of the token in `app_tokens`; the app keeps the token in Keychain/Keystore). No cookie between the app and the server. A live page opened from the app gets its cookie session from the token through a one-time link (`/app-enter`). This path does not have the known login gap (see Auth model in `CLAUDE.md`).
 
 ### Stale SSO cookies
 
