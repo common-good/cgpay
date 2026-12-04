@@ -4,10 +4,11 @@
   import { live, START } from './lib/env'
 
   // The store app's own sign-in screen: shown when no account is on the phone, so it works without the live site.
-  let { onsignedin, ondemo }: { onsignedin: (s: Signed) => void, ondemo: (s: Signed) => void } = $props()
+  // msg: why the screen is here instead of what the member expected (a legacy app's link that did not work).
+  let { onsignedin, ondemo, msg = '' }: { onsignedin: (s: Signed) => void, ondemo: (s: Signed) => void, msg?: string } = $props()
 
   let identifier = $state(''), password = $state(''), code = $state(''), trust = $state(false)
-  let mfa = $state(''), error = $state(''), busy = $state(false)
+  let mfa = $state(''), error = $state(msg), busy = $state(false)
 
   const MESSAGES: Record<string, string> = {
     'bad-login': 'Invalid account ID or password.',
