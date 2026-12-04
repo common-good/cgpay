@@ -1,5 +1,6 @@
 // Server-to-server call to cgmembers /cgpay/whoami.
-// Given a session id (the value of the SSESS... cookie), return who owns it.
+// Given a session id (the value of the SSESS... cookie), return who owns it,
+// and (when asked) take the messages PHP has waiting for that session.
 // See cgmembers/rcredits/forms/cgpay/whoami.inc for the PHP side.
 
 import { callPhp, PhpCallError } from './php-client'
@@ -13,6 +14,8 @@ export type WhoamiUser = {
   register: boolean // a store app cash register's session: it ends when the register locks again
 }
 
+export type PhpMessage = { type: string; text: string } // type is status, error or warning; text is plain text
+
 /**
  * Whoami results carry their failure mode: `no_session` means "the ssid was
  * missing or PHP said 401 - the user is not signed in", while `php_error`
@@ -21,18 +24,24 @@ export type WhoamiUser = {
  * tell "everything's fine, user isn't signed in" from "PHP is unreachable".
  */
 export type WhoamiResult =
-  | { ok: true; user: WhoamiUser }
+  | { ok: true; user: WhoamiUser; messages: PhpMessage[] }
   | { ok: false; reason: 'no_session' | 'php_error' }
 
-type WhoamiRaw = { uid: unknown; name: unknown; sponsored?: unknown; admin?: unknown; menu?: unknown; register?: unknown }
+type WhoamiRaw = { uid: unknown; name: unknown; sponsored?: unknown; admin?: unknown; menu?: unknown; register?: unknown; messages?: unknown }
 
-export async function phpWhoami(ssid: string | undefined | null): Promise<WhoamiResult> {
+const isMsg = (m: any): m is PhpMessage => typeof m?.type === 'string' && typeof m?.text === 'string'
+
+/**
+ * Ask PHP who owns the session. With messages true, PHP also hands over (and forgets) the messages
+ * waiting in it, so only the caller that shows them should ask.
+ */
+export async function phpWhoami(ssid: string | undefined | null, messages = false): Promise<WhoamiResult> {
   if (!ssid) return { ok: false, reason: 'no_session' }
 
   try {
     const result = await callPhp<WhoamiRaw>('/cgpay/whoami', {
       method: 'POST',
-      body: { ssid }
+      body: { ssid, messages }
     })
 
     if (!result.ok) {
@@ -55,7 +64,8 @@ export async function phpWhoami(ssid: string | undefined | null): Promise<Whoami
         admin: !!data.admin,
         menu: Array.isArray(data.menu) ? data.menu.filter((s: unknown): s is string => typeof s === 'string') : [],
         register: !!data.register
-      }
+      },
+      messages: Array.isArray(data.messages) ? data.messages.filter(isMsg) : []
     }
   } catch (e) {
     if (e instanceof PhpCallError) {
