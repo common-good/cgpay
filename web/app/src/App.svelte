@@ -348,7 +348,7 @@
       {#if signedIn}
         <AcctMenu bind:open={menuOpen} name={acct?.name ?? device?.name ?? ''} photo={acct?.photo} items={[
           ...(scope === 'company' ? [] : [{ id: 'accounts', label: 'Change account', onclick: () => open('accounts') }]), // another manager's unlock opens only the company
-          { id: 'settings', label: 'Settings', onclick: () => open('settings') },
+          { id: 'settings', label: 'App Settings', onclick: () => open('settings') },
           { id: 'feedback', label: 'Feedback', onclick: () => screen = 'feedback' },
           { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
         ]} />

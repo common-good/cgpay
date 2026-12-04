@@ -20,7 +20,7 @@
   }
 </script>
 
-<h1>Settings</h1>
+<h1>App Settings</h1>
 {#if s}
   {#each LABELS as [k, label]}
     <label class="check"><input type="checkbox" data-testid="set-{k}" checked={s[k]} onchange={e => setSetting(k, s![k] = e.currentTarget.checked)} /> {label}</label>
