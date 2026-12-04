@@ -13,9 +13,9 @@
   import { dropUnused, flush, lastTx, money, oldestWaiting, refusals, undoLast, unqueue, waiting, UNDO_MS, type Last } from './lib/tx'
   import { toDashboard } from './lib/leave'
   import { enterUrl, keep, refresh, signOut, token, type Signed } from './lib/auth'
-  import { choose, current, member, type Account } from './lib/accounts'
+  import { choose, current, member, several, type Account } from './lib/accounts'
   import { endOf, isRegister, lock, release, selfServe, sendLock, setOwnerOperated, touch, unlockBy, unlocked, type Scope } from './lib/register'
-  import { settings } from './lib/settings'
+  import { settings, setSetting, type Settings as Sets } from './lib/settings'
   import { cardKind, type Card } from './lib/qr'
   import { isDemo, live, mismatch, switchTo, target } from './lib/env'
   import AcctMenu from '$lib/components/AcctMenu.svelte'
@@ -44,6 +44,7 @@
   let device = $state<Device | null>(null)
   let acct = $state<Account | null>(null) // the account chosen on this phone (null before a token sign-in)
   let unlocking: 'accounts' | 'settings' = 'accounts' // what the password opens
+  let authed = $state(false), lockOff: keyof Sets | '' = '' // the password (or a manager's unlock) opened the settings; a lock to turn off once the password is in
   let after: 'accounts' | 'settings' | 'pay' | 'menu' | '' = '' // what a manager's unlock of a locked cash register goes on to (what was pressed, see ask)
   let screen = $state<Screen | ''>('')
   let qr = $state('')
@@ -142,13 +143,23 @@
   }
 
   /**
-   * Change account or settings, after the password if the settings ask for it (not on an unlocked cash register: the manager's unlock was enough).
+   * Change account or settings, after the password if that lock is on (not on an unlocked cash register: the manager's unlock was enough).
+   * The account lock counts only when there is another account to change to.
    * A locked cash register asks for a manager first, and another manager's unlock does not reach Change account.
    */
   async function open(which: 'accounts' | 'settings') {
     if (register && !scope) return ask(which)
     if (register && scope === 'company' && which === 'accounts') return void (notice = 'Only the manager signed in on this device can change account.', screen = 'home')
-    if (!scope && (await settings()).locked) { unlocking = which; screen = 'unlock' } else screen = which
+    const s = await settings()
+    authed = !!scope
+    if (!scope && (which === 'accounts' ? s.lockAccount && await several() : s.lockSettings)) { unlocking = which; screen = 'unlock' } else screen = which
+  }
+
+  // The password is in: turn off the lock that asked for it, if any, and go on.
+  async function passwordIn() {
+    authed = true
+    if (lockOff) await setSetting(lockOff, false)
+    lockOff = ''; screen = unlocking
   }
 
   /** Whether the chosen account is a cash register here (and note it). */
@@ -317,13 +328,13 @@
   {#if screen === 'signin'}
     <Signin {onsignedin} ondemo={s => { to = 'demo'; onswitched(s) }} />
   {:else if screen === 'unlock'}
-    <Unlock onunlocked={() => screen = unlocking} />
+    <Unlock onunlocked={passwordIn} />
   {:else if screen === 'accounts'}
     <Accounts ondone={chosen} />
   {:else if screen === 'feedback'}
     <Feedback />
   {:else if screen === 'settings'}
-    <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} onclose={signedIn && !register ? () => screen = 'close' : undefined} />
+    <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} onclose={signedIn && !register ? () => screen = 'close' : undefined} />
   {:else if screen === 'close'}
     <CloseAccount oncancel={() => screen = 'settings'} />
   {:else if screen === 'tx-start' && device}

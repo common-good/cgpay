@@ -25,9 +25,19 @@ if (rawOverride) {
 
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterSec: number }
 
+const MAX_BUCKETS = 10_000 // past this many keys, forget the ones with nothing left to remember
+
+/** Drop the keys that are neither blocked nor have a hit in the window, so memory stays bounded however many addresses call. */
+export function sweep(now: number = Date.now()) {
+  for (const [k, b] of buckets) if (b.blockedUntil <= now && !b.hits.some(t => t > now - WINDOW_MS)) buckets.delete(k)
+}
+
+export const bucketCount = () => buckets.size
+
 export function rateLimit(key: string, now: number = Date.now()): RateLimitResult {
   let b = buckets.get(key)
   if (!b) {
+    if (buckets.size >= MAX_BUCKETS) sweep(now)
     b = { hits: [], blockedUntil: 0 }
     buckets.set(key, b)
   }
