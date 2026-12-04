@@ -284,8 +284,33 @@ export default {
    * Leave a session cookie PHP does not know in the browser, which sends it ahead of the good one on API calls
    * (a longer path goes first). Online it is an older scope of the same name; locally a host has only one scope, so the path stands in.
    */
+  /** The browser says it is an Android phone (for requests from now on). */
+  async androidPhone(app: App) {
+    const ua = 'Mozilla/5.0 (Linux; Android 14; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
+    await app.page.route('**/*', r => r.continue({ headers: { ...r.request().headers(), 'user-agent': ua } }))
+  },
+
   async staleSessionCookie(app: App) {
     await app.page.context().addCookies([{ name: process.env.PHP_SSO_COOKIE_NAME as string, value: 'stale', domain: 'localhost', path: '/api', secure: true, httpOnly: true }])
+  },
+
+  async soCookie(app: App, name: string, value: string) {
+    const cookies = await app.page.context().cookies()
+    const hit = cookies.find(c => c.name === name)
+    if (!hit && value === '') return // "" means not set
+    if (!hit) throw new Error(`cookie "${name}": not set (got: ${cookies.map(c => c.name).join(', ') || 'none'})`)
+    const got = decodeURIComponent(hit.value)
+    if (got !== value) throw new Error(`cookie "${name}": expected "${value}", got "${got}"`)
+  },
+
+  async fetch(app: App, path: string) {
+    app.lastFetch = await app.page.request.get('/' + path, { maxRedirects: 0 })
+  },
+
+  async soLocation(app: App, url: string) {
+    if (!app.lastFetch) throw new Error('location "...": no fetch has been made yet. Use fetch "..." first.')
+    const got = app.lastFetch.headers()['location']
+    if (got !== url) throw new Error(`location "${url}": got "${got}"`)
   },
 
   /** The page's address (hash included) no longer mentions this, for example a parameter the page should have removed. */
