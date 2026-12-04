@@ -1,0 +1,66 @@
+Feature: Preferences
+  As a member
+  I choose roundups, electronic or printed statements, and a few privacy and payment settings
+  So that my account works the way I want, and I agree to electronic statements
+
+Rule: Saving the preferences completes the step and carries on with the member's remaining steps
+
+Scenario: A new member saves preferences and goes on to the next step
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft               |
+  | Dee | 0  | 0      | 0         | 0     | person | preferences donate fund |
+  When on page "settings/preferences"
+  And click "roundup"
+  And click "statements-paper"
+  And click "btn-save"
+  Then on PHP page "community/donate"
+  And these "users" rows:
+  | uid | roundup | paper | step_preferences | task   | stepsLeft   |
+  | Dee | 1       | 1     | 1                | person | donate fund |
+
+Scenario: The last step ends the task, which PHP finishes
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft   |
+  | Dee | 0  | 0      | 0         | 0     | person | preferences |
+  When on page "settings/preferences"
+  And click "btn-save"
+  Then on page ""
+  And these "users" rows:
+  | uid | member | step_preferences | task | stepsLeft |
+  | Dee | 1      | 1                |      |           |
+
+Rule: A member who is already active can change preferences, and the changes are logged
+
+Scenario: An active member changes preferences
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | roundup | paper | snap |
+  | Dee | 1  | 0       | 0     | 0    |
+  When on page "settings/preferences"
+  And click "roundup"
+  And click "snap"
+  And click "btn-save"
+  Then on page ""
+  And these "users" rows:
+  | uid | roundup | paper | snap |
+  | Dee | 1       | 0     | 1    |
+  And these "changes" rows:
+  | rid | field | newValue | changedBy |
+  | Dee | snap  | 1        | Dee       |
+
+Rule: A company's preferences leave out the choices that are for individuals
+
+Scenario: A company's agent sees no roundup, food assistance or search choice
+  Given signed in as "Bea"
+  And acting as "Cit"
+  When on page "settings/preferences"
+  Then see "statements-electronic"
+  And see "irs-disclaimer"
+  And see not "roundup"
+  And see not "snap"
+
+  When click "btn-advanced"
+  Then see "secret"
+  And see not "nosearch"
