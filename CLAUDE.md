@@ -41,8 +41,6 @@ Directory map, auth flow details and stale-cookie troubleshooting: `docs/archite
 
 **Do not extend node-side password checking.** `drupal-password.ts` verifies only `$S$`-prefixed hashes, because that's all cgmembers uses (per William, 2026-07-06). For any other `pass` format `checkPassword` returns false - intentional, fail-closed. Do not add other Drupal hash formats.
 
-Known gap: `/api/login` verifies the password in node, then `/cgpay/sso` creates the PHP session after checking only that the account is `ok`. So PHP's MFA step and its DB-backed flood control are bypassed (node's rate limiter is in memory and resets on restart). The intended fix is a PHP endpoint that verifies the password and returns a session or "MFA required", leaving node a thin proxy. Once PHP no longer owns login, node should use a modern hash (argon2 or bcrypt, rehashed on login) rather than a port of Drupal's scheme.
-
 ## Working with the PHP side
 
 Server-to-server endpoints on cgmembers-frame are all POST with `X-CG-Internal-Token: <PHP_SSO_SECRET>`. Load the `cgpay-php-endpoint` skill to list them or add one.
