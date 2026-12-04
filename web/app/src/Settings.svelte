@@ -10,7 +10,7 @@
   let { co = null, onownerop, authed = false, onlockoff }: { co?: Account | null, onownerop?: (on: boolean) => Promise<boolean>, authed?: boolean, onlockoff?: (k: keyof Settings) => void } = $props()
   let s = $state<Settings>(), own = $state(false), saving = $state(false), error = $state(''), multi = $state(false)
   let self = $state(false)
-  onMount(async () => { s = await settings(); multi = await several(); if (co) { own = (await ownerOperated()).includes(co.uid); self = (await selfServe()).includes(co.uid) } })
+  onMount(async () => { [s, multi] = await Promise.all([settings(), several()]); if (co) { own = (await ownerOperated()).includes(co.uid); self = (await selfServe()).includes(co.uid) } })
   const LABELS: [keyof Settings, string][] = [['frontCamera', 'Use the front camera'], ['lockAccount', 'Require sign-in to change account'], ['lockSettings', 'Require sign-in to change settings']]
   const shown = $derived(LABELS.filter(([k]) => k !== 'lockAccount' || multi)) // changing account needs no lock with only one account
 
