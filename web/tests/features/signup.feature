@@ -107,10 +107,11 @@ Scenario: A visitor describes a company, opens a personal account, and goes on t
   And click "agreement"
   And click "btn-set-password"
   Then on PHP page "settings/fund"
+  # the company's bank step is optional, so showing its page marks it done for now
   And these "signups" rows:
   | fullName        | email                | flags        | steps                    | stepsLeft                                                    | signedBy        | manager         |
   | Zelda Phasezero | zelda.p0@example.com |              | signup verifyemail agree | verifyid photo contact preferences donate fund               | Zelda Phasezero |                 |
-  | Jan's Bakery    | jb@example.com       | co,confirmed | signup agree             | fund contact backing photo donate company crumbs verifyemail | Zelda Phasezero | Zelda Phasezero |
+  | Jan's Bakery    | jb@example.com       | confirmed,co | signup agree             | contact backing photo donate company crumbs verifyemail      | Zelda Phasezero | Zelda Phasezero |
 
 Rule: An email already in use cannot open another account
 

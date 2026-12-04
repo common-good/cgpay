@@ -35,13 +35,11 @@
 
   onMount(() => {
     const h = new URLSearchParams(location.hash.slice(1))
-    if (h.get('co')) {
-      sessionStorage.setItem('signupCo', JSON.stringify({ co: h.get('co'), coName: h.get('coName') ?? '' }))
-      replaceState(location.pathname + location.search, {})
-    }
+    if (h.get('co')) sessionStorage.setItem('signupCo', JSON.stringify({ co: h.get('co'), coName: h.get('coName') ?? '' }))
     const kept = JSON.parse(sessionStorage.getItem('signupCo') ?? '{}')
     co = kept.co ?? ''
     coName = kept.coName ?? ''
+    if (h.get('co')) setTimeout(() => replaceState(location.pathname + location.search, {})) // after the router starts
     // Load the Turnstile script once per page load. The widget div with the
     // cf-turnstile class auto-renders when the script boots.
     if (!document.getElementById('cf-turnstile-script')) {
