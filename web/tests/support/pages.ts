@@ -167,6 +167,9 @@ export default {
 
   async onPage(app: App, path: string) { await app.page.goto('/' + text(app, path)) },
 
+  /** Open the link a reply carried (a field with a whole address, like the one-time link of app/enter). */
+  async openReply(app: App, field: string) { await app.page.goto(String(app.reply?.[field])) },
+
   async onPhpPage(app: App, path: string) { await app.page.goto(`${(process.env.PUBLIC_PHP_BASE_URL ?? 'http://localhost/cg/cgmembers').replace(/\/+$/, '')}/${path}`) },
   async press(app: App, key: string, n = 1) { for (let i = 0; i < n; i++) await app.page.keyboard.press(key) },
 
@@ -193,16 +196,24 @@ export default {
 
   async storeAppNoAccount(app: App) { await this.storeAppOpens(app) },
 
+  /** The legacy app's link to /moved (with the code kept by legacyMove) opens in the store app (a phone that has it), or in the browser (one that does not). */
+  async legacyLink(app: App, where: string) {
+    const code = encodeURIComponent(String(app.vars.get('moved')))
+    if (where === 'browser') return void await app.page.goto(`/moved?c=${code}`)
+    if (where !== 'store app') throw new Error(`legacy link opens in "${where}": say "browser" or "store app".`)
+    await this.storeAppOpens(app, `/#claim=${code}`)
+  },
+
   /**
-   * Open the store app's own screens, as when the member opens the app (what the phone keeps stays).
+   * Open the store app's own screens, as when the member opens the app (what the phone keeps stays); path: what the phone opens it with.
    * Pages it opens on the live site run in its WebView, which marks the user agent (see inStoreApp).
    */
-  async storeAppOpens(app: App) {
+  async storeAppOpens(app: App, path = '/') {
     if (!app.storeApp) await app.page.addInitScript(() => {
       const ua = navigator.userAgent + ' CGPayApp'
       Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => ua })
     })
-    await app.page.goto(BUNDLED + '/')
+    await app.page.goto(BUNDLED + path)
     app.storeApp = true
   },
 
@@ -322,7 +333,7 @@ export default {
   async soFocusOn(app: App, id: string) { await expect(app.page.getByTestId(id), `focus on "${id}"`).toBeFocused() },
 
   async soOnPage(app: App, path: string) {
-    if ((BUNDLED_MODE || app.storeApp) && ['signin', 'home', 'tx-start', 'scan', 'switch', 'tx', 'accounts', 'settings', 'unlock', 'feedback'].includes(path)) return await expect(app.page.locator(`[data-screen="${path}"]`), `on page "${path}" (bundled screen)`).toBeVisible({ timeout: 15_000 })
+    if ((BUNDLED_MODE || app.storeApp) && ['signin', 'home', 'tx-start', 'scan', 'switch', 'tx', 'accounts', 'settings', 'unlock', 'feedback', 'close'].includes(path)) return await expect(app.page.locator(`[data-screen="${path}"]`), `on page "${path}" (bundled screen)`).toBeVisible({ timeout: 15_000 })
     if (app.storeApp && !path) await expect(app.page, 'on page "" (left the bundled screens)').not.toHaveURL(new RegExp(`^${escapeRegExp(BUNDLED)}`), { timeout: 15_000 })
     await expect(app.page, `on page "${path}"`).toHaveURL(new RegExp(`^[^/]+//[^/]+/${escapeRegExp(path)}$`), { timeout: 15_000 })
   },

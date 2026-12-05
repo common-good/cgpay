@@ -16,6 +16,7 @@ type VerifyBody = {
   qid?: unknown
   code?: unknown
   newPassword?: unknown
+  agreementAccepted?: unknown
 }
 
 type SsoLike = {
@@ -27,6 +28,7 @@ type SsoLike = {
   boxCookieName?: string
   boxCookieValue?: string
   menu?: string[]
+  next?: string
 }
 
 export const POST: RequestHandler = async ({ request, cookies, getClientAddress }) => {
@@ -74,7 +76,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
         'content-type': 'application/json',
         'x-cg-internal-token': secret
       },
-      body: JSON.stringify({ uid, qid, code, newPassword, ip }) // ip: PHP counts wrong codes per member address, not per server
+      body: JSON.stringify({ uid, qid, code, newPassword, ip, agreementAccepted: body.agreementAccepted === true }) // ip: PHP counts wrong codes per member address, not per server
     })
   } catch (e) {
     console.error('[signup-verify] PHP network error:', e)
@@ -107,6 +109,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
   return json({
     uid: sso.uid,
     qid: sso.qid,
-    menu: sso.menu ?? ['Dashboard', 'History', 'Community', 'Settings']
+    menu: sso.menu ?? ['Dashboard', 'History', 'Community', 'Settings'],
+    next: typeof sso.next === 'string' ? sso.next.replace(/^\/+/, '') : '' // the first setup step left (a member-site path), or '' for the dashboard
   })
 }

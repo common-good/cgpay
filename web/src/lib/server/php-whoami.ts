@@ -5,7 +5,9 @@
 import { callPhp, PhpCallError } from './php-client'
 
 export type WhoamiUser = {
-  uid: number
+  uid: number // the account being acted on
+  agent: number // the signed-in user (same as uid unless managing another account)
+  manage: boolean // the agent may change this account's settings
   name: string
   sponsored: boolean
   admin: boolean
@@ -24,7 +26,7 @@ export type WhoamiResult =
   | { ok: true; user: WhoamiUser }
   | { ok: false; reason: 'no_session' | 'php_error' }
 
-type WhoamiRaw = { uid: unknown; name: unknown; sponsored?: unknown; admin?: unknown; menu?: unknown; register?: unknown }
+type WhoamiRaw = { uid: unknown; agent?: unknown; manage?: unknown; name: unknown; sponsored?: unknown; admin?: unknown; menu?: unknown; register?: unknown }
 
 export async function phpWhoami(ssid: string | undefined | null): Promise<WhoamiResult> {
   if (!ssid) return { ok: false, reason: 'no_session' }
@@ -50,6 +52,8 @@ export async function phpWhoami(ssid: string | undefined | null): Promise<Whoami
       ok: true,
       user: {
         uid: data.uid,
+        agent: typeof data.agent === 'number' ? data.agent : data.uid,
+        manage: !!data.manage,
         name: data.name,
         sponsored: !!data.sponsored,
         admin: !!data.admin,

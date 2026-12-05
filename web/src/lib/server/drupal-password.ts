@@ -4,7 +4,7 @@
 // The upstream Drupal port also handles $P$, $H$, and U$ prefixes; those aren't in use here
 // so we don't carry the code (per William, 2026-07-06).
 
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 
 const ITOA64 = './0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 
@@ -77,5 +77,7 @@ export function hashPassword(password: string, setting = newSetting()): string {
 export function checkPassword(password: string, storedHash: string): boolean {
   if (!storedHash.startsWith('$S$')) return false
   const computed = passwordCryptSha512(password, storedHash)
-  return computed !== null && computed === storedHash
+  if (computed === null) return false
+  const [c, h] = [Buffer.from(computed), Buffer.from(storedHash)]
+  return c.length === h.length && timingSafeEqual(c, h)
 }

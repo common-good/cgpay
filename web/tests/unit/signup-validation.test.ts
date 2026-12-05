@@ -59,8 +59,7 @@ describe('validateSignup', () => {
     fullName: 'Chris Schwab',
     email: 'chris@example.com',
     phone: '5551234567',
-    zip: '02139',
-    agreementAccepted: true
+    zip: '02139'
   }
 
   it('clean on a well-formed input', () => {
@@ -68,8 +67,8 @@ describe('validateSignup', () => {
   })
 
   it('collects multiple errors', () => {
-    const errs = validateSignup({ fullName: '', email: 'bad', phone: '', zip: '', agreementAccepted: false })
-    expect(Object.keys(errs).sort()).toEqual(['agreementAccepted', 'email', 'fullName', 'phone', 'zip'])
+    const errs = validateSignup({ fullName: '', email: 'bad', phone: '', zip: '' })
+    expect(Object.keys(errs).sort()).toEqual(['email', 'fullName', 'phone', 'zip'])
   })
 
   it('skips US zip format when outsideUS', () => {

@@ -1,0 +1,102 @@
+<script module lang="ts">
+  export type NavLink = { label: string, href: string, active?: boolean, testid?: string } // href '' shows the item as unavailable
+</script>
+
+<script lang="ts">
+  import { fade } from 'svelte/transition'
+  import { ms, lockScroll } from '$lib/motion'
+  import Brand from './Brand.svelte'
+  import Icon from './Icon.svelte'
+  import AcctMenu, { type Item } from './AcctMenu.svelte'
+
+  // The header of the web app and the store app: the brand, the menu (a panel behind a button on phones) and the account picture with its menu.
+  // Without a name (signed out) it shows only the brand.
+  type Props = { name?: string, links?: NavLink[], items?: Item[], photo?: string | null, gate?: () => void, open?: boolean }
+  let { name = '', links = [], items = [], photo = null, gate, open = $bindable(false) }: Props = $props()
+  $effect(() => lockScroll(open))
+</script>
+
+<svelte:window onkeydown={e => { if (e.key === 'Escape') open = false }} />
+
+<nav class="topnav" class:open data-testid="topnav">
+  <Brand size={32} />
+  {#if name}
+    <div class="menu" id="main-menu">
+      <ul class="nav-links">
+        {#each links as l}
+          {#if l.href}
+            <li><a class:active={l.active} href={l.href} data-testid={l.testid ?? 'nav-' + l.label.toLowerCase()} onclick={() => open = false}>{l.label}</a></li>
+          {:else}
+            <li><button type="button" class="nav-disabled" title="Member site link not configured">{l.label}</button></li>
+          {/if}
+        {/each}
+      </ul>
+      <div class="account"><span class="hi">Hi, {name}</span></div>
+    </div>
+    <button type="button" class="menu-btn" aria-label="Menu" aria-controls="main-menu" aria-expanded={open} onclick={() => open = !open}>
+      <Icon name={open ? 'x' : 'menu'} size={24} />
+    </button>
+    <AcctMenu {name} {photo} {items} {gate} />
+  {:else}
+    <div class="spacer"></div>
+  {/if}
+</nav>
+{#if open}<button type="button" class="menu-backdrop" aria-label="Close menu" onclick={() => open = false} transition:fade={{ duration: ms(200) }}></button>{/if}
+
+<style>
+  .topnav {
+    view-transition-name: topnav;
+    position: relative; z-index: 50;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    column-gap: var(--sp-6);
+    padding: 0 var(--gutter);
+    min-height: 60px;
+    background: var(--cg-navy);
+    color: var(--cg-on-navy);
+  }
+  .menu { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); min-width: 0; }
+  .nav-links { list-style: none; padding: 0; margin: 0; display: flex; gap: var(--sp-1); min-width: 0; }
+  .nav-links a, .nav-disabled {
+    display: flex; align-items: center; min-height: var(--tap); padding: 0 var(--sp-3);
+    color: var(--cg-on-navy-muted); font-size: var(--fs-sm); font-weight: 500; white-space: nowrap;
+    border-radius: var(--r-sm); text-decoration: none; position: relative;
+    transition: color var(--dur-fast), background-color var(--dur-fast);
+  }
+  .nav-links a.active { color: var(--cg-on-navy); }
+  .nav-links a.active::after { content: ''; position: absolute; left: var(--sp-3); right: var(--sp-3); bottom: 4px; height: 2px; border-radius: 2px; background: currentColor; }
+  @media (hover: hover) { .nav-links a:hover { color: var(--cg-on-navy); background: var(--cg-navy-soft); text-decoration: none; } }
+  .nav-disabled { background: none; border: 0; opacity: 0.55; cursor: not-allowed; }
+  .account { display: flex; align-items: center; gap: var(--sp-3); }
+  .hi { font-size: var(--fs-sm); }
+  .menu-btn, .menu-backdrop { display: none; }
+
+  /* Phones: brand on the left; the menu button and the profile picture on the right; the menu opens as a panel under the bar. */
+  @media (max-width: 799px) {
+    .topnav { grid-template-columns: 1fr auto auto; column-gap: var(--sp-2); padding-right: var(--sp-3); }
+    .menu-btn {
+      display: grid; place-items: center; width: var(--tap); height: var(--tap); border: 0; border-radius: var(--r-sm);
+      background: none; color: var(--cg-on-navy); cursor: pointer;
+    }
+    .open .menu-btn { background: var(--cg-navy-soft); }
+    .menu {
+      display: none; position: absolute; top: 100%; left: 0; right: 0;
+      flex-direction: column; align-items: stretch; gap: 0;
+      max-height: calc(100dvh - 60px); overflow-y: auto;
+      padding: var(--sp-2) 0 var(--sp-3); background: var(--cg-surface); color: var(--cg-text);
+      border-radius: 0 0 var(--r-lg) var(--r-lg); box-shadow: var(--shadow-2);
+      animation: cg-drop var(--dur) var(--ease-out);
+    }
+    .open .menu { display: flex; }
+    .nav-links { flex-direction: column; gap: 0; }
+    .nav-links a, .nav-disabled { min-height: 52px; padding: 0 var(--gutter); color: var(--cg-text); font-size: var(--fs-base); border-radius: 0; }
+    .nav-links a.active { color: var(--cg-green); font-weight: 600; }
+    .nav-links a.active::after { left: 0; right: auto; top: 12px; bottom: 12px; width: 3px; height: auto; }
+    .account { justify-content: space-between; padding: var(--sp-3) var(--gutter) 0; margin-top: var(--sp-2); border-top: 1px solid var(--cg-border); }
+    .hi { color: var(--cg-text-muted); }
+    .menu-backdrop { display: block; position: fixed; inset: 0; z-index: 40; border: 0; padding: 0; background: rgba(16, 24, 20, 0.45); cursor: pointer; }
+  }
+  .spacer { flex: 1; }
+  @keyframes cg-drop { from { opacity: 0; transform: translateY(-8px); } }
+</style>

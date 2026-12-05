@@ -4,13 +4,16 @@ import { rowProblems } from './compare'
 import { tableData, type Shape } from './table'
 import { resolve } from './magic'
 import resetCodes from './reset-codes'
+import { acct } from './accounts'
+import { readable, writable } from './users'
+import appCodes from './app-codes'
 
 // Data in the test database (through the PHP test endpoint, see test-db.ts) and scenario variables.
 type Rows = Record<string, unknown>[]
 
-const readers: Record<string, (app: App) => Promise<Rows>> = { grants: app => app.testDb.rows('grants'), txs: app => app.testDb.rows('txs'), tx_requests: app => app.testDb.rows('tx_requests'), signups: app => app.testDb.signups(), app_tokens: app => app.testDb.rows('app_tokens'), reset_codes: () => resetCodes.rows() }
+const readers: Record<string, (app: App) => Promise<Rows>> = { grants: app => app.testDb.rows('grants'), txs: app => app.testDb.rows('txs'), tx_requests: app => app.testDb.rows('tx_requests'), txs2: app => app.testDb.rows('txs2'), tx_disputes: app => app.testDb.rows('tx_disputes'), signups: app => app.testDb.signups(), app_tokens: app => app.testDb.rows('app_tokens'), app_migrations: app => app.testDb.rows('app_migrations'), app_codes: () => appCodes.rows(), reset_codes: () => resetCodes.rows(), users: async app => readable(await app.testDb.rows('users')), changes: app => app.testDb.rows('changes') }
 const writers: Record<string, (app: App, rows: Rows) => Promise<unknown>> = {
-  users: (app, rows) => app.testDb.update('users', rows), app_tokens: (app, rows) => app.testDb.update('app_tokens', rows), u_relations: (app, rows) => app.testDb.relate(rows), reset_codes: (app, rows) => resetCodes.insert(rows, app.now),
+  users: (app, rows) => app.testDb.update('users', writable(rows)), app_tokens: (app, rows) => app.testDb.update('app_tokens', rows), app_codes: (_, rows) => appCodes.update(rows), u_relations: (app, rows) => app.testDb.relate(rows), reset_codes: (app, rows) => resetCodes.insert(rows, app.now),
   txs: (app, rows) => app.testDb.insert('txs', rows), tx_requests: (app, rows) => app.testDb.insert('tx_requests', rows) }
 
 // Retry a data check for a while: some writes land after the screen moves on (the app uploads queued transactions in the background; reset-request answers before the code is made).
@@ -23,7 +26,7 @@ async function read(app: App, name: string): Promise<Rows> {
 }
 
 export default {
-  /** Set records ("users", "app_tokens" and "reset_codes": each row has the uid, a nickname works, and the fields to change), or add relations ("u_relations": main, other, permission). */
+  /** Set records ("users", "app_tokens", "app_codes" and "reset_codes": each row has the uid, a nickname works, and the fields to change), or add relations ("u_relations": main, other, permission). */
   async setThese(app: App, name: string, table: { raw(): string[][] }) {
     const write = writers[name]
     if (!write) throw new Error(`these "${name}" rows: cannot be set. Can set: ${Object.keys(writers).join(', ')}.`)
@@ -43,7 +46,19 @@ export default {
     app.vars.set(name, tableData(table, shape, app, { nicknames: false }))
   },
 
-  /** The app has this many records ("txs", "tx_requests", "grants", "app_tokens", "reset_codes", and "signups": the accounts made by signing up). */
+  /**
+   * The legacy app on a phone ("Bea", or "Bea/Cit" for Bea acting for Citre) asks to move to the store app, with the legacy settings in more (selfServe, payOk).
+   * Its one-time code is kept in var "moved".
+   */
+  async legacyMove(app: App, who: string, table?: { raw(): string[][] }) {
+    const [agent, account = agent] = who.split('/')
+    const more = table ? tableData(table, 'row', app) as Record<string, string> : {}
+    const r = await app.testDb.legacyMove(acct(agent).fullName, acct(account).fullName, more)
+    if (!r.code) throw new Error(`legacy app on "${who}" asks to move: ${JSON.stringify(r)}`)
+    app.vars.set('moved', r.code)
+  },
+
+  /** The app has this many records ("txs", "tx_requests", "grants", "app_tokens", "app_codes", "reset_codes", and "signups": the accounts made by signing up). */
   async soCount(app: App, name: string, n: number) {
     await settled(async () => {
       const got = (await read(app, name)).length
