@@ -166,5 +166,4 @@ When you learn durable infra facts (not secret values), propose the edit to the 
 ## People
 
 - **Jose** - CEO, product owner
-- **William Spademan** - founder, outgoing tech lead (still active on the PHP side)
-- **Chris Schwab** - incoming lead engineer
+- **William Spademan** - founder, tech lead
