@@ -4,14 +4,16 @@ import { rowProblems } from './compare'
 import { tableData, type Shape } from './table'
 import { resolve } from './magic'
 import resetCodes from './reset-codes'
+import { acct } from './accounts'
+import { readable, writable } from './users'
 import appCodes from './app-codes'
 
 // Data in the test database (through the PHP test endpoint, see test-db.ts) and scenario variables.
 type Rows = Record<string, unknown>[]
 
-const readers: Record<string, (app: App) => Promise<Rows>> = { grants: app => app.testDb.rows('grants'), txs: app => app.testDb.rows('txs'), tx_requests: app => app.testDb.rows('tx_requests'), signups: app => app.testDb.signups(), app_tokens: app => app.testDb.rows('app_tokens'), app_codes: () => appCodes.rows(), reset_codes: () => resetCodes.rows() }
+const readers: Record<string, (app: App) => Promise<Rows>> = { grants: app => app.testDb.rows('grants'), txs: app => app.testDb.rows('txs'), tx_requests: app => app.testDb.rows('tx_requests'), txs2: app => app.testDb.rows('txs2'), tx_disputes: app => app.testDb.rows('tx_disputes'), signups: app => app.testDb.signups(), app_tokens: app => app.testDb.rows('app_tokens'), app_migrations: app => app.testDb.rows('app_migrations'), app_codes: () => appCodes.rows(), reset_codes: () => resetCodes.rows(), users: async app => readable(await app.testDb.rows('users')), changes: app => app.testDb.rows('changes') }
 const writers: Record<string, (app: App, rows: Rows) => Promise<unknown>> = {
-  users: (app, rows) => app.testDb.update('users', rows), app_tokens: (app, rows) => app.testDb.update('app_tokens', rows), app_codes: (_, rows) => appCodes.update(rows), u_relations: (app, rows) => app.testDb.relate(rows), reset_codes: (app, rows) => resetCodes.insert(rows, app.now),
+  users: (app, rows) => app.testDb.update('users', writable(rows)), app_tokens: (app, rows) => app.testDb.update('app_tokens', rows), app_codes: (_, rows) => appCodes.update(rows), u_relations: (app, rows) => app.testDb.relate(rows), reset_codes: (app, rows) => resetCodes.insert(rows, app.now),
   txs: (app, rows) => app.testDb.insert('txs', rows), tx_requests: (app, rows) => app.testDb.insert('tx_requests', rows) }
 
 // Retry a data check for a while: some writes land after the screen moves on (the app uploads queued transactions in the background; reset-request answers before the code is made).
@@ -42,6 +44,18 @@ export default {
   /** Define a variable from a table, read in the given shape (see table.ts). Nicknames wait until the variable is used. */
   setVarTable(app: App, name: string, table: { raw(): string[][] }, shape: Shape) {
     app.vars.set(name, tableData(table, shape, app, { nicknames: false }))
+  },
+
+  /**
+   * The legacy app on a phone ("Bea", or "Bea/Cit" for Bea acting for Citre) asks to move to the store app, with the legacy settings in more (selfServe, payOk).
+   * Its one-time code is kept in var "moved".
+   */
+  async legacyMove(app: App, who: string, table?: { raw(): string[][] }) {
+    const [agent, account = agent] = who.split('/')
+    const more = table ? tableData(table, 'row', app) as Record<string, string> : {}
+    const r = await app.testDb.legacyMove(acct(agent).fullName, acct(account).fullName, more)
+    if (!r.code) throw new Error(`legacy app on "${who}" asks to move: ${JSON.stringify(r)}`)
+    app.vars.set('moved', r.code)
   },
 
   /** The app has this many records ("txs", "tx_requests", "grants", "app_tokens", "app_codes", "reset_codes", and "signups": the accounts made by signing up). */
