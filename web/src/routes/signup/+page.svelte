@@ -35,8 +35,11 @@
 
   onMount(() => {
     const h = new URLSearchParams(location.hash.slice(1))
-    if (h.get('co')) sessionStorage.setItem('signupCo', JSON.stringify({ co: h.get('co'), coName: h.get('coName') ?? '' }))
-    const kept = JSON.parse(sessionStorage.getItem('signupCo') ?? '{}')
+    let kept = { co: h.get('co') ?? '', coName: h.get('coName') ?? '' }
+    try { // blocked storage throws; the answers in the address still count for this visit
+      if (kept.co) sessionStorage.setItem('signupCo', JSON.stringify(kept))
+      else kept = JSON.parse(sessionStorage.getItem('signupCo') ?? '{}')
+    } catch { /* keep what the address gave */ }
     co = kept.co ?? ''
     coName = kept.coName ?? ''
     if (h.get('co')) setTimeout(() => replaceState(location.pathname + location.search, {})) // after the router starts
@@ -110,7 +113,7 @@
       if (typeof body.uid === 'number' && typeof body.qid === 'string') {
         writeSignupSession({ uid: body.uid, qid: body.qid, fullName, email })
       }
-      sessionStorage.removeItem('signupCo')
+      try { sessionStorage.removeItem('signupCo') } catch { /* blocked storage kept nothing */ }
       await goto('/signup/check-email')
     } catch {
       submitError = 'Network error - please try again.'
