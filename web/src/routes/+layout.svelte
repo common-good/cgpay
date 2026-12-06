@@ -11,6 +11,7 @@
   import { type Item } from '$lib/components/AcctMenu.svelte'
   import SiteHeader, { type NavLink } from '$lib/components/SiteHeader.svelte'
   import ManagerBanner from '$lib/components/ManagerBanner.svelte'
+  import PhpMessages from '$lib/components/PhpMessages.svelte'
 
   let { data, children } = $props()
   let app = $state(false)
@@ -114,7 +115,7 @@
   <SiteHeader name={data.user && !isLogin ? data.user.name : ''} links={navLinks} items={acctItems} photo={phpBase ? phpBase.replace(/\/$/, '') + '/account-thumb' : null} bind:open={menuOpen} />
 {/if}
 
-<div class="shell-main">{@render children()}</div>
+<div class="shell-main"><PhpMessages messages={data.messages ?? []} />{@render children()}</div>
 
 <footer class="app-version" title="Currently deployed build">
   <span>{appVersion.branch}</span>
