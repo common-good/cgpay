@@ -12,7 +12,7 @@ import { rateLimit } from './rate-limit'
 import { tellAdmin } from './php-tell'
 import { StepError, progress } from './steps'
 import { validateEmail, validateFullName } from '../signup-validation'
-import { MONTH_SECS, PO_ERROR, US_COUNTRY_ID, badZip, cleanZip, normalizeCase, poAddress, tenure } from '../contact-validation'
+import { MONTH_SECS, PO_ERROR, US_COUNTRY_ID, badZip, cleanZip, normalizeCase, parseAddr, poAddress, tenure } from '../contact-validation'
 
 const CGF_PHONE = '+1 413 628 1723'
 const firstTime = (a: Acct) => (a.steps >> BigInt(stepNum('contact')) & 1n) !== 1n // asked how long at this address only then
@@ -21,18 +21,6 @@ const one = async (sql: string, args: unknown[]) => (await pool.query<RowDataPac
 export type State = { id: number, st: string, name: string }
 export async function states(): Promise<State[]> {
   return (await pool.query<RowDataPacket[]>('SELECT id, abbreviation st, name FROM r_states WHERE country_id = ? ORDER BY name', [US_COUNTRY_ID]))[0] as State[]
-}
-
-// PHP's u\parseAddr: "street, city, ST zip" into its parts (the state upper case).
-export function parseAddr(addr: string): [string, string, string, string] {
-  if ((addr.match(/\//g) ?? []).length > 1) addr = addr.replaceAll('/', ',')
-  const parts = addr.trim().split(',')
-  if (parts.length === 1) return ['', '', '', addr]
-  let [st, zip, country] = (parts.pop()!.trim().toUpperCase() + '  ').split(' ')
-  if (/^\d+$/.test(st) && !zip && !country) [zip, st] = [st, parts.pop()!.trim()]
-  else if (!country && !/^[A-Z][A-Z]$/.test(st)) st = 'ER'
-  const city = (parts.pop() ?? '').trim()
-  return [parts.join(', '), city, st, zip]
 }
 
 const postal = (address: string, city: string, st: string, zip: string) => `${address}, ${city}, ${st} ${zip}`

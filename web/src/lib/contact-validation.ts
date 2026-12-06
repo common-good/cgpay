@@ -1,5 +1,5 @@
 // The contact step's field checks, in the browser and again on the server, as PHP's u\badZip, u\poAddress,
-// u\normalizeCase and w\tenure do them. Name, email and phone use signup-validation's checks.
+// u\normalizeCase, u\parseAddr and w\tenure do them. Name, email and phone use signup-validation's checks.
 
 export const US_COUNTRY_ID = 1228
 export const CA_COUNTRY_ID = 1039
@@ -33,4 +33,16 @@ export function tenure(years: string, months: string): [number | null, string | 
   if (!+y && !+m) return [null, 'You must say how long you\'ve been there.']
   if (![y, m].every(v => v === '' || /^\d+(\.\d+)?$/.test(v))) return [null, 'How-long: The amount must be a number.']
   return [+y * 12 + +m, null]
+}
+
+// PHP's u\parseAddr: "street, city, ST zip" into its parts (the state upper case).
+export function parseAddr(addr: string): [string, string, string, string] {
+  if ((addr.match(/\//g) ?? []).length > 1) addr = addr.replaceAll('/', ',')
+  const parts = addr.trim().split(',')
+  if (parts.length === 1) return ['', '', '', addr]
+  let [st, zip, country] = (parts.pop()!.trim().toUpperCase() + '  ').split(' ')
+  if (/^\d+$/.test(st) && !zip && !country) [zip, st] = [st, parts.pop()!.trim()]
+  else if (!country && !/^[A-Z][A-Z]$/.test(st)) st = 'ER'
+  const city = (parts.pop() ?? '').trim()
+  return [parts.join(', '), city, st, zip]
 }
