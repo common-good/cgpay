@@ -18,6 +18,12 @@ Scenario: A new member makes a recurring gift
   And these "users" rows:
   | uid | step_donate | task   | stepsLeft |
   | Dee | 1           | person | fund      |
+  And these "tx_timed" rows:
+  | from | to | amount | period | purpose  |
+  | Dee  | CG | 25     | month  | donation |
+  And these "tx_requests" rows:
+  | payer | payee | amount |
+  | Dee   | CG    | 25     |
 
 Scenario: A new member gives an amount not listed, in honor of someone
   Given signed in as "Dee"
@@ -31,6 +37,12 @@ Scenario: A new member gives an amount not listed, in honor of someone
   And input "honored": "Jane Do"
   And click "btn-save"
   Then on page "settings/fund"
+  And these "tx_timed" rows:
+  | from | to | amount | period |
+  | Dee  | CG | 12.5   | year   |
+  And these "r_honors" rows:
+  | uid | honor | honored |
+  | Dee | honor | Jane Do |
 
 Scenario: A new member gives nothing for now
   Given signed in as "Dee"
@@ -45,6 +57,7 @@ Scenario: A new member gives nothing for now
   And these "users" rows:
   | uid | step_donate | stepsLeft |
   | Dee | 1           | fund      |
+  And count "tx_timed" is 0
 
 Scenario: A new member types an amount that is not a number
   Given signed in as "Dee"
@@ -68,3 +81,6 @@ Scenario: An active member makes a recurring gift
   When click "btn-save"
   Then on page ""
   And see "notice-info"
+  And these "tx_timed" rows:
+  | from | to | amount | period |
+  | Bea  | CG | 50     | year   |
