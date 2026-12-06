@@ -56,6 +56,7 @@ export const PSECURE_FLDS = w('phone email')
 export const VSECURE_FLDS = w('federalId dob bankAccount altId')
 export const SECURE_FLDS = w('pw2 vKeyPw ssnData address postalAddr faxetc emailCode cardCode cardCode2 pin question answer idProof oneTimePass last4bank yob')
 export const R_MONEY_FLDS = 'balance rewards floor giftPot committed'
+export const MASTER_FLDS = w('minimum achMin savingsAdd saveWeekly hasBank bankAccount last4bank fundBy isSavings refill draws wentNeg lastBounce') // kept only in a joint account's master
 export const R_HIDE_CHANGES = w(R_MONEY_FLDS + ' pw2 vKeyPw ssnData changes init login access activated data secure vsecure stepsDone steps stepsLeft lastiCode pass oneTimePass notes picture photo thumb trust risk risks stats getAppData appData special last4bank lastip tickle payrollStart payrollEnd wentNeg') // fields whose changes are not logged
 export const REL_FLAGS = w('employee owner customer autopay r4 r5 r6 draw')
 export const REL_FLDS = w('main other otherNum permission code')

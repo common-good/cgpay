@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { phpUrl } from '$lib/utils'
   import type { FullAutoFill } from 'svelte/elements'
   import StepShell from '$lib/components/StepShell.svelte'
-  import { STEP_TITLES, saveStep } from '$lib/steps'
+  import { STEP_TITLES, goNext, saveStep } from '$lib/steps'
 
   let { data } = $props()
   const v = $state({ ...data.values, pass: '', years: '', months: '' })
@@ -17,7 +16,7 @@
     if (v.owns === null) { error = 'Say whether you own or rent.'; return }
     saving = true
     const r = await saveStep('contact', v)
-    if ('next' in r) window.location.href = phpUrl(r.next)
+    if ('next' in r) goNext(r.next)
     else [error, saving] = [r.error, false]
   }
 </script>

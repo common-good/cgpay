@@ -106,7 +106,7 @@ describe.skipIf(!have)('cg-defs module matches PHP defs.inc', () => {
   })
 
   it('field lists and defaults', () => {
-    for (const k of ['DATA_FLDS', 'PSECURE_FLDS', 'VSECURE_FLDS', 'SECURE_FLDS', 'CO_FLDS', 'R_HIDE_CHANGES', 'REL_FLAGS', 'REL_FLDS'] as const) {
+    for (const k of ['DATA_FLDS', 'PSECURE_FLDS', 'VSECURE_FLDS', 'SECURE_FLDS', 'CO_FLDS', 'R_HIDE_CHANGES', 'REL_FLAGS', 'REL_FLDS', 'MASTER_FLDS'] as const) {
       expect(D[k], k).toEqual(words(php[k]))
     }
     expect(D.CGF_LEGALNAME).toBe(php.CGF_LEGALNAME)

@@ -19,7 +19,7 @@ const conn = {
 }
 vi.mock('../../src/lib/server/db', () => ({ default: { getConnection: async () => conn, query: async () => [[]] } }))
 
-const { updateAcct, setBit, stepDone, skipStep, getAcct, AcctError } = await import('../../src/lib/server/acct-data')
+const { updateAcct, setBit, stepDone, skipStep, setRelBit, getAcct, AcctError } = await import('../../src/lib/server/acct-data')
 const OK = String(1 << 2)
 const set = (flags: string, data: Record<string, unknown> = {}, extra: Partial<Row> = {}) =>
   (row = { flags, steps: '0', activated: 0, data: serialize(data as never), ...extra })
@@ -163,6 +163,35 @@ describe('acct-data', () => {
     expect(await skipStep(5, 'donate')).toBe('donate')
     expect(await skipStep(5, 'fund')).toBe('donate')
     expect(calls).toEqual([])
+  })
+
+  it('puts the bank and target fields of a joint account in the master and zeroes them in the slave, except achMin', async () => {
+    set('0', { achMin: 50 }, { jid: 3, minimum: 0, saveWeekly: 0 })
+    await updateAcct(5, { minimum: 200, achMin: 30, refill: true, roundup: true }, 9)
+    const writes = calls.filter(([s]) => s.startsWith('UPDATE `users`')).map(([s, p]) => [s.replace(/ WHERE.*/, ''), p.at(-1)])
+    expect(writes).toEqual([
+      ['UPDATE `users` SET `minimum` = ?', 5],
+      ['UPDATE `users` SET flags = (flags | CAST(? AS UNSIGNED)) & ~CAST(? AS UNSIGNED)', 3], ['UPDATE `users` SET `minimum` = ?', 3], ['UPDATE `users` SET data = ?', 3],
+      ['UPDATE `users` SET flags = (flags | CAST(? AS UNSIGNED)) & ~CAST(? AS UNSIGNED)', 5]
+    ])
+    expect(calls.find(([s, p]) => s.includes('`minimum`') && p.at(-1) === 3)![1]).toEqual([200, 3])
+  })
+
+  it('drops a step without doing it, even the last one left (skipStepLonger)', async () => {
+    set('0', { task: 'person', stepsLeft: ['fund', 'donate'] })
+    expect(await skipStep(5, 'fund', true)).toBe('donate')
+    expect(calls[0][1]).toEqual([serialize({ task: 'person', stepsLeft: ['donate'] }), 5])
+    calls.length = 0
+    set('0', { task: 'person', stepsLeft: ['fund'] })
+    expect(await skipStep(5, 'fund', true)).toBeUndefined()
+    expect(calls[0][1]).toEqual([serialize({ task: 'person', stepsLeft: [] }), 5])
+  })
+
+  it('sets and clears a relation bit with SQL bit operations', async () => {
+    await setRelBit(7, 5, 'autopay', true)
+    await setRelBit(7, 5, 'autopay', false)
+    expect(calls).toEqual([['UPDATE u_relations SET flags = flags | ? WHERE main = ? AND other = ?', [8, 7, 5]], ['UPDATE u_relations SET flags = flags & ~? WHERE main = ? AND other = ?', [8, 7, 5]]])
+    expect(() => setRelBit(7, 5, 'nope', true)).toThrow(AcctError)
   })
 
   it('leaves task and member alone when the last step is done (PHP finishes the task)', async () => {
