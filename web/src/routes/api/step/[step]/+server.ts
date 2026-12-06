@@ -1,5 +1,4 @@
-// POST /api/step/<step> - save a setup step of the signed-in account (the body holds that step's fields; see SAVE) and
-// mark it done. The reply says where to carry on: PHP's step-done page, which goes to the next step or finishes the task.
+// POST /api/step/<step> - save a setup step of the signed-in account (the body holds that step's fields) and mark it done.
 
 import { error, json } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
