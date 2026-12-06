@@ -23,3 +23,11 @@ Feature: Test database fixture
     And these "tx_requests" rows:
     | payer | payee | amount | purpose | status | goods |
     | Abe   | Bea   | 12.50  | food    | 0      | 0     |
+
+  Scenario: Account updates go where PHP puts them and read back decrypted
+    Given these "users" rows:
+    | uid | paper | task | bankAccount              | floor |
+    | Bea | 1     | card | USkk21187028101234567890 | -4    |
+    Then these "users" rows:
+    | uid | paper | task | hasBank | floor | email         |
+    | Bea | 1     | card | 1       | -4.00 | b@example.com |
