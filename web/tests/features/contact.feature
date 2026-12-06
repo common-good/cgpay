@@ -70,3 +70,14 @@ Scenario: A member changes name and email with the password
   And these "changes" rows:
   | rid | field    | oldValue | newValue    | changedBy |
   | Bea | fullName | Bea Two  | Bea Twofold | Bea       |
+
+Scenario: A company manager changes the company's city
+  Given signed in as "Bea"
+  And acting as "Cit"
+  When on page "settings/contact"
+  And input "city": "Ashfield"
+  And click "btn-save"
+  Then on page ""
+  And these "changes" rows:
+  | rid | field | newValue | changedBy |
+  | Cit | city  | Ashfield | Bea       |
