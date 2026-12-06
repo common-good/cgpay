@@ -116,4 +116,13 @@ describe.skipIf(!have)('cg-defs module matches PHP defs.inc', () => {
     expect(D.NOTICE_DFTS_CTTY).toBe(php.NOTICE_DFTS_CTTY)
     expect(D.R_REGION_MAX).toBe(php.R_REGION_MAX)
   })
+
+  it('gifts', () => {
+    for (const k of ['INDIVIDUAL_GIFT', 'COMPANY_GIFT', 'B_GIFT'] as const) expect(D[k], k).toBe(php[k])
+    expect(D.PERIODS).toEqual(words(php.PERIODS))
+    const src = readFileSync(defsPath, 'utf8'), block = src.slice(src.indexOf("define('GIFT_LEVELS'"), src.indexOf(']);', src.indexOf("define('GIFT_LEVELS'")))
+    const levels = [...block.matchAll(/^\s*(-?\d+) => t\('([^']+)'\)/gm)].map(m => [Number(m[1]), m[2]])
+    expect(D.GIFT_LEVELS).toEqual(levels)
+    expect(D.PERIODLY.join(' ')).toBe(src.match(/define\('PERIODLY', t\('([^']+)'\)\)/)![1])
+  })
 })

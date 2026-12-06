@@ -9,12 +9,12 @@ Scenario: A new member whose next step is on the member site goes there
   Given signed in as "Dee"
   And these "users" rows:
   | uid | ok | member | activated | steps | task   | stepsLeft        |
-  | Dee | 0  | 0      | 0         | 0     | person | donate fund      |
+  | Dee | 0  | 0      | 0         | 0     | person | photo fund       |
   And on page ""
   Then text "setup-left": "2"
 
   When click "setup-card"
-  Then on PHP page "community/donate"
+  Then on PHP page "settings/photo"
 
 Scenario: A new member whose next step is on this site goes there
   Given signed in as "Dee"
@@ -57,7 +57,7 @@ Scenario: A new member skips a step for now
   | Dee | 0  | 0      | 0         | 0     | person | preferences donate |
   When on page "settings/preferences"
   And click "btn-skip"
-  Then on PHP page "community/donate"
+  Then on page "community/donate"
   And these "users" rows:
   | uid | stepsLeft          | step_preferences |
   | Dee | donate preferences | 0                |

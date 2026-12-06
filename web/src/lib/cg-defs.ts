@@ -57,6 +57,15 @@ export const VSECURE_FLDS = w('federalId dob bankAccount altId')
 export const SECURE_FLDS = w('pw2 vKeyPw ssnData address postalAddr faxetc emailCode cardCode cardCode2 pin question answer idProof oneTimePass last4bank yob')
 export const R_MONEY_FLDS = 'balance rewards floor giftPot committed'
 export const MASTER_FLDS = w('minimum achMin savingsAdd saveWeekly hasBank bankAccount last4bank fundBy isSavings refill draws wentNeg lastBounce') // kept only in a joint account's master
+
+// The donate page (defs.inc GIFT_LEVELS; -1 is "other"), and the periods of a recurring gift (PERIODS, PERIODLY)
+export const GIFT_LEVELS: [number, string][] = [[2500, 'Slate .... $2,500'], [1000, 'Glass .... $1,000'], [500, 'Iron ....... $500'], [250, 'Oak ........ $250'],
+  [100, 'Two Bricks . $100'], [50, 'One Brick ... $50'], [25, 'Half Brick .. $25'], [-1, 'Water ... (other)']]
+export const INDIVIDUAL_GIFT = 50
+export const COMPANY_GIFT = 250
+export const B_GIFT = 10 // a transaction flag (tx_timed.flags), not an account flag
+export const PERIODS = w('once day week month quarter year forever')
+export const PERIODLY = w('once daily weekly monthly quarterly yearly always')
 export const R_HIDE_CHANGES = w(R_MONEY_FLDS + ' pw2 vKeyPw ssnData changes init login access activated data secure vsecure stepsDone steps stepsLeft lastiCode pass oneTimePass notes picture photo thumb trust risk risks stats getAppData appData special last4bank lastip tickle payrollStart payrollEnd wentNeg') // fields whose changes are not logged
 export const REL_FLAGS = w('employee owner customer autopay r4 r5 r6 draw')
 export const REL_FLDS = w('main other otherNum permission code')

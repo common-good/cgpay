@@ -14,7 +14,7 @@ Scenario: A new member saves preferences and goes on to the next step
   And click "roundup"
   And click "statements-paper"
   And click "btn-save"
-  Then on PHP page "community/donate"
+  Then on page "community/donate"
   And these "users" rows:
   | uid | roundup | paper | step_preferences | task   | stepsLeft   |
   | Dee | 1       | 1     | 1                | person | donate fund |
