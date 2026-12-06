@@ -42,7 +42,7 @@
 
 <svelte:head><title>{STEP_TITLES.preferences} - Common Good</title></svelte:head>
 
-<StepShell title={STEP_TITLES.preferences} progress={data.progress} {error} {saving} onsubmit={submit}>
+<StepShell title={STEP_TITLES.preferences} step="preferences" progress={data.progress} {error} {saving} onsubmit={submit}>
   {#if !data.co}
     <div class="field">
       <label><input type="checkbox" data-testid="roundup" bind:checked={roundup} /> Round Up!</label>

@@ -47,3 +47,25 @@ Scenario: An active member changing a setting sees no step count
   When on page "settings/preferences"
   Then see "btn-save"
   And see not "step-progress"
+
+Rule: A step can be left for last, unless it is the last one left
+
+Scenario: A new member skips a step for now
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft          |
+  | Dee | 0  | 0      | 0         | 0     | person | preferences donate |
+  When on page "settings/preferences"
+  And click "btn-skip"
+  Then on PHP page "community/donate"
+  And these "users" rows:
+  | uid | stepsLeft          | step_preferences |
+  | Dee | donate preferences | 0                |
+
+Scenario: A new member on the last step left cannot skip it
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft   |
+  | Dee | 0  | 0      | 0         | 0     | person | preferences |
+  When on page "settings/preferences"
+  Then see not "btn-skip"

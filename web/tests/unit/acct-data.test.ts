@@ -19,7 +19,7 @@ const conn = {
 }
 vi.mock('../../src/lib/server/db', () => ({ default: { getConnection: async () => conn, query: async () => [[]] } }))
 
-const { updateAcct, setBit, stepDone, getAcct, AcctError } = await import('../../src/lib/server/acct-data')
+const { updateAcct, setBit, stepDone, skipStep, getAcct, AcctError } = await import('../../src/lib/server/acct-data')
 const OK = String(1 << 2)
 const set = (flags: string, data: Record<string, unknown> = {}, extra: Partial<Row> = {}) =>
   (row = { flags, steps: '0', activated: 0, data: serialize(data as never), ...extra })
@@ -152,6 +152,17 @@ describe('acct-data', () => {
     expect(calls[0]).toEqual(['UPDATE `users` SET steps = steps | CAST(? AS UNSIGNED), data = ? WHERE uid = ?',
       [String(1 << 10), serialize({ stepsLeft: ['donate', 'fund'], task: 'person', legalName: 'A' }), 5]])
     expect(changes()).toEqual([])
+  })
+
+  it('puts a skipped step last, keeping the other data in place, and skips nothing when it is the only step left', async () => {
+    set('0', { task: 'person', stepsLeft: ['contact', 'preferences', 'donate'], legalName: 'A' })
+    expect(await skipStep(5, 'contact')).toBe('preferences')
+    expect(calls[0]).toEqual(['UPDATE `users` SET data = ? WHERE uid = ?', [serialize({ task: 'person', stepsLeft: ['preferences', 'donate', 'contact'], legalName: 'A' }), 5]])
+    calls.length = 0
+    set('0', { task: 'person', stepsLeft: ['donate'] })
+    expect(await skipStep(5, 'donate')).toBe('donate')
+    expect(await skipStep(5, 'fund')).toBe('donate')
+    expect(calls).toEqual([])
   })
 
   it('leaves task and member alone when the last step is done (PHP finishes the task)', async () => {
