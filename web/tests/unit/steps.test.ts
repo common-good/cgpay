@@ -8,7 +8,8 @@ const asked: [number, string][] = []
 vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_PHP_BASE_URL: 'https://cg.example/cgmembers' } }))
 vi.mock('../../src/lib/server/acct-data', () => ({ getAcct: async () => me }))
 vi.mock('../../src/lib/server/php-step-done', () => ({ phpStepDone: async (uid: number, step: string) => { asked.push([uid, step]); return php } }))
-const { goOn, progress, setupLeft, stepsLeft } = await import('../../src/lib/server/steps')
+const { progress, setupLeft, stepsLeft } = await import('../../src/lib/server/steps')
+const { goOn } = await import('../../src/lib/server/go-on')
 
 const bits = (...ks: string[]) => ks.reduce((m, k) => m | 1n << BigInt(stepNum(k)), 0n)
 const acct = (data: Acct['data'], ...done: string[]): Acct =>

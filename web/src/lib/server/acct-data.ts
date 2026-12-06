@@ -5,7 +5,7 @@
 // Every write runs in a transaction with the row locked (SELECT ... FOR UPDATE); a caller can pass its own connection (inTx)
 // to compose several writes in one transaction. Flags, steps and risks change with SQL bit operations.
 // Not ported: other fields (they throw), dob (it sets yob and underage), the end of a task (task, member bit and activation
-// stay with PHP, see goOn in steps.ts).
+// stay with PHP, see go-on.ts).
 
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise'
 import pool from './db'

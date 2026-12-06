@@ -9,7 +9,8 @@ import { contactInput, saveContact } from '$lib/server/contact'
 import { fundInput, saveFund } from '$lib/server/fund'
 import { getAcct } from '$lib/server/acct-data'
 import type { WhoamiUser } from '$lib/server/php-whoami'
-import { StepError, goOn } from '$lib/server/steps'
+import { StepError } from '$lib/server/steps'
+import { goOn } from '$lib/server/go-on'
 
 type Body = Record<string, unknown>
 const bools = (b: Body, ks: readonly string[]) => Object.fromEntries(ks.filter(k => typeof b[k] === 'boolean').map(k => [k, b[k] as boolean]))
