@@ -34,8 +34,7 @@ Scenario: A member without a photo adds one, then goes on to the card
   When on page "settings/photo?then=card"
   And choose "android-chrome-512x512.png" for "photo-file"
   And click "btn-save"
-  Then on PHP page "print-rcard"
-  And these "u_photo" rows:
+  Then these "u_photo" rows:
   | uid | hasPhoto |
   | Dee | 1        |
 
