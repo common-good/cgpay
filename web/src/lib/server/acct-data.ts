@@ -108,10 +108,13 @@ export function updateAcct(uid: number, fields: Record<string, Val>, by: number,
       await c.execute('UPDATE `users` SET flags = (flags | CAST(? AS UNSIGNED)) & ~CAST(? AS UNSIGNED) WHERE uid = ?', [String(on), String(off), uid])
       log.push(['flags', String(r.flags), String(flags)])
     }
+    for (const [k, v] of Object.entries(fields)) { // in the caller's order, as PHP logs them
+      const b = blobOf(k)
+      if (b && !R_HIDE_CHANGES.includes(k)) log.push([k, r[b][k], v, b === 'data' ? undefined : b === 'secure' ? 'S' : 'V'])
+    }
     for (const b of Object.keys(BLOBS) as Blob[]) {
       const now = blobs[b]
       if (!Object.keys(now).length) continue
-      for (const k of Object.keys(now)) if (!R_HIDE_CHANGES.includes(k)) log.push([k, r[b][k], now[k], b === 'data' ? undefined : b === 'secure' ? 'S' : 'V'])
       const all = { ...now, ...Object.fromEntries(Object.entries(r[b]).filter(([k]) => !(k in now))) } // as PHP: the new values first
       if (b === 'vsecure' && r.activated) for (const [k, v] of Object.entries(all)) if (v !== '' && v != null && cryType(v) !== 'V') all[k] = cry('V', str(v))
       await c.execute(`UPDATE \`users\` SET ${b} = ? WHERE uid = ?`, [b === 'data' ? serialize(all) : cry('S', serializeBytes(all)), uid])
