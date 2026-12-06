@@ -1,35 +1,103 @@
 import { uidOf } from './accounts'
-import { uidRegion } from '../../src/lib/server/acct-ids'
+import { uidRegion, mainQid, R_REGION_MAX } from '../../src/lib/server/acct-ids'
+import { BITS, RISKS, STEPS, REL_FLAGS, stepNum } from '../../src/lib/cg-defs'
+import { decry, CRYPT_FLAG } from '../../src/lib/server/cry'
+import { unserialize } from '../../src/lib/server/phpser'
 import { setVar, type Q } from './test-reset'
 
 // Test ops done from node instead of PHP's test endpoint (testops() in cgmembers rcredits/forms/api.inc), as PHP does them.
 type Rows = Record<string, unknown>[]
 const [MIN, MAX] = [uidOf('Abe'), uidOf('Ida')]
 const IN = `BETWEEN ${MIN} AND ${MAX}`
+const OURS = `BETWEEN ${-uidRegion(MIN)} AND ${MAX}` // the test accounts and the accounts scenarios sign up (the first free uids of their region)
 const B_MFA = 13, B_CO = 6 // defs.inc
-const SIGNUPS = `uid BETWEEN ${-uidRegion(MIN)} AND ${MIN - 1} AND NOT (flags & ${1 << B_CO}) <> 0` // new personal accounts get the first free uids of the test accounts' region
+const PERMISSIONS = 'related read sell refund unused buy manage joint'.split(' ') // B_PERMISSIONS
+const TX_STATUSES: Record<string, number> = { canceled: -5, 'no such': -4, delayed: -3, denied: -2, open: -1, approved: 0, paid: 1 } // defs.inc
+const REQUEST_FLDS = 'nvid amount flags data payer payee purpose recursId reversesXid status goods created'.split(' ') // what doRequests() keeps
+const PERSONS = `uid BETWEEN ${-uidRegion(MIN)} AND ${MIN - 1} AND NOT (flags & ${1 << B_CO}) <> 0` // new personal accounts get the first free uids of the test accounts' region
+const SIGNUPS = `uid IN (SELECT uid FROM users WHERE ${PERSONS}) OR uid IN (SELECT main FROM u_relations WHERE other IN (SELECT uid FROM users WHERE ${PERSONS}))` // and the companies they manage
 const WHERES: Record<string, string> = {
   txs: `uid1 ${IN} AND uid2 ${IN} ORDER BY xid`, grants: `uid ${IN} ORDER BY id`, tx_requests: `payer ${IN} AND payee ${IN} ORDER BY nvid`,
   app_tokens: `uid ${IN} ORDER BY id`, app_migrations: `uid ${IN} ORDER BY id`, users: `uid ${IN} ORDER BY uid`, txs2: `payee ${IN} ORDER BY txid`, tx_disputes: `uid ${IN} ORDER BY id`,
-  changes: `\`table\`='users' AND rid ${IN} ORDER BY id`
+  changes: `\`table\`='users' AND rid ${IN} ORDER BY id`,
+  u_company: `uid ${OURS} ORDER BY uid`, u_relations: `(main ${OURS} OR other ${OURS}) ORDER BY reid`, u_photo: `uid ${OURS} ORDER BY uid`,
+  tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`
+}
+const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
+  txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance',
+  u_relations: 'main,other,permission,otherNum,flags', u_photo: "uid, (photo IS NOT NULL AND photo<>'') AS hasPhoto, (thumb IS NOT NULL AND thumb<>'') AS hasThumb",
+  tx_timed: 'action,`from`,`to`,amount,period,purpose,flags', r_honors: 'uid,honor,honored'
 }
 
-const FIELDS: Record<string, string> = { txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance' } // not the encrypted columns: they are not JSON-safe
+const names = (bits: unknown, list: readonly string[], num = (k: string) => list.indexOf(k)) => list.filter(k => (BigInt(String(bits ?? 0)) >> BigInt(num(k)) & 1n) === 1n)
+const map = (rs: Rows, f: (r: Record<string, unknown>) => Record<string, unknown>) => rs.map(r => ({ ...r, ...f(r) }))
+const inRange = (...uids: unknown[]) => uids.every(u => Number(u) >= -uidRegion(MIN) && Number(u) <= MAX)
 
-/** The test accounts' records in a table, as PHP's "rows" op gives them: txs calls actorId actorUid, and txs2 and users leave out their encrypted columns. */
+/** The test accounts' records in a table, as PHP's "rows" op gives them (txs calls actorId actorUid), plus relations with their permission and flags by name. */
 export async function rows(q: Q, table: string): Promise<Rows> {
   if (!WHERES[table]) throw new Error(`test op rows: no table "${table}". Can read: ${Object.keys(WHERES).join(', ')}.`)
-  const fields = FIELDS[table] ?? '*'
-  const rs = await q(`SELECT ${fields} FROM ${table} WHERE ${WHERES[table]}`)
-  return table === 'txs' ? rs.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k === 'actorId' ? 'actorUid' : k, v]))) : rs
+  const rs = await q(`SELECT ${FIELDS[table] ?? '*'} FROM ${table} WHERE ${WHERES[table]}`)
+  if (table === 'txs') return rs.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k === 'actorId' ? 'actorUid' : k, v])))
+  return table === 'u_relations' ? map(rs, r => ({ permission: PERMISSIONS[Number(r.permission)] ?? r.permission, flags: names(r.flags, REL_FLAGS).join(',') })) : rs
 }
 
 export async function clearSignups(q: Q) {
   const uids = (await q(`SELECT uid FROM users WHERE ${SIGNUPS}`)).map(r => r.uid)
   if (!uids.length) return
-  for (const t of 'sessions r_boxes app_tokens app_codes app_migrations device_trust users'.split(' ')) await q(`DELETE FROM ${t} WHERE uid IN (?)`, [uids])
+  for (const t of 'sessions r_boxes app_tokens app_codes app_migrations device_trust u_company users'.split(' ')) await q(`DELETE FROM ${t} WHERE uid IN (?)`, [uids])
   await q('DELETE FROM u_relations WHERE main IN (?) OR other IN (?)', [uids, uids])
 }
+
+/** The accounts a scenario made by signing up, and the companies they manage, decoded as PHP's "signups" op gives them. */
+export async function signups(q: Q): Promise<Rows> {
+  const rs = await q(`SELECT u.*, (SELECT m.fullName FROM u_relations r JOIN users m ON m.uid=r.other WHERE r.main=u.uid AND r.permission >= ? LIMIT 1) AS manager FROM users u WHERE ${SIGNUPS} ORDER BY uid`, [PERMISSIONS.indexOf('manage')])
+  return rs.map(r => {
+    const data = php(r.data), secure = r.secure ? php(decry('S', r.secure as Buffer)) : {}
+    const P = (v: unknown) => v ? decry('P', String(v)) : ''
+    return {
+      uid: r.uid, qid: mainQid(Number(r.uid)), fullName: r.fullName, zip: r.zip, signed: r.signed, signedBy: r.signedBy, helper: r.helper, source: r.source,
+      email: P(r.email), phone: P(r.phone), task: data.task ?? null, flags: names(r.flags, BITS).join(','), risks: names(r.risks, RISKS).join(','),
+      steps: names(r.steps, STEPS, stepNum).join(' '), stepsLeft: ((data.stepsLeft ?? []) as string[]).join(' '), code: (secure.oneTimePass as Record<string, unknown>)?.pass ?? '',
+      manager: hasCo(r.flags) ? r.manager ?? '' : ''
+    }
+  })
+}
+const php = (v: unknown) => { try { return (v ? unserialize(v as string) : {}) as Record<string, unknown> } catch { return {} } }
+const hasCo = (flags: unknown) => names(flags, BITS).includes('co')
+
+/** The passcode PHP emailed for a store app sign-in, from the sign-in's MFA handle (PHP's u\cryRay: P-encrypted JSON without its flag). */
+export function passcode(handle: string): string {
+  return JSON.parse(decry('P', CRYPT_FLAG + handle)).nonce
+}
+
+/** Relate accounts (test accounts or ones a scenario signed up): each row has main, other and permission by name, as PHP's newRelation() makes them. */
+export async function relate(q: Q, rs: Rows) {
+  for (const { main, other, permission } of rs) {
+    const perm = PERMISSIONS.indexOf(String(permission))
+    if (!inRange(main, other) || perm < 0) throw new Error(`test op relate: bad row ${JSON.stringify({ main, other, permission })}`)
+    const [{ n }] = await q('SELECT IFNULL(MAX(otherNum), 0) + 1 AS n FROM u_relations WHERE main = ?', [main])
+    const start = -uidRegion(Number(main))
+    await q('INSERT INTO u_relations SET ?', [{ reid: await firstUnused(q, start, start + R_REGION_MAX - 1), main, other, permission: perm, otherNum: n, created: Math.floor(Date.now() / 1000) }])
+  }
+}
+
+// PHP's u\firstUnusedId for u_relations.reid: the start of the range if free, else the first free id after a used one.
+async function firstUnused(q: Q, start: number, end: number) {
+  if (!(await q('SELECT 1 FROM u_relations WHERE reid = ?', [start])).length) return start
+  const [r] = await q('SELECT t1.reid + 1 AS id FROM u_relations t1 LEFT JOIN u_relations t2 ON t2.reid = t1.reid + 1 WHERE t1.reid BETWEEN ? AND ? AND t2.reid IS NULL ORDER BY t1.reid LIMIT 1', [start, end])
+  return r.id
+}
+
+/** Add invoices between test accounts as PHP's doRequests() does: payer, payee, amount, purpose (or for), and optionally status by name, created, goods. */
+export async function insertRequests(q: Q, rs: Rows) {
+  for (const r of rs) {
+    if (![r.payer, r.payee].every(u => Number(u) >= MIN && Number(u) <= MAX) || r.amount === undefined) throw new Error(`test op insert tx_requests: bad row ${JSON.stringify(r)}`)
+    const purpose = r.purpose ?? r.for ?? 'this or that', st = r.status
+    const row = { status: -1, goods: forCash(String(purpose)) ? 1 : 0, created: Math.floor(Date.now() / 1000), ...r, purpose, ...(st !== undefined && isNaN(Number(st)) ? { status: TX_STATUSES[String(st).toLowerCase()] } : {}) }
+    await q('INSERT INTO tx_requests SET ?', [Object.fromEntries(Object.entries(row).filter(([k]) => REQUEST_FLDS.includes(k)))])
+  }
+}
+const forCash = (s: string) => s === '' || /^(|credits|rCredits|USD|automatic transfer|cash|usd)(\W|$)/i.test(s) // PHP's u\forCash: empty or a non-goods word first
 
 export async function mfaOn(q: Q, uid: number) {
   if (!(uid >= MIN && uid <= MAX)) throw new Error(`test op mfaOn: ${uid} is not a test account`)
