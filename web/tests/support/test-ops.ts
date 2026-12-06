@@ -1,9 +1,10 @@
 import { uidOf } from './accounts'
 import { uidRegion, mainQid, R_REGION_MAX } from '../../src/lib/server/acct-ids'
-import { BITS, RISKS, STEPS, REL_FLAGS, stepNum } from '../../src/lib/cg-defs'
+import { BITS, RISKS, STEPS, REL_FLAGS, DATA_FLDS, SECURE_FLDS, VSECURE_FLDS, stepNum } from '../../src/lib/cg-defs'
 import { decry, CRYPT_FLAG } from '../../src/lib/server/cry'
 import { serialize, unserialize, type PhpVal } from '../../src/lib/server/phpser'
-import { setVar, type Q } from './test-reset'
+import { setVar, phpTx, type Q } from './test-reset'
+import { updateAcct } from '../../src/lib/server/acct-data'
 
 // Test ops done from node instead of PHP's test endpoint (testops() in cgmembers rcredits/forms/api.inc), as PHP does them.
 type Rows = Record<string, unknown>[]
@@ -24,23 +25,25 @@ const WHERES: Record<string, string> = {
   tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`
 }
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
-  txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance',
+  txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,jid,city,state,zip,latitude,longitude,risks,email,phone,secure', // decrypted below
   u_relations: 'main,other,permission,otherNum,flags', u_photo: "uid, (photo IS NOT NULL AND photo<>'') AS hasPhoto, (thumb IS NOT NULL AND thumb<>'') AS hasThumb",
   tx_timed: 'action,`from`,`to`,amount,period,purpose,flags', r_honors: 'uid,honor,honored'
 }
 
 const names = (bits: unknown, list: readonly string[], num = (k: string) => list.indexOf(k)) => list.filter(k => (BigInt(String(bits ?? 0)) >> BigInt(num(k)) & 1n) === 1n)
+const just = (o: Record<string, unknown>, ...ks: string[]) => Object.fromEntries(ks.map(k => [k, o[k] ?? '']))
 const map = (rs: Rows, f: (r: Record<string, unknown>) => Record<string, unknown>) => rs.map(r => ({ ...r, ...f(r) }))
 const inRange = (...uids: unknown[]) => uids.every(u => Number(u) >= -uidRegion(MIN) && Number(u) <= MAX)
 
 const CG_FLDS = ['payer', 'payee', 'from', 'to'] // where the reader says "CG" for Common Good's account
 const cgUid = async (q: Q) => { const [r] = await q("SELECT value FROM variable WHERE name = 'cgf_uid'"); return r ? String(unserialize(String(r.value))) : '0' } // PHP's CGID
 
-/** The test accounts' records in a table, as PHP's "rows" op gives them (txs calls actorId actorUid), plus relations with their permission and flags by name. */
+/** The test accounts' records in a table, as PHP's "rows" op gives them (txs calls actorId actorUid), plus relations with their permission and flags by name, and users' email, phone, address and postalAddr decrypted. */
 export async function rows(q: Q, table: string): Promise<Rows> {
   if (!WHERES[table]) throw new Error(`test op rows: no table "${table}". Can read: ${Object.keys(WHERES).join(', ')}.`)
   const cg = await cgUid(q)
   const rs = map(await q(`SELECT ${FIELDS[table] ?? '*'} FROM ${table} WHERE ${WHERES[table].replace(':CG', cg)}`), r => Object.fromEntries(CG_FLDS.filter(k => String(r[k]) === cg).map(k => [k, 'CG'])))
+  if (table === 'users') return rs.map(({ secure, ...r }) => ({ ...r, email: r.email ? decry('P', String(r.email)) : '', phone: r.phone ? decry('P', String(r.phone)) : '', ...just(secure ? php(decry('S', secure as Buffer)) : {}, 'address', 'postalAddr') }))
   if (table === 'txs') return rs.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k === 'actorId' ? 'actorUid' : k, v])))
   return table === 'u_relations' ? map(rs, r => ({ permission: PERMISSIONS[Number(r.permission)] ?? r.permission, flags: names(r.flags, REL_FLAGS).join(',') })) : rs
 }
@@ -164,6 +167,26 @@ async function balChange(q: Q, uid: number, amount: number) {
   const { wentNeg: _, ...rest } = d
   await q('UPDATE users SET data = ? WHERE uid = ?', [serialize({ wentNeg: v, ...rest }), uid]) // PHP puts an updated data field first
 }
+
+/**
+ * Change test accounts' users or app_tokens rows (by uid) as PHP's "update" op does: flag bits by name and the fields kept in data,
+ * secure and vsecure go through the account writer (acct-data's updateAcct, node's port of Acct::update1: encryption, hasBank, the change log);
+ * the other columns are set directly, after those.
+ */
+export async function update(table: string, rs: Rows) {
+  if (!['users', 'app_tokens'].includes(table)) throw new Error(`test op update: no table "${table}"`)
+  for (const r of rs) {
+    const uid = Number(r.uid)
+    if (!(uid >= MIN && uid <= MAX)) throw new Error(`test op update: ${r.uid} is not a test account`)
+    const special = Object.entries(r).filter(([k]) => SPECIAL.includes(k)).map(([k, v]) => [k, BITS.includes(k) ? !no(v) : v] as const)
+    const rest = Object.entries(r).filter(([k]) => !SPECIAL.includes(k) && k !== 'uid')
+    await phpTx(async c => {
+      if (special.length) await updateAcct(uid, Object.fromEntries(special) as Record<string, PhpVal>, 0, c)
+      if (rest.length) await c.query(`UPDATE ${table} SET ? WHERE uid = ?`, [Object.fromEntries(rest), uid])
+    })
+  }
+}
+const SPECIAL = [...SECURE_FLDS, ...VSECURE_FLDS, ...DATA_FLDS, ...BITS]
 
 export async function mfaOn(q: Q, uid: number) {
   if (!(uid >= MIN && uid <= MAX)) throw new Error(`test op mfaOn: ${uid} is not a test account`)
