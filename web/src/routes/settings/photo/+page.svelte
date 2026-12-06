@@ -1,5 +1,6 @@
 <script lang="ts">
   import StepShell from '$lib/components/StepShell.svelte'
+  import { page } from '$app/state'
   import { STEP_TITLES, goNext, saveStep } from '$lib/steps'
 
   let { data } = $props()
@@ -65,7 +66,7 @@
     }
     saving = true
     const r = await saveStep('photo', body)
-    if ('next' in r) goNext(r.next)
+    if ('next' in r) goNext(r.next === '/' && page.url.searchParams.get('then') === 'card' ? '/card' : r.next) // came to add a photo for the card: on to the card
     else [error, saving] = [r.error, false]
   }
 </script>

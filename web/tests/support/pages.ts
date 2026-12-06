@@ -20,6 +20,7 @@ const REAL_WAIT_MAX = 5 // seconds
 // An element id (like btn-signin or ckNum) starts with a lowercase letter and has no spaces or punctuation except - and _.
 const looksLikeId = (s: string) => /^[a-z][A-Za-z0-9_-]*$/.test(s)
 
+const phpBase = () => (process.env.PUBLIC_PHP_BASE_URL ?? 'http://localhost/cg/cgmembers').replace(/\/+$/, '')
 const text = (app: App, v: unknown, field?: string) => String(resolve(v, field, app))
 const hi = (app: App) => app.page.getByText(/^Hi, /)
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -54,10 +55,10 @@ export default {
   /** Request a path without following a redirect (the reply is kept for "location"). */
   async fetch(app: App, path: string) { app.lastFetch = await app.page.request.get('/' + path, { maxRedirects: 0 }) },
 
-  /** The last fetch redirected here. */
+  /** The last fetch redirected here ("php:x" is page x of the PHP site). */
   async soLocation(app: App, url: string) {
     if (!app.lastFetch) throw new Error('location "...": use fetch "..." first')
-    expect(app.lastFetch.headers()['location'], `location "${url}"`).toBe(url)
+    expect(app.lastFetch.headers()['location'], `location "${url}"`).toBe(url.replace(/^php:/, phpBase() + '/'))
   },
 
   /** The browser holds this cookie with this value ("" means it holds none). */
@@ -205,7 +206,7 @@ export default {
   /** Open the link a reply carried (a field with a whole address, like the one-time link of app/enter). */
   async openReply(app: App, field: string) { await app.page.goto(String(app.reply?.[field])) },
 
-  async onPhpPage(app: App, path: string) { await app.page.goto(`${(process.env.PUBLIC_PHP_BASE_URL ?? 'http://localhost/cg/cgmembers').replace(/\/+$/, '')}/${path}`) },
+  async onPhpPage(app: App, path: string) { await app.page.goto(`${phpBase()}/${path}`) },
   async press(app: App, key: string, n = 1) { for (let i = 0; i < n; i++) await app.page.keyboard.press(key) },
 
   async reload(app: App) { await app.page.reload() },
