@@ -7,6 +7,7 @@ import { requireUser } from '$lib/server/auth'
 import { PREF_KEYS, savePrefs } from '$lib/server/prefs'
 import { contactInput, saveContact } from '$lib/server/contact'
 import { fundInput, saveFund } from '$lib/server/fund'
+import { giftInput, saveGift } from '$lib/server/gift'
 import { getAcct } from '$lib/server/acct-data'
 import type { WhoamiUser } from '$lib/server/php-whoami'
 import { StepError } from '$lib/server/steps'
@@ -21,8 +22,10 @@ async function acct(uid: number) {
   return a
 }
 
-const SAVE: Record<string, (u: WhoamiUser, b: Body) => Promise<void | boolean>> = {
+// A saver returns false to stay on the page, or a message for the dashboard when the member is not in setup
+const SAVE: Record<string, (u: WhoamiUser, b: Body) => Promise<void | boolean | string>> = {
   contact: async (u, b) => saveContact(await acct(u.uid), u.agent, u.admin, contactInput(b)),
+  donate: async (u, b) => saveGift(await acct(u.uid), giftInput(b)),
   fund: async (u, b) => saveFund(await acct(u.uid), u.agent, u.sponsored, fundInput(b)),
   preferences: (u, b) => savePrefs(u.uid, u.agent, bools(b, PREF_KEYS))
 }
@@ -36,12 +39,15 @@ export const POST: RequestHandler = async ({ request, cookies, url, params }) =>
 
   const body = await request.json().catch(() => null)
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw error(400, 'Invalid JSON body')
+  let said: string | undefined
   try {
-    if (await SAVE[step](user, body) === false) return json({ next: null })
+    const r = await SAVE[step](user, body)
+    if (r === false) return json({ next: null })
+    if (typeof r === 'string' && r) said = r
   } catch (e) {
     if (e instanceof StepError) throw error(400, e.message)
     console.error(`[api/step/${step}]`, e)
     throw error(500, 'Could not save. Try again.')
   }
-  return json({ next: await goOn(user.uid, step, cookies) })
+  return json({ next: await goOn(user.uid, step, cookies, said) })
 }

@@ -1,0 +1,70 @@
+Feature: Donate
+  As a member
+  I give to Common Good, usually as a recurring gift (a new member's only kind)
+  So that the Common Good Economy can grow, and I am part of that
+
+Rule: A new member chooses a recurring gift, or none, and goes on to the next step
+
+Scenario: A new member makes a recurring gift
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft   |
+  | Dee | 0  | 0      | 0         | 0     | person | donate fund |
+  And on page "community/donate"
+  When select "amtChoice": "Half Brick .. $25"
+  And select "period": "monthly"
+  And click "btn-save"
+  Then on page "settings/fund"
+  And these "users" rows:
+  | uid | step_donate | task   | stepsLeft |
+  | Dee | 1           | person | fund      |
+
+Scenario: A new member gives an amount not listed, in honor of someone
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft   |
+  | Dee | 0  | 0      | 0         | 0     | person | donate fund |
+  And on page "community/donate"
+  When select "amtChoice": "Water ... (other)"
+  And input "amount": "12.50"
+  And click "btn-honor"
+  And input "honored": "Jane Do"
+  And click "btn-save"
+  Then on page "settings/fund"
+
+Scenario: A new member gives nothing for now
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft   |
+  | Dee | 0  | 0      | 0         | 0     | person | donate fund |
+  And on page "community/donate"
+  When select "amtChoice": "Water ... (other)"
+  And input "amount": "0"
+  And click "btn-save"
+  Then on page "settings/fund"
+  And these "users" rows:
+  | uid | step_donate | stepsLeft |
+  | Dee | 1           | fund      |
+
+Scenario: A new member types an amount that is not a number
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft   |
+  | Dee | 0  | 0      | 0         | 0     | person | donate fund |
+  And on page "community/donate"
+  When select "amtChoice": "Water ... (other)"
+  And input "amount": "lots"
+  And click "btn-save"
+  Then error "The amount must be a number."
+  And these "users" rows:
+  | uid | step_donate | stepsLeft   |
+  | Dee | 0           | donate fund |
+
+Rule: An active member can give at any time, and the dashboard thanks them
+
+Scenario: An active member makes a recurring gift
+  Given signed in as "Bea"
+  And on page "community/donate"
+  When click "btn-save"
+  Then on page ""
+  And see "notice-info"
