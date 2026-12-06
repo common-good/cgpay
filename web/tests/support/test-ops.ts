@@ -3,7 +3,7 @@ import { uidRegion, mainQid, R_REGION_MAX } from '../../src/lib/server/acct-ids'
 import { BITS, RISKS, STEPS, REL_FLAGS, DATA_FLDS, SECURE_FLDS, VSECURE_FLDS, stepNum } from '../../src/lib/cg-defs'
 import { decry, CRYPT_FLAG } from '../../src/lib/server/cry'
 import { serialize, unserialize, type PhpVal } from '../../src/lib/server/phpser'
-import { setVar, phpTx, type Q } from './test-reset'
+import { setVar, phpTx, firstUnused, type Q } from './test-reset'
 import { updateAcct } from '../../src/lib/server/acct-data'
 
 // Test ops done from node instead of PHP's test endpoint (testops() in cgmembers rcredits/forms/api.inc), as PHP does them.
@@ -80,15 +80,8 @@ export async function relate(q: Q, rs: Rows) {
     if (!inRange(main, other) || perm < 0) throw new Error(`test op relate: bad row ${JSON.stringify({ main, other, permission })}`)
     const [{ n }] = await q('SELECT IFNULL(MAX(otherNum), 0) + 1 AS n FROM u_relations WHERE main = ?', [main])
     const start = -uidRegion(Number(main))
-    await q('INSERT INTO u_relations SET ?', [{ reid: await firstUnused(q, start, start + R_REGION_MAX - 1), main, other, permission: perm, otherNum: n, created: Math.floor(Date.now() / 1000) }])
+    await q('INSERT INTO u_relations SET ?', [{ reid: await firstUnused(q, start), main, other, permission: perm, otherNum: n, created: Math.floor(Date.now() / 1000) }])
   }
-}
-
-// PHP's u\firstUnusedId for u_relations.reid: the start of the range if free, else the first free id after a used one.
-async function firstUnused(q: Q, start: number, end: number) {
-  if (!(await q('SELECT 1 FROM u_relations WHERE reid = ?', [start])).length) return start
-  const [r] = await q('SELECT t1.reid + 1 AS id FROM u_relations t1 LEFT JOIN u_relations t2 ON t2.reid = t1.reid + 1 WHERE t1.reid BETWEEN ? AND ? AND t2.reid IS NULL ORDER BY t1.reid LIMIT 1', [start, end])
-  return r.id
 }
 
 /** Add invoices between test accounts as PHP's doRequests() does: payer, payee, amount, purpose (or for), and optionally status by name, created, goods. */

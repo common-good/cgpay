@@ -3,7 +3,7 @@ Feature: Test database fixture
   I want each scenario to start from the default test accounts
   So that scenarios are independent of each other
 
-  Scenario: The PHP test endpoint is reachable, resets data and updates users
+  Scenario: Each scenario starts from the default accounts, which it can update
     Given these "users" rows:
     | uid | fullName |
     | Abe | Abe One  |
