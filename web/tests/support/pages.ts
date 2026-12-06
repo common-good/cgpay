@@ -149,6 +149,17 @@ export default {
     for (const [i, id] of ids.entries()) await setField(app, id, values[i])
   },
 
+  /** Fill in a PHP page's form by field name (a table like input:'s) and submit it. A radio button gets the value checked. */
+  async submitPhpForm(app: App, table: { raw(): string[][] }) {
+    const [names, values] = table.raw(), form = app.page.locator('form', { has: app.page.locator(`[name="${names[0]}"]`) })
+    for (const [i, k] of names.entries()) {
+      const el = form.locator(`[name="${k}"]`), v = text(app, values[i], k)
+      if (await el.first().getAttribute('type') === 'radio') await form.locator(`[name="${k}"][value="${v}"]`).check()
+      else await el.fill(v)
+    }
+    await form.locator('[type="submit"]').click()
+  },
+
   /**
    * Cut the connection (or restore it), as on a phone with no signal: every request but the store app's own files fails,
    * so the live site and PHP's API cannot be reached. A scan then starts from the app's own home screen.
