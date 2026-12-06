@@ -45,6 +45,12 @@ async function checkSignedIn(app: App, who: string) {
 }
 
 export default {
+  /** The browser says it is an Android phone (for requests from now on). */
+  async androidPhone(app: App) {
+    const ua = 'Mozilla/5.0 (Linux; Android 14; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
+    await app.page.route('**/*', r => r.fallback({ headers: { ...r.request().headers(), 'user-agent': ua } }))
+  },
+
   /** Request a path without following a redirect (the reply is kept for "location"). */
   async fetch(app: App, path: string) { app.lastFetch = await app.page.request.get('/' + path, { maxRedirects: 0 }) },
 
@@ -147,6 +153,17 @@ export default {
     const [ids, values, ...extra] = table.raw()
     if (!values || extra.length) throw new Error('input: needs a header row with the element ids and exactly one row of values below it.')
     for (const [i, id] of ids.entries()) await setField(app, id, values[i])
+  },
+
+  /** Fill in a PHP page's form by field name (a table like input:'s) and submit it. A radio button gets the value checked. */
+  async submitPhpForm(app: App, table: { raw(): string[][] }) {
+    const [names, values] = table.raw(), form = app.page.locator('form', { has: app.page.locator(`[name="${names[0]}"]`) })
+    for (const [i, k] of names.entries()) {
+      const el = form.locator(`[name="${k}"]`), v = text(app, values[i], k)
+      if (await el.first().getAttribute('type') === 'radio') await form.locator(`[name="${k}"][value="${v}"]`).check()
+      else await el.fill(v)
+    }
+    await form.locator('[type="submit"]').click()
   },
 
   /**
