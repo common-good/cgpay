@@ -16,7 +16,7 @@ vi.mock('../../src/lib/server/acct-data', () => ({
 const { saveFund, fundInput } = await import('../../src/lib/server/fund')
 
 const CO = 1n << 6n
-const acct = (flags = 0n) => ({ uid: 5, flags, steps: 0n, risks: 0n, floor: 0, activated: 0, state: 'MA', fullName: 'A', data: {} }) as never
+const acct = (flags = 0n, data = {}) => ({ uid: 5, flags, steps: 0n, risks: 0n, floor: 0, activated: 0, state: 'MA', fullName: 'A', data }) as never
 const input = (b: Record<string, unknown>) => fundInput({ routingNumber: '211870281', bankAccount: '1234', achMin: '50', target: '0', saveWeekly: '0', ...b })
 
 describe('saveFund', () => {
@@ -50,7 +50,7 @@ describe('saveFund', () => {
 
   it('forgets the target when the bank goes, and keeps achMin', async () => {
     Object.assign(me, { vsecure: { bankAccount: 'x' }, minimum: 100, saveWeekly: 5, data: { achMin: 30 } })
-    await saveFund({ ...acct(), data: { achMin: 30 } } as never, 9, false, input({ op: 'remove' }))
+    await saveFund(acct(0n, { achMin: 30 }), 9, false, input({ op: 'remove' }))
     expect(calls[1]).toEqual(['update', 5, { refill: false, cashoutW: false, cashoutM: false, minimum: 0, achMin: 30, saveWeekly: 0, bankAccount: '', last4bank: '' }])
   })
 
