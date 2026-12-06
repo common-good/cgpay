@@ -30,6 +30,7 @@ Scenario: A new member sees name, email and phone without being asked again
   Then see "who"
   And see not "fullName"
   And text "step-progress": "Step 1 of 2"
+  And see "btn-skip"
 
 Rule: The physical address cannot be a post office box, and the phone must be a real number
 

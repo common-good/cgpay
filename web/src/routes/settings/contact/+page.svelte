@@ -41,7 +41,7 @@
   </div>
 {/snippet}
 
-<StepShell title={STEP_TITLES.contact} progress={data.progress} {error} {saving} onsubmit={submit}>
+<StepShell title={STEP_TITLES.contact} step="contact" progress={data.progress} {error} {saving} onsubmit={submit}>
   {#if changing}
     {@render text('fullName', data.co ? 'Company name' : 'Your name', 'name')}
     {@render text('email', 'Email', 'email', 'email')}
