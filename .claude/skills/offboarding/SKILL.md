@@ -33,15 +33,15 @@ Why first: it is safe, it finds the places the cut must cover (keys in shared ac
 
 Copy before removing: save every file you change to a root-only folder on that server first, so every step can be undone. Then, per server: move their authorized_keys aside, remove their keys from shared accounts (rewrite in place so owner, mode and inode stay), lock the password, expire the account, set a no-login shell, drop sudo and extra groups, save and disable their crontab, end their processes by PID (never by name). Lock rather than delete: the account and home may be evidence. Do the same in app-level admin (database admin flags and rights, CMS admin accounts): copy the rows first.
 
-Verify on each server: their key is in no authorized_keys, sudo is refused, the account shows locked and expired, the sites still answer. Where password logins are allowed, a removed key alone does not stop anyone.
+Verify on each server: their key is in no authorized_keys, sudo is refused, the account shows locked and expired, the sites still answer. Lock the password too: a removed key alone is not enough if password logins work.
 
 ## 4. Rotate the secrets they could read, highest risk first
 
 Rank each secret by what a copy lets someone do from outside today: anything that signs a person in or controls DNS or money first, then mail, payment and accounting API keys, database passwords and machine-to-machine keys, then low-value keys. Do the ones that need no provider console at once; the console ones need the account owner.
 
 - Write new values in place (keep owner, mode, ACLs), back up the old file first, restart what reads it, and never let a value pass through chat, logs, command lines or shell history (read it from a hidden prompt and pipe it).
-- Check every place a value lives; a copy on a standby or a second environment is easy to miss, and may already be stale.
-- Encryption keys that protect stored data cannot simply be rotated (every encrypted field would need re-encrypting). Record them as an accepted risk with the reason, unless the person also had a copy of the data.
+- Check every place a value lives; a copy on another server or environment is easy to miss.
+- Encryption keys that protect stored data need every encrypted field re-encrypted to rotate; decide case by case and record the decision privately.
 - Reissue TLS certificates whose private key they could read.
 
 ## 5. Verify the old values are refused
@@ -54,11 +54,11 @@ List every outside service and who can act on it, and have the owners remove the
 
 ## 7. Other people's stale access found on the way
 
-The inventory usually turns up former people who still have access, or current people with more than they need (for example root, or an idle root shell left open in a tmux or screen session, which anyone attaching it can use). List them, ask who is still current, and treat the former ones the same way. Close idle privileged sessions after saving their screens.
+The inventory usually turns up former people who still have access, or current people with more than their role needs (for example more privilege than the job requires, or idle privileged sessions). List them, ask who is still current, and treat the former ones the same way. Close idle privileged sessions after saving their screens.
 
 ## 8. Reviews and process
 
-If the person reviewed or approved others' work, decide who reviews now (for example the independent AI review plus the tech lead's go) and update everything that waits on them: open PRs (adopt, reassign or close their own; re-request reviews they owed), merge rules, assistant notes, tools and hooks that tag or wait for them, thread briefs, the Guides' People section, and any docs that name them as an owner. Open items they owned become "no owner" until reassigned. Check every machine that keeps its own copy of notes, tools or settings, or a sync can bring the old versions back.
+If the person reviewed or approved others' work, decide who reviews now (for example another reviewer plus the tech lead's go) and update everything that waits on them: open PRs (adopt, reassign or close their own; re-request reviews they owed), merge rules, assistant notes, tools and hooks that tag or wait for them, thread briefs, the Guides' People section, and any docs that name them as an owner. Open items they owned become "no owner" until reassigned. Check every machine that keeps its own copy of notes, tools or settings, or a sync can bring the old versions back.
 
 ## 9. Records
 
