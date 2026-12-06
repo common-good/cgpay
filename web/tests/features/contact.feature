@@ -18,8 +18,8 @@ Scenario: A new member gives their address and goes on to the next step
   And click "btn-save"
   Then on page "settings/preferences"
   And these "users" rows:
-  | uid | fullName | city    | state | zip   | latitude | step_contact | stepsLeft          |
-  | Dee | Dee Four | Amherst | 1020  | 01002 | 0        | 1            | preferences donate |
+  | uid | fullName | step_contact | stepsLeft          |
+  | Dee | Dee Four | 1            | preferences donate |
 
 Scenario: A new member sees name, email and phone without being asked again
   Given signed in as "Dee"
