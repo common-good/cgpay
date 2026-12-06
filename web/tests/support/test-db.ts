@@ -6,8 +6,8 @@ import * as ops from './test-ops'
 // cgmembers/rcredits/forms/api.inc). It refuses to run on production/stage.
 //
 // Ops: initialize (reset to the default test accounts), update (users table
-// only), insert ("txs" or "tx_requests", between test accounts), rows, signups and clearSignups (accounts made by signing up), mfaOn, passcode, demo. Same protocol the old app's tests used.
-// Node does initialize, rows, clearSignups, signups, mfaOn, demo, relate, passcode and the inserts itself (test-reset.ts, test-ops.ts) when it can reach the DB as PHP does; TEST_OPS=php leaves them to PHP.
+// only), insert ("txs" or "tx_requests", between test accounts), rows, signups and clearSignups (accounts made by signing up), mfaOn, noPhoto, passcode, demo. Same protocol the old app's tests used.
+// Node does initialize, rows, clearSignups, signups, mfaOn, noPhoto, demo, relate, passcode and the inserts itself (test-reset.ts, test-ops.ts) when it can reach the DB as PHP does; TEST_OPS=php leaves them to PHP.
 const API = (process.env.TEST_API_URL ?? 'http://localhost/cg/cgmembers/api/').replace(/\/?$/, '/')
 
 // Must match the format fixVersion() in cgmembers/rcredits/forms/api.inc accepts.
@@ -87,6 +87,9 @@ export class TestDb {
 
   /** Turn multi-factor authentication on for a test account (initialize turns it off). */
   mfaOn(uid: number) { return this.via(q => ops.mfaOn(q, uid), 'mfaOn', { uid: String(uid) }) }
+
+  /** Take a test account's photo away (initialize puts it back). */
+  noPhoto(uid: number) { return this.via(q => ops.noPhoto(q, uid), 'noPhoto', { uid: String(uid) }) }
 
   /** Make the server act as demo (cards of the other kind, no MFA) or stop; initialize turns it off. */
   demo(on: boolean) { return this.via(q => ops.demo(q, on), 'demo', { on: on ? '1' : '0' }) }

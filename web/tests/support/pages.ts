@@ -135,6 +135,9 @@ export default {
     if (!app.page.url().includes('/login')) await this.appSignIn(app)
   },
 
+  /** Choose a file for a file input: one of the app's own pictures in static/, so the tests need no picture of their own. */
+  async choose(app: App, file: string, id: string) { await app.page.getByTestId(id).setInputFiles(`static/${file}`) },
+
   // Wait until it is enabled first: Playwright's own wait on a disabled button sometimes loses the click, the mouse events never
   // reaching the page (the signup button, enabled when the captcha's token arrives: 6 clicks lost in 20, none in 40 this way).
   async click(app: App, id: string) {

@@ -125,4 +125,11 @@ describe.skipIf(!have)('cg-defs module matches PHP defs.inc', () => {
     expect(D.GIFT_LEVELS).toEqual(levels)
     expect(D.PERIODLY.join(' ')).toBe(src.match(/define\('PERIODLY', t\('([^']+)'\)\)/)![1])
   })
+
+  it('photo sizes', () => {
+    for (const k of ['R_PHOTO_WIDTH', 'R_PHOTO_HEIGHT', 'CO_PHOTO_FACTOR', 'THUMB_FACTOR'] as const) expect(D[k], k).toBe(php[k])
+    const src = readFileSync(defsPath, 'utf8'), aspect = (k: string) => src.match(new RegExp(`^const ${k} = \\[(\\d+), (\\d+)\\]`, 'm'))!.slice(1).map(Number)
+    expect(D.FACE_ASPECT).toEqual(aspect('FACE_ASPECT'))
+    expect(D.CO_ASPECT).toEqual(aspect('CO_ASPECT'))
+  })
 })
