@@ -57,10 +57,12 @@ export async function getAcct(uid: number): Promise<Acct | undefined> {
   return r && { uid, flags: BigInt(r.flags), steps: BigInt(r.steps), risks: BigInt(r.risks), floor: Number(r.floor), activated: Number(r.activated), state: r.state ?? '', fullName: r.fullName ?? '', data: parseData(r.data) }
 }
 
-async function lock(c: Conn, uid: number) {
+// secure and vsecure are decrypted only when asked for: decrypting needs the keys in config.json.
+async function lock(c: Conn, uid: number, blobs: Blob[] = []) {
   const [[r]] = await c.query<RowDataPacket[]>('SELECT CAST(flags AS CHAR) flags, CAST(steps AS CHAR) steps, activated, data, secure, vsecure FROM `users` WHERE uid = ? FOR UPDATE', [uid])
   if (!r) throw new AcctError(`no account ${uid}`)
-  return { flags: BigInt(r.flags), steps: BigInt(r.steps), activated: Number(r.activated), data: parseData(r.data), secure: parseData(r.secure, 'secure'), vsecure: parseData(r.vsecure, 'vsecure') }
+  const blob = (k: 'secure' | 'vsecure') => blobs.includes(k) ? parseData(r[k], k) : {}
+  return { flags: BigInt(r.flags), steps: BigInt(r.steps), activated: Number(r.activated), data: parseData(r.data), secure: blob('secure'), vsecure: blob('vsecure') }
 }
 
 // What PHP's recordChanges compares and stores: loose numeric equality, and the old and new values as strings,
@@ -98,7 +100,7 @@ export function updateAcct(uid: number, fields: Record<string, Val>, by: number,
       else if (b && k !== 'dob') blobs[b][k] = v ?? null
       else throw new AcctError(`field not supported: ${k}`)
     }
-    const r = await lock(c, uid)
+    const r = await lock(c, uid, (Object.keys(blobs) as Blob[]).filter(b => Object.keys(blobs[b]).length))
     const open = hasBit(r.flags, 'ok') || r.activated > 0 || 'altId' in fields
     const log: Change[] = []
 

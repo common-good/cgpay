@@ -92,6 +92,12 @@ describe('acct-data', () => {
     expect(changes().map(([f, o, n]) => [f, decry('S', o as Buffer).toString(), decry('S', n as Buffer).toString()])).toEqual([['address', '1 Old St', '2 New St']])
   })
 
+  it('decrypts secure and vsecure only when writing them (other writes need no keys)', async () => {
+    set('0', {}, { secure: Buffer.from('`!Snot an array'), vsecure: Buffer.from('`!Snot an array') })
+    await updateAcct(5, { roundup: true, snap: 1 }, 9)
+    await expect(updateAcct(5, { address: 'x' }, 9)).rejects.toThrow()
+  })
+
   it('keeps vsecure values plain (inside S) before activation, and sets the hasBank risk from bankAccount', async () => {
     set('0', {}, { vsecure: blob({ federalId: '123456789' }) })
     await updateAcct(5, { bankAccount: 'USkk0110000001234' }, 9)
