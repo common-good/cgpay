@@ -148,3 +148,15 @@ export function stepDone(uid: number, step: string, c?: Conn) {
     return left[0] as string | undefined
   })
 }
+
+/** Put a step left to do at the end of data.stepsLeft, as PHP's skipStep does ("Skip for now"). Returns the step to do next. */
+export function skipStep(uid: number, step: string, c?: Conn) {
+  return withConn(c, async c => {
+    const r = await lock(c, uid)
+    const left = (Array.isArray(r.data.stepsLeft) ? r.data.stepsLeft : []).filter((k): k is string => typeof k === 'string')
+    if (!left.includes(step) || left.length < 2) return left[0]
+    const now = [...left.filter(k => k !== step), step]
+    await c.execute('UPDATE `users` SET data = ? WHERE uid = ?', [serialize({ ...r.data, stepsLeft: now }), uid])
+    return now[0]
+  })
+}

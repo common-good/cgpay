@@ -21,6 +21,11 @@ describe('pwScore', () => {
     expect(pwScore('é')).toBeCloseTo(2 + 1 / 7, 10)
   })
 
+  it('counts [ as punctuation, like any other non-alphanumeric', () => {
+    expect(pwScore('[')).toBeCloseTo(1 + 1 / 7, 10)
+    expect(pwScore('aA1[')).toBeCloseTo(4 + 4 / 7, 10)
+  })
+
   it('counts each of the five classes once, not per occurrence', () => {
     expect(pwScore('aaaa')).toBeCloseTo(1 + 4 / 7, 10)
     expect(pwScore('aA')).toBeCloseTo(2 + 2 / 7, 10)
