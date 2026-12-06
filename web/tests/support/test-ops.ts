@@ -17,7 +17,7 @@ const REQUEST_FLDS = 'nvid amount flags data payer payee purpose recursId revers
 const PERSONS = `uid BETWEEN ${-uidRegion(MIN)} AND ${MIN - 1} AND NOT (flags & ${1 << B_CO}) <> 0` // new personal accounts get the first free uids of the test accounts' region
 const SIGNUPS = `uid IN (SELECT uid FROM users WHERE ${PERSONS}) OR uid IN (SELECT main FROM u_relations WHERE other IN (SELECT uid FROM users WHERE ${PERSONS}))` // and the companies they manage
 const WHERES: Record<string, string> = {
-  txs: `uid1 ${IN} AND uid2 ${IN} ORDER BY xid`, grants: `uid ${IN} ORDER BY id`, tx_requests: `payer ${IN} AND payee ${IN} ORDER BY nvid`,
+  txs: `uid1 ${IN} AND uid2 ${IN} ORDER BY xid`, grants: `uid ${IN} ORDER BY id`, tx_requests: `payer ${OURS} AND (payee ${OURS} OR payee = :CG) ORDER BY nvid`, // :CG is Common Good's account (gifts)
   app_tokens: `uid ${IN} ORDER BY id`, app_migrations: `uid ${IN} ORDER BY id`, users: `uid ${IN} ORDER BY uid`, txs2: `payee ${IN} ORDER BY txid`, tx_disputes: `uid ${IN} ORDER BY id`,
   changes: `\`table\`='users' AND rid ${IN} ORDER BY id`,
   u_company: `uid ${OURS} ORDER BY uid`, u_relations: `(main ${OURS} OR other ${OURS}) ORDER BY reid`, u_photo: `uid ${OURS} ORDER BY uid`,
@@ -33,10 +33,14 @@ const names = (bits: unknown, list: readonly string[], num = (k: string) => list
 const map = (rs: Rows, f: (r: Record<string, unknown>) => Record<string, unknown>) => rs.map(r => ({ ...r, ...f(r) }))
 const inRange = (...uids: unknown[]) => uids.every(u => Number(u) >= -uidRegion(MIN) && Number(u) <= MAX)
 
+const CG_FLDS = ['payer', 'payee', 'from', 'to'] // where the reader says "CG" for Common Good's account
+const cgUid = async (q: Q) => { const [r] = await q("SELECT value FROM variable WHERE name = 'cgf_uid'"); return r ? String(unserialize(String(r.value))) : '0' } // PHP's CGID
+
 /** The test accounts' records in a table, as PHP's "rows" op gives them (txs calls actorId actorUid), plus relations with their permission and flags by name. */
 export async function rows(q: Q, table: string): Promise<Rows> {
   if (!WHERES[table]) throw new Error(`test op rows: no table "${table}". Can read: ${Object.keys(WHERES).join(', ')}.`)
-  const rs = await q(`SELECT ${FIELDS[table] ?? '*'} FROM ${table} WHERE ${WHERES[table]}`)
+  const cg = await cgUid(q)
+  const rs = map(await q(`SELECT ${FIELDS[table] ?? '*'} FROM ${table} WHERE ${WHERES[table].replace(':CG', cg)}`), r => Object.fromEntries(CG_FLDS.filter(k => String(r[k]) === cg).map(k => [k, 'CG'])))
   if (table === 'txs') return rs.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k === 'actorId' ? 'actorUid' : k, v])))
   return table === 'u_relations' ? map(rs, r => ({ permission: PERMISSIONS[Number(r.permission)] ?? r.permission, flags: names(r.flags, REL_FLAGS).join(',') })) : rs
 }
@@ -46,6 +50,9 @@ export async function clearSignups(q: Q) {
   if (!uids.length) return
   for (const t of 'sessions r_boxes app_tokens app_codes app_migrations device_trust u_company users'.split(' ')) await q(`DELETE FROM ${t} WHERE uid IN (?)`, [uids])
   await q('DELETE FROM u_relations WHERE main IN (?) OR other IN (?)', [uids, uids])
+  await q('DELETE FROM tx_requests WHERE payer IN (?) OR payee IN (?)', [uids, uids])
+  await q('DELETE FROM tx_timed WHERE `from` IN (?) OR `to` IN (?)', [uids, uids])
+  await q('DELETE FROM r_honors WHERE uid IN (?)', [uids])
 }
 
 /** The accounts a scenario made by signing up, and the companies they manage, decoded as PHP's "signups" op gives them. */
