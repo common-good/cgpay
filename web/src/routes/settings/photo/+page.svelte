@@ -66,7 +66,7 @@
     }
     saving = true
     const r = await saveStep('photo', body)
-    if ('next' in r) goNext(r.next === '/' && page.url.searchParams.get('then') === 'card' ? '/card' : r.next) // came to add a photo for the card: on to the card
+    if ('next' in r) goNext(r.next === '/' && page.url.searchParams.get('then') === 'card' ? '/card' : r.next)
     else [error, saving] = [r.error, false]
   }
 </script>
