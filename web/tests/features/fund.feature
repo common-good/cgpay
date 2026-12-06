@@ -109,6 +109,21 @@ Scenario: A member with no bank and no target sees no target
   Then see not "old-target"
   And see "connect-yes"
 
+Scenario: A company manager connects the company's bank with weekly cashouts
+  Given signed in as "Bea"
+  And acting as "Cit"
+  When on page "settings/fund"
+  And click "connect-yes"
+  And input:
+  | routingNumber | bankAccount |
+  | 211870281     | 4321        |
+  And click "cashout-1"
+  And click "refills-no"
+  And click "btn-save"
+  Then these "users" rows:
+  | uid | cashoutW | cashoutM | refill |
+  | Cit | 1        | 0        | 0      |
+
 Rule: A joint account keeps its bank, target and refills in the account with the lower number
 
 Scenario: The second member of a joint account connects a bank account

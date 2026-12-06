@@ -1,13 +1,13 @@
 // POST /api/step/<step>/skip - "Skip for now": put that step at the end of the signed-in account's steps left, as PHP's skipStep does.
 // With {drop: true} take it out instead, for the steps PHP lets a member leave undone (skipStepLonger). next null: no step is left.
 
-const DROPPABLE = ['fund']
-
 import { error, json } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
 import { requireUser } from '$lib/server/auth'
 import { skipStep } from '$lib/server/acct-data'
 import { STEPS } from '$lib/cg-defs'
+
+const DROPPABLE = ['fund']
 
 export const POST: RequestHandler = async ({ request, cookies, url, params }) => {
   if (request.headers.get('origin') !== url.origin) throw error(403, 'Wrong origin.')

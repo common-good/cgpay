@@ -11,7 +11,7 @@ import { US_COUNTRY_ID } from '../contact-validation'
 
 const rel = (k: string) => 1 << REL_FLAGS.indexOf(k)
 const q = async (sql: string, args: unknown[]) => (await pool.query<RowDataPacket[]>(sql, args))[0]
-const fmt = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0 })
+const fmt = (n: number) => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0 })
 
 // A joint account's master (the lower uid) holds the bank, the target and refills (MASTER_FLDS); floor is the sum of both.
 async function fundRow(a: Acct) {
