@@ -2,17 +2,17 @@ import mysql from 'mysql2/promise'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { uidOf } from './accounts'
+import { accountRows } from './test-accounts'
 
 // The "initialize" test op done from node: puts the standard test accounts back to their starting state before every scenario,
-// as resetTestAccts() in cgmembers rcredits/forms/api.inc does. Making the accounts (makeTestAccounts(): encryption, password,
-// photo) stays in PHP: the first reset of a test run asks PHP to initialize, then keeps a copy of the accounts' rows to put back later.
+// as resetTestAccts() in cgmembers rcredits/forms/api.inc does, from the rows makeTestAccounts() makes (test-accounts.ts).
 // It writes many tables, so it signs in as PHP's own DB user (config.json of the cgmembers-frame checkout beside this one, or CG_CONFIG_PATH), not the app's.
 type Rows = Record<string, unknown>[]
 export type Q = (sql: string, args?: unknown[]) => Promise<Rows & mysql.ResultSetHeader>
 const IN = `BETWEEN ${uidOf('Abe')} AND ${uidOf('Ida')}`
 const DEMO_CTTY = -2 // the community the test accounts belong to (defs.inc)
 const OURS = `uid ${IN} OR uid=${DEMO_CTTY}`
-const OWN: Record<string, string> = { users: OURS, u_photo: OURS, u_company: OURS, admins: OURS, u_relations: `main ${IN} OR other ${IN}` }
+export const OWN: Record<string, string> = { users: OURS, u_photo: OURS, u_company: OURS, admins: OURS, u_relations: `main ${IN} OR other ${IN}` }
 const MORE = 'r_boxes sessions r_ips grants reset_codes app_tokens app_codes tx_disputes app_migrations device_trust'.split(' ') // all keyed by uid
 
 let pool: mysql.Pool | undefined | null
@@ -35,12 +35,13 @@ const query = (c: mysql.Pool | mysql.PoolConnection): Q => async (sql, args = []
 export const phpQ = () => { const db = process.env.TEST_OPS === 'php' ? null : phpDb(); return db && query(db) }
 
 /**
- * Reset the test accounts from node. Returns false when node cannot (no PHP config, no copy yet, or a relation id is taken): the caller asks PHP.
+ * Reset the test accounts from node. Returns false when node cannot (no PHP config, or a relation id is taken): the caller asks PHP.
  * One transaction, so a request left over from the last scenario cannot slip a row in between the deletes and the inserts; tried again if it collides with one.
  */
 export async function reset(): Promise<boolean> {
   const db = phpDb()
-  if (!db || !copy) return false
+  if (!db) return false
+  copy ??= accountRows()
   const reids = copy.u_relations.map(r => r.reid).concat(0)
   if ((await query(db)(`SELECT 1 FROM u_relations WHERE reid IN (?) AND NOT (${OWN.u_relations})`, [reids])).length) return false
   for (let i = 1; ; i++) {
@@ -99,6 +100,9 @@ export async function phpTx<T>(f: (c: mysql.PoolConnection) => Promise<T>): Prom
     throw er
   } finally { c.release() }
 }
+
+/** Forget the copy kept from PHP's accounts: the next reset builds them from the spec (test-accounts.ts). */
+export const forgetCopy = () => { copy = undefined }
 
 export async function keepCopy() {
   const db = phpDb()
