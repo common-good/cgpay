@@ -18,6 +18,7 @@ GWhen('legacy link opens in the {string}', async ({ app }, where: string) => t.l
 GWhen('MFA on for {string}', async ({ app }, who: string) => t.mfaOn(app, who))
 GWhen('network off', async ({ app }) => t.network(app, false))
 GWhen('network on', async ({ app }) => t.network(app, true))
+GWhen('on an Android phone', async ({ app }) => t.androidPhone(app))
 GWhen('on page {string}', async ({ app }, path: string) => t.onPage(app, path))
 GWhen('on PHP page {string}', async ({ app }, path: string) => t.onPhpPage(app, path))
 GWhen('open reply {string}', async ({ app }, field: string) => t.openReply(app, field))
