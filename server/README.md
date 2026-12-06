@@ -21,7 +21,8 @@ The scripts and the lsyncd conf need the ssh client settings (port, and the alia
 | `bin/bootstrap-lock` | run in place: `server/bin/bootstrap-lock on or off <env>` | - | main and beta first-time setup (locks an env to your IP and sets a one-time admin password while the temporary admin account exists; see the superadmin bootstrap runbook section) |
 | `bin/ws-cert-sync` | `/usr/local/bin/`, plus a symlink in `/etc/cron.daily/` | 755 | members, standby (copies the cert where the legacy app's websocket expects it; on standby set `L=/etc/letsencrypt-synced`) |
 | `lsyncd/lsyncd.conf.lua` | `/etc/lsyncd/` | 644 | members |
-| `nginx/{main,new,pay.main,pay.members,beta,pay.beta,rc2,pay.redirect,cgpay}.conf` | `/etc/nginx/sites-available/` | 644 | members as is; standby with the cert path rewritten (below) |
+| `nginx/{main,new,pay.main,pay.members,beta,pay.beta,pay.redirect,cgpay}.conf` | `/etc/nginx/sites-available/` | 644 | members as is; standby with the cert path rewritten (below) |
+| `nginx/rc2.conf`, `nginx/rc4.conf` | `/etc/nginx/sites-available/` | 644 | promo (rc2: real cards to pay, rc4: demo cards to pay.demo); camera-app card scans, card code dropped |
 
 ## Legacy-app websocket
 
