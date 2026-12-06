@@ -34,7 +34,7 @@ const map = (rs: Rows, f: (r: Record<string, unknown>) => Record<string, unknown
 const inRange = (...uids: unknown[]) => uids.every(u => Number(u) >= -uidRegion(MIN) && Number(u) <= MAX)
 
 const CG_FLDS = ['payer', 'payee', 'from', 'to'] // where the reader says "CG" for Common Good's account
-const cgUid = async (q: Q) => String((await q("SELECT value FROM variable WHERE name = 'cgf_uid'"))[0]?.value ?? '').replace(/\D/g, '') || '0' // PHP's CGID (serialized)
+const cgUid = async (q: Q) => { const [r] = await q("SELECT value FROM variable WHERE name = 'cgf_uid'"); return r ? String(unserialize(String(r.value))) : '0' } // PHP's CGID
 
 /** The test accounts' records in a table, as PHP's "rows" op gives them (txs calls actorId actorUid), plus relations with their permission and flags by name. */
 export async function rows(q: Q, table: string): Promise<Rows> {
@@ -51,7 +51,7 @@ export async function clearSignups(q: Q) {
   for (const t of 'sessions r_boxes app_tokens app_codes app_migrations device_trust u_company users'.split(' ')) await q(`DELETE FROM ${t} WHERE uid IN (?)`, [uids])
   await q('DELETE FROM u_relations WHERE main IN (?) OR other IN (?)', [uids, uids])
   await q('DELETE FROM tx_requests WHERE payer IN (?) OR payee IN (?)', [uids, uids])
-  await q('DELETE FROM tx_timed WHERE `from` IN (?)', [uids])
+  await q('DELETE FROM tx_timed WHERE `from` IN (?) OR `to` IN (?)', [uids, uids])
   await q('DELETE FROM r_honors WHERE uid IN (?)', [uids])
 }
 
