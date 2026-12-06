@@ -5,7 +5,7 @@
 import { error, json } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
 import { requireUser } from '$lib/server/auth'
-import { skipStep } from '$lib/server/acct-data'
+import { AcctError, skipStep } from '$lib/server/acct-data'
 import { STEPS } from '$lib/cg-defs'
 import { stepHref } from '$lib/steps'
 
@@ -22,6 +22,7 @@ export const POST: RequestHandler = async ({ request, cookies, url, params }) =>
     const next = await skipStep(user.uid, params.step, drop)
     return json({ next: next ? stepHref(next) : '/' })
   } catch (e) {
+    if (e instanceof AcctError) throw error(400, e.message)
     console.error(`[api/step/${params.step}/skip]`, e)
     throw error(500, 'Could not skip. Try again.')
   }

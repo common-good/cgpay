@@ -154,13 +154,13 @@ describe('acct-data', () => {
     expect(changes()).toEqual([])
   })
 
-  it('puts a skipped step last, keeping the other data in place, and skips nothing when it is the only step left', async () => {
+  it('puts a skipped step last, keeping the other data in place, and refuses to skip the only step left', async () => {
     set('0', { task: 'person', stepsLeft: ['contact', 'preferences', 'donate'], legalName: 'A' })
     expect(await skipStep(5, 'contact')).toBe('preferences')
     expect(calls[0]).toEqual(['UPDATE `users` SET data = ? WHERE uid = ?', [serialize({ task: 'person', stepsLeft: ['preferences', 'donate', 'contact'], legalName: 'A' }), 5]])
     calls.length = 0
     set('0', { task: 'person', stepsLeft: ['donate'] })
-    expect(await skipStep(5, 'donate')).toBe('donate')
+    await expect(skipStep(5, 'donate')).rejects.toThrow(AcctError)
     expect(await skipStep(5, 'fund')).toBe('donate')
     expect(calls).toEqual([])
   })
@@ -183,7 +183,7 @@ describe('acct-data', () => {
     expect(calls[0][1]).toEqual([serialize({ task: 'person', stepsLeft: ['donate'] }), 5])
     calls.length = 0
     set('0', { task: 'person', stepsLeft: ['fund'] })
-    expect(await skipStep(5, 'fund', true)).toBe('fund')
+    await expect(skipStep(5, 'fund', true)).rejects.toThrow(AcctError)
     expect(calls.filter(([s]) => s.startsWith('UPDATE'))).toEqual([])
   })
 
