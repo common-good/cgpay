@@ -108,3 +108,26 @@ Scenario: A member with no bank and no target sees no target
   When on page "settings/fund"
   Then see not "old-target"
   And see "connect-yes"
+
+Rule: A joint account keeps its bank, target and refills in the account with the lower number
+
+Scenario: The second member of a joint account connects a bank account
+  Given these "users" rows:
+  | uid | jid |
+  | Abe | Bea |
+  | Bea | Abe |
+  And signed in as "Bea"
+  When on page "settings/fund"
+  And click "connect-yes"
+  And input:
+  | routingNumber | bankAccount |
+  | 211870281     | 123         |
+  And click "refills-yes"
+  And input:
+  | target | achMin | saveWeekly |
+  | 300    | 100    | 2          |
+  And click "btn-save"
+  Then these "users" rows:
+  | uid | refill | minimum | saveWeekly |
+  | Abe | 1      | 300     | 2          |
+  | Bea | 0      | 0       | 0          |
