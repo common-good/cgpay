@@ -48,7 +48,7 @@ export default {
   /** The browser says it is an Android phone (for requests from now on). */
   async androidPhone(app: App) {
     const ua = 'Mozilla/5.0 (Linux; Android 14; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
-    await app.page.route('**/*', r => r.continue({ headers: { ...r.request().headers(), 'user-agent': ua } }))
+    await app.page.route('**/*', r => r.fallback({ headers: { ...r.request().headers(), 'user-agent': ua } }))
   },
 
   /** Request a path without following a redirect (the reply is kept for "location"). */
