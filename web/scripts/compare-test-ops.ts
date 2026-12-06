@@ -5,6 +5,11 @@ import { reset, keepCopy, phpQ } from '../tests/support/test-reset'
 import * as ops from '../tests/support/test-ops'
 import { uidOf } from '../tests/support/accounts'
 import { uidRegion } from '../src/lib/server/acct-ids'
+import { decry, CRYPT_FLAG, PP_TRASH_LEN } from '../src/lib/server/cry'
+import { cryHow } from '../src/lib/server/cgconf'
+import { unserialize } from '../src/lib/server/phpser'
+import { constants, privateDecrypt } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 
 process.loadEnvFile('.env')
 type Rows = Record<string, unknown>[]
@@ -55,6 +60,29 @@ for (const [what, sql, skip] of [['txs headers', TXS, ['xid', 'created']], ['txs
   await both(`insert ${what}`, () => php('insert', { table: 'txs', keyedValues: JSON.stringify(txs) }), () => ops.insertTxs(q, txs), sql, [...skip])
 await fresh(); await ops.insertTxs(q, txs.slice(0, 1))
 same('txs created given', String((await q(`SELECT created FROM tx_hdrs WHERE xid = (SELECT MAX(xid) FROM tx_entries WHERE uid = ?)`, [A]))[0].created), String(ago))
+
+// Updates. Encrypted values differ each time (random), so they are compared decrypted: S with node's decry, V with PHP's dev key (DEV_VPRIVK_FLNM).
+const privk = readFileSync('../../cg/cgmembers/rcredits/misc/devkeys/v.privk', 'utf8')
+const isCry = (v: unknown, t: string) => (Buffer.isBuffer(v) ? v.toString('latin1') : String(v ?? '')).startsWith(CRYPT_FLAG + t)
+function deV(v: Buffer | string) {
+  const b = Buffer.isBuffer(v) ? v : Buffer.from(v, 'latin1')
+  const p = privateDecrypt({ key: privk, padding: constants.RSA_PKCS1_PADDING }, b.subarray(3))
+  const { pw, iv } = cryHow('V'), mask = Buffer.concat([pw, iv])
+  return 'V:' + Buffer.from(p.subarray(0, p.length - PP_TRASH_LEN).map((c, i) => c ^ mask[i % mask.length])).toString()
+}
+const plain = (v: unknown): unknown => isCry(v, 'V') ? deV(v as Buffer) : isCry(v, 'S') ? JSON.stringify(plainBlob(unserialize(decry('S', v as Buffer)))) : Buffer.isBuffer(v) ? v.toString('latin1') : v
+const plainBlob = (o: unknown): unknown => o && typeof o === 'object' && !Buffer.isBuffer(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, plain(v)])) : plain(o)
+const ups = [{ uid: A, balance: 300, floor: -4, bankAccount: 'USkk21187028101234567890', ok: '0', paper: '1', task: 'card', stepsLeft: ['agree', 'photo'], snap: 'x' },
+  { uid: B, bankAccount: '', roundup: 1, pin: '1234', fullName: 'Bea Too' }, { uid: C, activated: 0, member: 0, steps: 5, flags: 7 }, { uid: D, bankAccount: 'USkk21187028101234567890' }]
+const UPD = `SELECT 'u' AS t, uid, balance, floor, flags, steps, risks, activated, fullName, data, secure, vsecure FROM users WHERE uid BETWEEN ${A} AND ${A + 8}`
+const CHG = `SELECT 'c' AS t, rid, field, oldValue, newValue, changedBy FROM changes WHERE \`table\`='users' AND rid BETWEEN ${A} AND ${A + 8} ORDER BY id`
+for (const [what, sql] of [['users', UPD], ['changes', CHG]]) {
+  await fresh(); await php('update', { table: 'users', keyedValues: JSON.stringify(ups) }); const a = norm((await q(sql)).map(r => plainBlob(r) as Record<string, unknown>))
+  await fresh(); await ops.update('users', ups); const b = norm((await q(sql)).map(r => plainBlob(r) as Record<string, unknown>))
+  same(`update ${what}`, a, b)
+}
+const toks = [{ uid: A, trusted: 1, label: 'x' }]
+await both('update app_tokens', () => php('update', { table: 'app_tokens', keyedValues: JSON.stringify(toks) }), () => ops.update('app_tokens', toks), `SELECT * FROM app_tokens WHERE uid BETWEEN ${A} AND ${A + 8}`)
 
 // signups and clearSignups: a made-up person in the signup range (a copy of Abe) who manages a made-up company (a copy of Cit)
 const [P, Co] = [-uidRegion(A) + 1, -uidRegion(A) + 2]

@@ -1,9 +1,10 @@
 import { uidOf } from './accounts'
 import { uidRegion, mainQid, R_REGION_MAX } from '../../src/lib/server/acct-ids'
-import { BITS, RISKS, STEPS, REL_FLAGS, stepNum } from '../../src/lib/cg-defs'
+import { BITS, RISKS, STEPS, REL_FLAGS, DATA_FLDS, SECURE_FLDS, VSECURE_FLDS, stepNum } from '../../src/lib/cg-defs'
 import { decry, CRYPT_FLAG } from '../../src/lib/server/cry'
 import { serialize, unserialize, type PhpVal } from '../../src/lib/server/phpser'
-import { setVar, type Q } from './test-reset'
+import { setVar, phpTx, type Q } from './test-reset'
+import { updateAcct } from '../../src/lib/server/acct-data'
 
 // Test ops done from node instead of PHP's test endpoint (testops() in cgmembers rcredits/forms/api.inc), as PHP does them.
 type Rows = Record<string, unknown>[]
@@ -157,6 +158,26 @@ async function balChange(q: Q, uid: number, amount: number) {
   const { wentNeg: _, ...rest } = d
   await q('UPDATE users SET data = ? WHERE uid = ?', [serialize({ wentNeg: v, ...rest }), uid]) // PHP puts an updated data field first
 }
+
+/**
+ * Change test accounts' users or app_tokens rows (by uid) as PHP's "update" op does: flag bits by name and the fields kept in data,
+ * secure and vsecure go through the account writer (acct-data's updateAcct, node's port of Acct::update1: encryption, hasBank, the change log);
+ * the other columns are set directly, after those.
+ */
+export async function update(table: string, rs: Rows) {
+  if (!['users', 'app_tokens'].includes(table)) throw new Error(`test op update: no table "${table}"`)
+  for (const r of rs) {
+    const uid = Number(r.uid)
+    if (!(uid >= MIN && uid <= MAX)) throw new Error(`test op update: ${r.uid} is not a test account`)
+    const special = Object.entries(r).filter(([k]) => SPECIAL.includes(k)).map(([k, v]) => [k, BITS.includes(k) ? !no(v) : v] as const)
+    const rest = Object.entries(r).filter(([k]) => !SPECIAL.includes(k) && k !== 'uid')
+    await phpTx(async c => {
+      if (special.length) await updateAcct(uid, Object.fromEntries(special) as Record<string, PhpVal>, 0, c)
+      if (rest.length) await c.query(`UPDATE ${table} SET ? WHERE uid = ?`, [Object.fromEntries(rest), uid])
+    })
+  }
+}
+const SPECIAL = [...SECURE_FLDS, ...VSECURE_FLDS, ...DATA_FLDS, ...BITS]
 
 export async function mfaOn(q: Q, uid: number) {
   if (!(uid >= MIN && uid <= MAX)) throw new Error(`test op mfaOn: ${uid} is not a test account`)

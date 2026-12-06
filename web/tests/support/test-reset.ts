@@ -86,6 +86,20 @@ export async function setVar(q: Q, name: string, v: number) {
   await q(`DELETE FROM cache_bootstrap WHERE cid='variables'`)
 }
 
+/** Run f in one transaction as PHP's DB user (for the app's own writers, such as acct-data's updateAcct, that take a connection). */
+export async function phpTx<T>(f: (c: mysql.PoolConnection) => Promise<T>): Promise<T> {
+  const c = await phpDb()!.getConnection()
+  try {
+    await c.beginTransaction()
+    const r = await f(c)
+    await c.commit()
+    return r
+  } catch (er) {
+    await c.rollback()
+    throw er
+  } finally { c.release() }
+}
+
 export async function keepCopy() {
   const db = phpDb()
   if (!db) return

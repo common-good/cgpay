@@ -7,7 +7,7 @@ import * as ops from './test-ops'
 //
 // Ops: initialize (reset to the default test accounts), update (users table
 // only), insert ("txs" or "tx_requests", between test accounts), rows, signups and clearSignups (accounts made by signing up), mfaOn, passcode, demo. Same protocol the old app's tests used.
-// Node does initialize, rows, clearSignups, signups, mfaOn, demo, relate, passcode and the inserts itself (test-reset.ts, test-ops.ts) when it can reach the DB as PHP does; TEST_OPS=php leaves them to PHP.
+// Node does initialize, rows, clearSignups, signups, mfaOn, demo, relate, passcode, updates and inserts itself (test-reset.ts, test-ops.ts) when it can reach the DB as PHP does; TEST_OPS=php leaves them to PHP.
 const API = (process.env.TEST_API_URL ?? 'http://localhost/cg/cgmembers/api/').replace(/\/?$/, '/')
 
 // Must match the format fixVersion() in cgmembers/rcredits/forms/api.inc accepts.
@@ -52,7 +52,7 @@ export class TestDb {
 
   /** Update rows of the users table, or the app_tokens table (by uid: all that member's tokens). Each row must include uid. */
   update(table: 'users' | 'app_tokens', rows: Record<string, unknown>[]) {
-    return this.post('update', { table, keyedValues: JSON.stringify(rows) })
+    return this.via(() => ops.update(table, rows), 'update', { table, keyedValues: JSON.stringify(rows) })
   }
 
   /** Add transactions or invoices between test accounts, made the way the PHP features make them (txs: uid1, uid2, amt, for1, for2; tx_requests: payer, payee, amount, purpose). */
