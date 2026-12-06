@@ -1,16 +1,17 @@
 // The node writer of a member's account record (users). Typed functions that mirror what PHP's Acct::update1 and
 // Acct::stepDone do for the same fields (cgmembers/rcredits/classes/acct.class), so PHP and node leave the same data.
-// See ~/docs/acct-data-design.md. Writes exactly: users.flags, users.steps, users.data, and new rows in changes
-// (tests/unit/acct-data.test.ts lists them, so the DB grants can be derived and reviewed).
+// See ~/docs/acct-data-design.md. Writes exactly: users.flags, users.steps, users.risks, users.data, users.secure,
+// users.vsecure, and new rows in changes (tests/unit/acct-data.test.ts lists them, so the DB grants can be derived and reviewed).
 // Every write runs in a transaction with the row locked (SELECT ... FOR UPDATE); a caller can pass its own connection (inTx)
-// to compose several writes in one transaction. Flags and steps change with SQL bit operations.
-// Not ported: other fields (they throw), joint accounts, encrypted fields, the end of a task (task, member bit and activation
-// stay with PHP's settings/step-done page, which runs after a node step).
+// to compose several writes in one transaction. Flags, steps and risks change with SQL bit operations.
+// Not ported: other fields (they throw), dob (it sets yob and underage), joint accounts, the end of a task (task, member bit
+// and activation stay with PHP's settings/step-done page, which runs after a node step).
 
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise'
 import pool from './db'
-import { BITS, DATA_FLDS, R_HIDE_CHANGES, STEPS, bitMask, hasBit, stepNum } from '../cg-defs'
-import { serialize, unserialize, type PhpVal } from './phpser'
+import { BITS, DATA_FLDS, R_HIDE_CHANGES, SECURE_FLDS, STEPS, VSECURE_FLDS, bitMask, hasBit, riskNum, stepNum } from '../cg-defs'
+import { cry, cryType, decry } from './cry'
+import { serialize, serializeBytes, unserialize, type PhpVal } from './phpser'
 
 export class AcctError extends Error {}
 export type Conn = PoolConnection
@@ -35,11 +36,16 @@ export async function inTx<T>(f: (c: Conn) => Promise<T>): Promise<T> {
 
 const withConn = <T>(c: Conn | undefined, f: (c: Conn) => Promise<T>) => c ? f(c) : inTx(f)
 
-function parseData(s: string | null): Data {
-  if (!s) return {}
-  const v = unserialize(s)
+// The serialized arrays in users: data is plain, secure and vsecure are S-encrypted. Their fields, as Acct::update1 routes them.
+const BLOBS = { data: DATA_FLDS, secure: SECURE_FLDS, vsecure: VSECURE_FLDS }
+type Blob = keyof typeof BLOBS
+const blobOf = (k: string) => (Object.keys(BLOBS) as Blob[]).find(b => BLOBS[b].includes(k))
+
+function parseData(s: string | Buffer | null, k: Blob = 'data'): Data {
+  if (!s?.length) return {}
+  const v = unserialize(k === 'data' ? s : decry('S', s))
   if (Array.isArray(v) && !v.length) return {}
-  if (v === null || typeof v !== 'object' || Array.isArray(v)) throw new AcctError('users.data is not an array')
+  if (v === null || typeof v !== 'object' || Array.isArray(v) || Buffer.isBuffer(v)) throw new AcctError(`users.${k} is not an array`)
   return v as Data
 }
 
@@ -52,40 +58,49 @@ export async function getAcct(uid: number): Promise<Acct | undefined> {
 }
 
 async function lock(c: Conn, uid: number) {
-  const [[r]] = await c.query<RowDataPacket[]>('SELECT CAST(flags AS CHAR) flags, CAST(steps AS CHAR) steps, activated, data FROM `users` WHERE uid = ? FOR UPDATE', [uid])
+  const [[r]] = await c.query<RowDataPacket[]>('SELECT CAST(flags AS CHAR) flags, CAST(steps AS CHAR) steps, activated, data, secure, vsecure FROM `users` WHERE uid = ? FOR UPDATE', [uid])
   if (!r) throw new AcctError(`no account ${uid}`)
-  return { flags: BigInt(r.flags), steps: BigInt(r.steps), activated: Number(r.activated), data: parseData(r.data) }
+  return { flags: BigInt(r.flags), steps: BigInt(r.steps), activated: Number(r.activated), data: parseData(r.data), secure: parseData(r.secure, 'secure'), vsecure: parseData(r.vsecure, 'vsecure') }
 }
 
-// What PHP's recordChanges compares and stores: loose numeric equality, and the old and new values as strings
-const num = (x: PhpVal | undefined) => x == null || x === '' || x === false ? 0 : Number(x)
-const same = (a: PhpVal | undefined, b: PhpVal | undefined) => a === b || (!Number.isNaN(num(a)) && !Number.isNaN(num(b)) && num(a) === num(b))
-const str = (x: PhpVal | undefined) => x == null || x === false ? '' : x === true ? '1' : String(x)
+// What PHP's recordChanges compares and stores: loose numeric equality, and the old and new values as strings,
+// a secure field's S-encrypted and a vsecure field's V-encrypted (cryIf). A vsecure field is always logged: PHP compares
+// the new value with "(encrypted)" unless an admin holding the V key is signed in, which node never is.
+type Val = PhpVal | undefined
+type Change = [string, Val, Val, ('S' | 'V')?]
+const num = (x: Val) => x == null || x === '' || x === false ? 0 : Buffer.isBuffer(x) ? NaN : Number(x)
+const same = (a: Val, b: Val) => a === b || (Buffer.isBuffer(a) && Buffer.isBuffer(b) ? a.equals(b) : !Number.isNaN(num(a)) && !Number.isNaN(num(b)) && num(a) === num(b))
+const str = (x: Val) => x == null || x === false ? '' : x === true ? '1' : Buffer.isBuffer(x) ? x : String(x)
+const truthy = (x: Val) => !(x == null || x === false || x === '' || x === '0' || x === 0) // PHP's (bool)
 
-async function logChanges(c: Conn, uid: number, by: number, rows: [string, PhpVal | undefined, PhpVal | undefined][]) {
-  for (const [field, was, now] of rows) {
-    if (same(was, now)) continue
+async function logChanges(c: Conn, uid: number, by: number, rows: Change[]) {
+  for (const [field, was, now, t] of rows) {
+    if (t !== 'V' && same(was, now)) continue
+    const out = (x: Val) => { const v = str(x); return !t || !v.length || cryType(v) === t ? v : cry(t as 'S', v) }
     await c.execute('INSERT INTO `changes` (`table`, rid, created, field, oldValue, newValue, changedBy) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      ['users', uid, Math.floor(Date.now() / 1000), field, str(was), str(now), by])
+      ['users', uid, Math.floor(Date.now() / 1000), field, out(was), out(now), by])
   }
 }
 
 /**
- * Change fields of the account, as Acct::update1 does: a flag bit name (B_LIST) sets or clears that bit, a data field
- * (DATA_FLDS) goes into users.data, anything else throws. When the account is ok or activated, each changed field that
- * is not in R_HIDE_CHANGES also gets a row in changes, made by `by` (the signed-in agent's uid).
+ * Change fields of the account, as Acct::update1 does: a flag bit name (B_LIST) sets or clears that bit; a data, secure
+ * or vsecure field (DATA_FLDS, SECURE_FLDS, VSECURE_FLDS) goes into that serialized array; anything else throws.
+ * Once the account is activated, each vsecure value not yet V-encrypted is (public key only), and setting bankAccount sets
+ * the hasBank risk. When the account is ok or activated (or altId is set), each changed field that is not in
+ * R_HIDE_CHANGES also gets a row in changes, made by `by` (the signed-in agent's uid).
  */
-export function updateAcct(uid: number, fields: Record<string, PhpVal | undefined>, by: number, c?: Conn) {
+export function updateAcct(uid: number, fields: Record<string, Val>, by: number, c?: Conn) {
   return withConn(c, async c => {
-    const bits: Record<string, boolean> = {}, data: Data = {}
+    const bits: Record<string, boolean> = {}, blobs: Record<Blob, Data> = { data: {}, secure: {}, vsecure: {} }
     for (const [k, v] of Object.entries(fields)) {
+      const b = blobOf(k)
       if (BITS.includes(k)) bits[k] = !!v
-      else if (DATA_FLDS.includes(k)) data[k] = v ?? null
+      else if (b && k !== 'dob') blobs[b][k] = v ?? null
       else throw new AcctError(`field not supported: ${k}`)
     }
     const r = await lock(c, uid)
-    const open = hasBit(r.flags, 'ok') || r.activated > 0
-    const log: [string, PhpVal | undefined, PhpVal | undefined][] = []
+    const open = hasBit(r.flags, 'ok') || r.activated > 0 || 'altId' in fields
+    const log: Change[] = []
 
     const on = bitMask(...Object.keys(bits).filter(k => bits[k])), off = bitMask(...Object.keys(bits).filter(k => !bits[k]))
     const flags = (r.flags | on) & ~off
@@ -93,15 +108,25 @@ export function updateAcct(uid: number, fields: Record<string, PhpVal | undefine
       await c.execute('UPDATE `users` SET flags = (flags | CAST(? AS UNSIGNED)) & ~CAST(? AS UNSIGNED) WHERE uid = ?', [String(on), String(off), uid])
       log.push(['flags', String(r.flags), String(flags)])
     }
-    if (Object.keys(data).length) {
-      const rest = Object.fromEntries(Object.entries(r.data).filter(([k]) => !(k in data))) // as PHP: the new values first
-      await c.execute('UPDATE `users` SET data = ? WHERE uid = ?', [serialize({ ...data, ...rest }), uid])
-      for (const k of Object.keys(data)) if (!R_HIDE_CHANGES.includes(k)) log.push([k, r.data[k], data[k]])
+    for (const [k, v] of Object.entries(fields)) { // in the caller's order, as PHP logs them
+      const b = blobOf(k)
+      if (b && !R_HIDE_CHANGES.includes(k)) log.push([k, r[b][k], v, b === 'data' ? undefined : b === 'secure' ? 'S' : 'V'])
+    }
+    for (const b of Object.keys(BLOBS) as Blob[]) {
+      const now = blobs[b]
+      if (!Object.keys(now).length) continue
+      const all = { ...now, ...Object.fromEntries(Object.entries(r[b]).filter(([k]) => !(k in now))) } // as PHP: the new values first
+      if (b === 'vsecure' && r.activated) for (const [k, v] of Object.entries(all)) if (v !== '' && v != null && cryType(v) !== 'V') all[k] = cry('V', str(v))
+      await c.execute(`UPDATE \`users\` SET ${b} = ? WHERE uid = ?`, [b === 'data' ? serialize(all) : cry('S', serializeBytes(all)), uid])
+      if (b === 'vsecure' && 'bankAccount' in all) await setRisk(c, uid, 'hasBank', truthy(all.bankAccount))
     }
     if (open) await logChanges(c, uid, by, log)
     return { flags }
   })
 }
+
+const setRisk = (c: Conn, uid: number, k: string, on: boolean) => // risks is not logged in changes (R_HIDE_CHANGES)
+  c.execute(`UPDATE \`users\` SET risks = ${on ? 'risks | CAST(? AS UNSIGNED)' : 'risks & ~CAST(? AS UNSIGNED)'} WHERE uid = ?`, [String(1n << BigInt(riskNum(k))), uid])
 
 export const setBit = (uid: number, k: string, on: boolean, by: number, c?: Conn) => updateAcct(uid, { [k]: on }, by, c)
 

@@ -1,5 +1,5 @@
 // The few values node needs from PHP's config.json (cgmembers-frame config/config.json).
-// Only the named keys are kept; the rest of the file (V and R keys, privk, other secrets) is dropped
+// Only the named keys are kept (for V, only its public key and iv); the rest of the file (R keys, privk, other secrets) is dropped
 // as soon as it is parsed. Never log or return these values.
 
 import { readFileSync } from 'node:fs'
@@ -8,10 +8,10 @@ import { dev } from '$app/environment'
 import { env } from '$env/dynamic/private'
 
 export const CRY_TYPES = ['C', 'H', 'P', 'S'] as const
-export type CryType = (typeof CRY_TYPES)[number]
+export type CryType = (typeof CRY_TYPES)[number] | 'V'
 export type CryHow = { hows: string[]; pw: Buffer; iv: Buffer }
 
-let hows: Record<CryType, CryHow> | null = null
+let hows: Partial<Record<CryType, CryHow>> | null = null
 
 // Path to config.json: CG_CONFIG_PATH, or (dev only) the sibling cgmembers-frame checkout.
 function confPath() {
@@ -29,8 +29,9 @@ function load() {
 }
 
 /**
- * Keep the C, H, P and S entries of a db.encryption object ([steps, pw, iv], pw and iv in base64) and nothing else.
- * PHP lets an entry refer to another type's entry by its letter (see u\cry); that works here only among these four.
+ * Keep the C, H, P and S entries of a db.encryption object ([steps, pw, iv], pw and iv in base64), and the V entry
+ * if there is one (its pw is the public key; the private key is not in that entry), and nothing else.
+ * PHP lets an entry refer to another type's entry by its letter (see u\cry); that works here only among these.
  * Called by load(), and directly by tests and tools that bring their own keys.
  */
 export function setCryConf(enc: Record<string, unknown>) {
@@ -41,8 +42,8 @@ export function setCryConf(enc: Record<string, unknown>) {
     if (!(CRY_TYPES as readonly string[]).includes(v)) throw new Error(`config.json db.encryption.${t} refers to ${v}`)
     return at(v, i)
   }
-  const res = {} as Record<CryType, CryHow>
-  for (const t of CRY_TYPES) {
+  const res: Partial<Record<CryType, CryHow>> = {}
+  for (const t of [...CRY_TYPES, ...(enc?.V ? ['V' as const] : [])]) {
     const [h, pw, iv] = [0, 1, 2].map(i => raw(t, i))
     const bad = () => new Error(`config.json db.encryption.${t} is missing or malformed`)
     if (![h, pw, iv].every(v => typeof v === 'string' && v)) throw bad()
@@ -55,5 +56,7 @@ export function setCryConf(enc: Record<string, unknown>) {
 
 export function cryHow(t: CryType): CryHow {
   if (!hows) load()
-  return hows![t]
+  const res = hows![t]
+  if (!res) throw new Error(`config.json has no db.encryption.${t}`)
+  return res
 }
