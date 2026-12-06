@@ -1,11 +1,14 @@
 // Run each test op that node took over from PHP's test endpoint both ways on the same starting state, and compare what they leave
 // in the database (or return). For a local slot only: it resets the test accounts. Removed with the PHP ops.
 // Run from web/: npx tsx --tsconfig tests/tsconfig.json scripts/compare-test-ops.ts
-import { reset, keepCopy, phpQ } from '../tests/support/test-reset'
+import { reset, keepCopy, forgetCopy, phpQ, OWN, cgConfigPath } from '../tests/support/test-reset'
+import { resolve } from 'node:path'
+import { checkPassword } from '../src/lib/server/drupal-password'
+import { createHash } from 'node:crypto'
 import * as ops from '../tests/support/test-ops'
 import { uidOf } from '../tests/support/accounts'
 import { uidRegion } from '../src/lib/server/acct-ids'
-import { decry, CRYPT_FLAG, PP_TRASH_LEN } from '../src/lib/server/cry'
+import { decry, cryType, CRYPT_FLAG, PP_TRASH_LEN } from '../src/lib/server/cry'
 import { cryHow } from '../src/lib/server/cgconf'
 import { unserialize } from '../src/lib/server/phpser'
 import { constants, privateDecrypt } from 'node:crypto'
@@ -62,7 +65,7 @@ await fresh(); await ops.insertTxs(q, txs.slice(0, 1))
 same('txs created given', String((await q(`SELECT created FROM tx_hdrs WHERE xid = (SELECT MAX(xid) FROM tx_entries WHERE uid = ?)`, [A]))[0].created), String(ago))
 
 // Updates. Encrypted values differ each time (random), so they are compared decrypted: S with node's decry, V with PHP's dev key (DEV_VPRIVK_FLNM).
-const privk = readFileSync('../../cg/cgmembers/rcredits/misc/devkeys/v.privk', 'utf8')
+const privk = readFileSync(resolve(cgConfigPath(), '../../cgmembers/rcredits/misc/devkeys/v.privk'), 'utf8')
 const isCry = (v: unknown, t: string) => (Buffer.isBuffer(v) ? v.toString('latin1') : String(v ?? '')).startsWith(CRYPT_FLAG + t)
 function deV(v: Buffer | string) {
   const b = Buffer.isBuffer(v) ? v : Buffer.from(v, 'latin1')
@@ -83,6 +86,22 @@ for (const [what, sql] of [['users', UPD], ['changes', CHG]]) {
 }
 const toks = [{ uid: A, trusted: 1, label: 'x' }]
 await both('update app_tokens', () => php('update', { table: 'app_tokens', keyedValues: JSON.stringify(toks) }), () => ops.update('app_tokens', toks), `SELECT * FROM app_tokens WHERE uid BETWEEN ${A} AND ${A + 8}`)
+
+// Building the accounts: PHP's makeTestAccounts() (through initialize) against node's build from the spec. Times are left out, passwords must verify "k", photos compare by digest.
+async function built() {
+  const out: Rows = []
+  for (const [t, where] of Object.entries(OWN)) for (const r of await q(`SELECT * FROM ${t} WHERE ${where}`)) {
+    for (const k of ['created', 'access', 'login', 'activated', 'id']) if (k in r) r[k] = k === 'activated' ? !!Number(r[k]) : null
+    if (r.pass) r.pass = checkPassword('k', String(r.pass))
+    for (const k of ['email', 'phone']) if (t === 'users' && r[k]) r[k] = decry('P', String(r[k]))
+    if (t === 'u_photo') for (const k of ['photo', 'thumb']) if (r[k]) r[k] = createHash('md5').update(cryType(r[k]) === 'H' ? decry('H', r[k] as Buffer) : r[k] as Buffer).digest('hex')
+    out.push({ t, ...(plainBlob(r) as Record<string, unknown>) })
+  }
+  return norm(out)
+}
+await php('initialize'); const builtPhp = await built()
+forgetCopy(); await reset(); const builtNode = await built()
+same('build accounts', builtPhp, builtNode)
 
 // signups and clearSignups: a made-up person in the signup range (a copy of Abe) who manages a made-up company (a copy of Cit)
 const [P, Co] = [-uidRegion(A) + 1, -uidRegion(A) + 2]
