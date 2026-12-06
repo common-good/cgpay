@@ -126,7 +126,7 @@
     {/if}
   {/if}
 
-  {#if data.progress && !data.hasBank && !data.later}
+  {#if data.progress && data.progress.n < data.progress.of && !data.hasBank && !data.later}<!-- never the last step left: nothing would finish the task -->
     <button type="button" class="btn btn-ghost btn-block" data-testid="btn-not-now" title="Connect a bank account later, in Settings" disabled={saving} onclick={notNow}>Not now</button>
   {/if}
 </StepShell>

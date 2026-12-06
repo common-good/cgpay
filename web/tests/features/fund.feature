@@ -67,6 +67,15 @@ Scenario: A new member leaves the bank account for later
   | uid | step_fund | stepsLeft |
   | Dee | 0         | donate    |
 
+Scenario: A new member whose last step left is the bank account cannot leave it for later
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft |
+  | Dee | 0  | 0      | 0         | 0     | person | fund      |
+  When on page "settings/fund"
+  Then see not "btn-not-now"
+  And see "routingNumber"
+
 Rule: After setup, connecting is a choice, and a target balance means nothing without a bank
 
 Scenario: A member connects a bank account later, then removes it
