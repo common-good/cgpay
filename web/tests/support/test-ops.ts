@@ -97,6 +97,7 @@ export async function insertRequests(q: Q, rs: Rows) {
     await q('INSERT INTO tx_requests SET ?', [Object.fromEntries(Object.entries(row).filter(([k]) => REQUEST_FLDS.includes(k)))])
   }
 }
+// goods is an index into PHP's R_WHYS, not a yes/no: FOR_GOODS = 0, FOR_USD = 1.
 const forCash = (s: string) => s === '' || /^(|credits|rCredits|USD|automatic transfer|cash|usd)(\W|$)/i.test(s) // PHP's u\forCash: empty or a non-goods word first
 
 export async function mfaOn(q: Q, uid: number) {
