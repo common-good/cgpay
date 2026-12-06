@@ -33,6 +33,7 @@ const bddProject = defineBddProject({
 // what actually ships. Uses .env.test if present, otherwise falls back
 // to whatever's in .env.
 export default defineConfig({
+  tsconfig: './tests/tsconfig.json', // lets the tests import server code from src (cry.ts, ...) without SvelteKit
   testDir: './tests/e2e',
   expect: { timeout: 10_000 }, // pages hop between two dev servers and the PHP test server; 5 seconds is sometimes not enough
   fullyParallel: false, // rate-limiter uses in-memory state; parallel tests trip each other
