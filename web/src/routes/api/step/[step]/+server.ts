@@ -4,13 +4,23 @@ import { error, json } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
 import { requireUser } from '$lib/server/auth'
 import { PREF_KEYS, savePrefs } from '$lib/server/prefs'
+import { contactInput, saveContact } from '$lib/server/contact'
+import { getAcct } from '$lib/server/acct-data'
+import type { WhoamiUser } from '$lib/server/php-whoami'
 import { StepError, afterStep } from '$lib/server/steps'
 
 type Body = Record<string, unknown>
 const bools = (b: Body, ks: readonly string[]) => Object.fromEntries(ks.filter(k => typeof b[k] === 'boolean').map(k => [k, b[k] as boolean]))
 
-const SAVE: Record<string, (uid: number, by: number, b: Body) => Promise<void>> = {
-  preferences: (uid, by, b) => savePrefs(uid, by, bools(b, PREF_KEYS))
+async function acct(uid: number) {
+  const a = await getAcct(uid)
+  if (!a) throw new StepError('No such account.')
+  return a
+}
+
+const SAVE: Record<string, (u: WhoamiUser, b: Body) => Promise<void>> = {
+  contact: async (u, b) => saveContact(await acct(u.uid), u.agent, u.admin, contactInput(b)),
+  preferences: (u, b) => savePrefs(u.uid, u.agent, bools(b, PREF_KEYS))
 }
 
 export const POST: RequestHandler = async ({ request, cookies, url, params }) => {
@@ -23,7 +33,7 @@ export const POST: RequestHandler = async ({ request, cookies, url, params }) =>
   const body = await request.json().catch(() => null)
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw error(400, 'Invalid JSON body')
   try {
-    await SAVE[step](user.uid, user.agent, body)
+    await SAVE[step](user, body)
   } catch (e) {
     if (e instanceof StepError) throw error(400, e.message)
     console.error(`[api/step/${step}]`, e)

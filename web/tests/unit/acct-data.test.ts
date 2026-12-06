@@ -8,7 +8,7 @@ const { setCryConf } = await import('../../src/lib/server/cgconf')
 const { cry, decry } = await import('../../src/lib/server/cry')
 const { deV } = await import('../support/de-v')
 
-type Row = { flags: string; steps: string; activated: number; data: string | null; secure?: Buffer | null; vsecure?: Buffer | null }
+type Row = { flags: string; steps: string; activated: number; data: string | null; secure?: Buffer | null; vsecure?: Buffer | null; [k: string]: unknown }
 let row: Row
 const sqls: string[] = []
 const calls: [string, unknown[]][] = []
@@ -78,7 +78,7 @@ describe('acct-data', () => {
 
   it('refuses fields it does not write', async () => {
     set('0')
-    await expect(updateAcct(5, { name: 'x' }, 9)).rejects.toThrow(AcctError)
+    await expect(updateAcct(5, { notes: 'x' }, 9)).rejects.toThrow(AcctError)
     await expect(updateAcct(5, { pass: 'x' }, 9)).rejects.toThrow(/not supported/)
     await expect(updateAcct(5, { dob: 0 }, 9)).rejects.toThrow('field not supported: dob')
     expect(calls).toEqual([])
@@ -136,6 +136,15 @@ describe('acct-data', () => {
     expect(changes().map(([f, o, n]) => [f, o, deV(n as Buffer).toString()])).toEqual([['altId', '', 'D1234567']])
   })
 
+  it('writes plain columns as they are and email and phone P-encrypted, logging them as PHP does', async () => {
+    set(OK, {}, { fullName: 'Dee Four', city: 'Atown', email: cry('P', 'd@example.com'), phone: cry('P', '+14135550004') } as Partial<Row>)
+    await updateAcct(5, { fullName: 'Dee Five', city: 'Atown', email: 'e@example.com', phone: '+14135550004' }, 9)
+    const [sql, p] = calls.find(([s]) => s.startsWith('UPDATE `users` SET `fullName`'))!
+    expect(sql).toBe('UPDATE `users` SET `fullName` = ?, `city` = ?, `email` = ?, `phone` = ? WHERE uid = ?')
+    expect(p).toEqual(['Dee Five', 'Atown', cry('P', 'e@example.com'), cry('P', '+14135550004'), 5])
+    expect(changes()).toEqual([['fullName', 'Dee Four', 'Dee Five', 9], ['email', cry('P', 'd@example.com'), cry('P', 'e@example.com'), 9]])
+  })
+
   it('marks a step done and takes it out of stepsLeft', async () => {
     set('0', { task: 'person', stepsLeft: ['preferences', 'donate', 'fund'], legalName: 'A' })
     const next = await stepDone(5, 'preferences')
@@ -165,10 +174,10 @@ describe('acct-data', () => {
   it('writes exactly users.flags, users.steps, users.risks, users.data, users.secure, users.vsecure and inserts into changes', async () => {
     set(OK, { stepsLeft: ['preferences'] })
     sqls.length = 0
-    await updateAcct(5, { roundup: true, snap: 1, address: 'x', bankAccount: '' }, 9)
+    await updateAcct(5, { roundup: true, snap: 1, address: 'x', bankAccount: '', fullName: 'x', email: 'x@example.com' }, 9)
     await stepDone(5, 'preferences')
     for (const s of sqls.filter(s => !/^SELECT/.test(s))) {
-      expect(s).toMatch(/^(UPDATE `users` SET (flags|data|secure|vsecure|steps = steps \| CAST\(\? AS UNSIGNED\), data) = |UPDATE `users` SET risks = risks [|&] |INSERT INTO `changes` \(`table`, rid, created, field, oldValue, newValue, changedBy\) VALUES )/)
+      expect(s).toMatch(/^(UPDATE `users` SET (flags|data|secure|vsecure|steps = steps \| CAST\(\? AS UNSIGNED\), data) = |UPDATE `users` SET risks = risks [|&] |UPDATE `users` SET (`(fullName|name|zip|state|city|country|latitude|longitude|source|phone|email)` = \?(, |(?= WHERE)))+ WHERE uid = \?$|INSERT INTO `changes` \(`table`, rid, created, field, oldValue, newValue, changedBy\) VALUES )/)
     }
     expect(sqls.filter(s => /SET (secure|vsecure|risks)/.test(s))).toHaveLength(3)
     expect(sqls.some(s => /^SELECT .* FROM `users` WHERE uid = \? FOR UPDATE$/.test(s))).toBe(true)
