@@ -7,7 +7,7 @@ import * as ops from './test-ops'
 //
 // Ops: initialize (reset to the default test accounts), update (users table
 // only), insert ("txs" or "tx_requests", between test accounts), rows, signups and clearSignups (accounts made by signing up), mfaOn, passcode, demo. Same protocol the old app's tests used.
-// Node does initialize, rows, clearSignups, mfaOn and demo itself (test-reset.ts, test-ops.ts) when it can reach the DB as PHP does; TEST_OPS=php leaves them to PHP.
+// Node does initialize, rows, clearSignups, signups, mfaOn, demo, relate, passcode and the inserts itself (test-reset.ts, test-ops.ts) when it can reach the DB as PHP does; TEST_OPS=php leaves them to PHP.
 const API = (process.env.TEST_API_URL ?? 'http://localhost/cg/cgmembers/api/').replace(/\/?$/, '/')
 
 // Must match the format fixVersion() in cgmembers/rcredits/forms/api.inc accepts.
@@ -57,11 +57,12 @@ export class TestDb {
 
   /** Add transactions or invoices between test accounts, made the way the PHP features make them (txs: uid1, uid2, amt, for1, for2; tx_requests: payer, payee, amount, purpose). */
   insert(table: 'txs' | 'tx_requests', rows: Record<string, unknown>[]) {
-    return this.post('insert', { table, keyedValues: JSON.stringify(rows) })
+    const args = { table, keyedValues: JSON.stringify(rows) }
+    return this.via(q => (table === 'txs' ? ops.insertTxs : ops.insertRequests)(q, rows), 'insert', args)
   }
 
   /** Relate test accounts: each row has main, other and permission (a name like "manage"). Initialize removes them again. */
-  relate(rows: Record<string, unknown>[]) { return this.post('relate', { rows: JSON.stringify(rows) }) }
+  relate(rows: Record<string, unknown>[]) { return this.via(q => ops.relate(q, rows), 'relate', { rows: JSON.stringify(rows) }) }
 
   /** All the test accounts' records in a table (txs, tx_requests, grants, app_tokens, app_migrations, users without its encrypted columns, txs2, tx_disputes, or the changes made to the users), in key order. */
   rows(table: string): Promise<Record<string, unknown>[]> { return this.via(q => ops.rows(q, table), 'rows', { fieldList: '*', table }) }
@@ -79,7 +80,7 @@ export class TestDb {
   }
 
   /** The accounts a scenario made by signing up, decoded: email, phone, flags and risks by name, steps and stepsLeft by name, and the emailed one-time code. */
-  signups(): Promise<Record<string, unknown>[]> { return this.post('signups') }
+  signups(): Promise<Record<string, unknown>[]> { return this.via(ops.signups, 'signups') }
 
   /** Delete the accounts made by signing up (the fixture does this before every scenario). */
   clearSignups() { return this.via(ops.clearSignups, 'clearSignups') }
@@ -91,7 +92,7 @@ export class TestDb {
   demo(on: boolean) { return this.via(q => ops.demo(q, on), 'demo', { on: on ? '1' : '0' }) }
 
   /** The passcode PHP emailed for a store app sign-in, read from the sign-in's MFA handle. */
-  async passcode(handle: string): Promise<string> { return (await this.post('passcode', { handle })).nonce }
+  async passcode(handle: string): Promise<string> { return phpQ() ? ops.passcode(handle) : (await this.post('passcode', { handle })).nonce }
 
   /** All test-account transactions, ordered by xid. */
   txs(): Promise<Record<string, unknown>[]> { return this.rows('txs') }
