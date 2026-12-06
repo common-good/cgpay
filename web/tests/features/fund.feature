@@ -16,7 +16,7 @@ Scenario: A new member connects a bank account without refills
   | 211870281     | 1234        |
   And click "refills-no"
   And click "btn-save"
-  Then on PHP page "community/donate"
+  Then on page "community/donate"
   And these "users" rows:
   | uid | step_fund | refill | bankOk | stepsLeft |
   | Dee | 1         | 0      | 0      | donate    |
@@ -38,7 +38,7 @@ Scenario: A new member connects a bank account with refills
   | target | achMin | saveWeekly |
   | 200    | 30     | 5          |
   And click "btn-save"
-  Then on PHP page "community/donate"
+  Then on page "community/donate"
   And these "users" rows:
   | uid | refill | minimum | saveWeekly |
   | Dee | 1      | 200     | 5          |
@@ -62,7 +62,7 @@ Scenario: A new member leaves the bank account for later
   | Dee | 0  | 0      | 0         | 0     | person | fund donate |
   When on page "settings/fund"
   And click "btn-not-now"
-  Then on PHP page "community/donate"
+  Then on page "community/donate"
   And these "users" rows:
   | uid | step_fund | stepsLeft |
   | Dee | 0         | donate    |
