@@ -5,7 +5,8 @@
 // V values are decrypted with PHP's development key (cgmembers misc/devkeys/v.privk). Times become "%now" and a password that is "k" becomes "%k".
 import { constants, privateDecrypt } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { phpQ, OWN } from '../tests/support/test-reset'
+import { phpQ, OWN, cgConfigPath } from '../tests/support/test-reset'
+import { resolve } from 'node:path'
 import { decry, cryType, CRYPT_FLAG, PP_TRASH_LEN } from '../src/lib/server/cry'
 import { cryHow } from '../src/lib/server/cgconf'
 import { unserialize, type PhpVal } from '../src/lib/server/phpser'
@@ -14,7 +15,7 @@ import { checkPassword } from '../src/lib/server/drupal-password'
 process.loadEnvFile('.env')
 const q = phpQ()!
 const DIR = 'tests/fixtures/accounts'
-const privk = readFileSync('../../cg/cgmembers/rcredits/misc/devkeys/v.privk', 'utf8')
+const privk = readFileSync(resolve(cgConfigPath(), '../../cgmembers/rcredits/misc/devkeys/v.privk'), 'utf8')
 const TIMES: Record<string, string[]> = { users: ['created', 'access', 'login', 'activated'], u_relations: ['created'] }
 
 function deV(v: Buffer) {

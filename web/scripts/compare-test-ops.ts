@@ -1,7 +1,8 @@
 // Run each test op that node took over from PHP's test endpoint both ways on the same starting state, and compare what they leave
 // in the database (or return). For a local slot only: it resets the test accounts. Removed with the PHP ops.
 // Run from web/: npx tsx --tsconfig tests/tsconfig.json scripts/compare-test-ops.ts
-import { reset, keepCopy, forgetCopy, phpQ, OWN } from '../tests/support/test-reset'
+import { reset, keepCopy, forgetCopy, phpQ, OWN, cgConfigPath } from '../tests/support/test-reset'
+import { resolve } from 'node:path'
 import { checkPassword } from '../src/lib/server/drupal-password'
 import { createHash } from 'node:crypto'
 import * as ops from '../tests/support/test-ops'
@@ -64,7 +65,7 @@ await fresh(); await ops.insertTxs(q, txs.slice(0, 1))
 same('txs created given', String((await q(`SELECT created FROM tx_hdrs WHERE xid = (SELECT MAX(xid) FROM tx_entries WHERE uid = ?)`, [A]))[0].created), String(ago))
 
 // Updates. Encrypted values differ each time (random), so they are compared decrypted: S with node's decry, V with PHP's dev key (DEV_VPRIVK_FLNM).
-const privk = readFileSync('../../cg/cgmembers/rcredits/misc/devkeys/v.privk', 'utf8')
+const privk = readFileSync(resolve(cgConfigPath(), '../../cgmembers/rcredits/misc/devkeys/v.privk'), 'utf8')
 const isCry = (v: unknown, t: string) => (Buffer.isBuffer(v) ? v.toString('latin1') : String(v ?? '')).startsWith(CRYPT_FLAG + t)
 function deV(v: Buffer | string) {
   const b = Buffer.isBuffer(v) ? v : Buffer.from(v, 'latin1')

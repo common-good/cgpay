@@ -19,9 +19,12 @@ let pool: mysql.Pool | undefined | null
 let copy: Record<string, Rows> | undefined
 
 // null when PHP's config.json is not there: then PHP does every reset.
+/** cgmembers-frame's config.json: CG_CONFIG_PATH, or the checkout beside this one. */
+export const cgConfigPath = () => process.env.CG_CONFIG_PATH ?? resolve(process.cwd(), '../../cg/config/config.json')
+
 function phpDb() {
   if (pool !== undefined) return pool
-  const path = process.env.CG_CONFIG_PATH ?? resolve(process.cwd(), '../../cg/config/config.json')
+  const path = cgConfigPath()
   let c: Record<string, string>
   try { c = JSON.parse(readFileSync(path, 'utf8')).db } catch { return pool = null }
   if (process.env.DB_NAME && c.name !== process.env.DB_NAME) throw new Error(`${path} uses database ${c.name}, but DB_NAME is ${process.env.DB_NAME}`)
@@ -35,11 +38,11 @@ const query = (c: mysql.Pool | mysql.PoolConnection): Q => async (sql, args = []
 export const phpQ = () => { const db = process.env.TEST_OPS === 'php' ? null : phpDb(); return db && query(db) }
 
 /**
- * Reset the test accounts from node. Returns false when node cannot (no PHP config, or a relation id is taken): the caller asks PHP.
+ * Reset the test accounts from node. Returns false when node cannot (no PHP config, TEST_OPS=php, or a relation id is taken): the caller asks PHP.
  * One transaction, so a request left over from the last scenario cannot slip a row in between the deletes and the inserts; tried again if it collides with one.
  */
 export async function reset(): Promise<boolean> {
-  const db = phpDb()
+  const db = process.env.TEST_OPS === 'php' ? null : phpDb()
   if (!db) return false
   copy ??= accountRows()
   const reids = copy.u_relations.map(r => r.reid).concat(0)
