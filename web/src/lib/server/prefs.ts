@@ -4,11 +4,11 @@
 import { hasBit, hasRisk, stepNum } from '../cg-defs'
 import { getAcct, inTx, stepDone, updateAcct, type Acct } from './acct-data'
 import { tellAdmin } from './php-tell'
+import { StepError } from './steps'
 
 export const STATEMENT_COST = 10 // dollars a month for printed statements (R_STATEMENT_COST in cg-settings.inc)
 export const PREF_KEYS = ['roundup', 'snap', 'paper', 'secret', 'nosearch', 'debt', 'balFirst'] as const
 export type PrefKey = typeof PREF_KEYS[number]
-export class PrefsError extends Error {}
 
 // PHP's truthiness: the form stored snap as the string "0" or "1"
 const truthy = (x: unknown) => !!x && x !== '0'
@@ -36,19 +36,19 @@ export function prefsView(a: Acct) {
 
 /**
  * Save the choices given (only those this kind of account has), mark the step done, and tell the staff about
- * a new request for paper statements or food assistance. Throws PrefsError for a choice the account may not make.
+ * a new request for paper statements or food assistance. Throws StepError for a choice the account may not make.
  */
 export async function savePrefs(uid: number, by: number, input: Partial<Record<PrefKey, boolean>>) {
   const a = await getAcct(uid)
-  if (!a) throw new PrefsError('No such account.')
+  if (!a) throw new StepError('No such account.')
   const v = prefsView(a)
-  if (typeof input.paper !== 'boolean' && !v.chosen) throw new PrefsError('Choose how you want to receive statements.')
+  if (typeof input.paper !== 'boolean' && !v.chosen) throw new StepError('Choose how you want to receive statements.')
   const fields: Record<string, boolean | number> = {}
   for (const k of PREF_KEYS) {
     if (typeof input[k] !== 'boolean') continue
     if (v.co && ['roundup', 'snap', 'nosearch'].includes(k)) continue
     if (v.underage && k === 'debt') continue
-    if (k === 'debt' && input.debt && !v.debtOk) throw new PrefsError('Debt is allowed only with automatic refills from a bank account.')
+    if (k === 'debt' && input.debt && !v.debtOk) throw new StepError('Debt is allowed only with automatic refills from a bank account.')
     fields[k] = k === 'snap' ? +input[k] : input[k]
   }
   await inTx(async c => {
