@@ -1,6 +1,7 @@
 // PHP serialize()/unserialize() for the plain data types the members DB holds (users.data,
 // and users.secure / users.vsecure once decrypted): null, bool, int, float, string, array.
-// Strings are counted in UTF-8 bytes, as PHP counts them. Objects (O:, C:), references (r:, R:)
+// Strings are counted in UTF-8 bytes, as PHP counts them. A PHP string that is not valid UTF-8 (a V-encrypted value
+// inside users.vsecure) comes back as a Buffer, and a Buffer is written as those bytes (use serializeBytes). Objects (O:, C:), references (r:, R:)
 // and escaped strings (S:) are rejected.
 //
 // JS mapping: PHP list arrays <-> JS arrays; PHP assoc arrays <-> plain objects. Limits:
@@ -17,9 +18,10 @@ export class PhpFloat {
 
 const intLike = (n: number) => Number.isSafeInteger(n) || Object.is(n, -0) // what serialize would write as an int
 
-export type PhpVal = null | boolean | number | bigint | string | PhpFloat | PhpVal[] | { [k: string]: PhpVal }
+export type PhpVal = null | boolean | number | bigint | string | Buffer | PhpFloat | PhpVal[] | { [k: string]: PhpVal }
 
 const MAX_DEPTH = 64
+const utf8 = new TextDecoder('utf-8', { fatal: true })
 const INT_KEY = /^(0|-?[1-9]\d*)$/ // the keys PHP turns into ints
 
 /** PHP's text for a float (serialize_precision -1): shortest round trip digits, E notation outside 1e-4 .. 1e17. */
@@ -36,10 +38,15 @@ function dbl(n: number): string {
   return String(n)
 }
 
-/** Serialize a value the way PHP's serialize() does. */
-export function serialize(v: PhpVal | undefined): string {
-  return ser(v, 0)
-}
+const lat = (v: string | Buffer) => (Buffer.isBuffer(v) ? v : Buffer.from(v, 'utf8')).toString('latin1') // one char per byte
+
+/** Serialize a value the way PHP's serialize() does, as text (for values that hold no Buffer). */
+export const serialize = (v: PhpVal | undefined) => serializeBytes(v).toString('utf8')
+
+/** Serialize a value the way PHP's serialize() does, as bytes. */
+export const serializeBytes = (v: PhpVal | undefined) => Buffer.from(ser(v, 0), 'latin1')
+
+// Works in latin1 text, one char per byte, so Buffers and UTF-8 strings mix.
 
 function ser(v: PhpVal | undefined, depth: number): string {
   if (depth > MAX_DEPTH) throw new Error('serialize: nested too deep')
@@ -48,7 +55,7 @@ function ser(v: PhpVal | undefined, depth: number): string {
   if (typeof v === 'bigint') return `i:${v};`
   if (typeof v === 'number') return intLike(v) && !Object.is(v, -0) ? `i:${v};` : `d:${dbl(v)};`
   if (v instanceof PhpFloat) return `d:${dbl(v.v)};`
-  if (typeof v === 'string') return `s:${Buffer.byteLength(v, 'utf8')}:"${v}";`
+  if (typeof v === 'string' || Buffer.isBuffer(v)) { const t = lat(v); return `s:${t.length}:"${t}";` }
   if (Array.isArray(v)) return `a:${v.length}:{${v.map((x, i) => `i:${i};${ser(x, depth + 1)}`).join('')}}`
   if (v && typeof v === 'object') {
     const ks = Object.keys(v)
@@ -76,14 +83,14 @@ export function unserialize(s: string | Uint8Array): PhpVal {
     return Number.isSafeInteger(n) ? n : BigInt(t)
   }
   const len = (t: string) => /^\d+$/.test(t) ? Number(t) : bad('bad length')
-  const str = (): string => {
+  const str = (): string | Buffer => {
     const n = len(upto(':'))
     eat('"')
     if (p + n > b.length) bad('string runs past the end')
-    const t = b.toString('utf8', p, p + n)
+    const t = b.subarray(p, p + n)
     p += n
     eat('"')
-    return t
+    try { return utf8.decode(t) } catch { return Buffer.from(t) }
   }
   const val = (depth: number): PhpVal => {
     if (depth > MAX_DEPTH) bad('nested too deep')
@@ -108,7 +115,7 @@ export function unserialize(s: string | Uint8Array): PhpVal {
       for (let i = 0; i < n; i++) {
         const kt = String.fromCharCode(b[p++])
         eat(':')
-        const k = kt === 'i' ? int(upto(';')) : kt === 's' ? (() => { const t = str(); eat(';'); return t })() : bad('bad array key')
+        const k = kt === 'i' ? int(upto(';')) : kt === 's' ? (() => { const t = str(); eat(';'); return typeof t === 'string' ? t : bad('key is not UTF-8') })() : bad('bad array key')
         ents.push([k, val(depth + 1)])
       }
       eat('}')
