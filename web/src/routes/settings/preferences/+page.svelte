@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { phpUrl } from '$lib/utils'
   import Icon from '$lib/components/Icon.svelte'
   import StepShell from '$lib/components/StepShell.svelte'
-  import { STEP_TITLES, saveStep } from '$lib/steps'
+  import { STEP_TITLES, goNext, saveStep, stepHref } from '$lib/steps'
 
   let { data } = $props()
 
@@ -35,7 +34,7 @@
     if (!data.co) Object.assign(body, { roundup, snap, nosearch })
     if (!data.underage && (data.debtOk || debt)) body.debt = debt
     const r = await saveStep('preferences', body)
-    if ('next' in r) window.location.href = phpUrl(r.next)
+    if ('next' in r) goNext(r.next)
     else [error, saving] = [r.error, false]
   }
 </script>
@@ -81,7 +80,7 @@
         <label><input type="checkbox" data-testid="debt" bind:checked={debt} disabled={!data.debtOk} /> Debt Okay</label>
         <span>Use your Common Good card as a <i>credit</i> card, allowing your account balance to go negative, limited by your credit limit (currently ${data.limit.toFixed(2)}), based on your average monthly account activity. When you use your credit line (that is, when your balance goes negative) it is a short-term loan from your Common Good community. <b>In choosing this option, you agree to bring your balance back up above zero within 30 days.</b></span>
         {#if !data.debtOk}
-          <span><b>NOTE:</b> This setting is disabled unless you <a href={phpUrl('settings/fund')}>choose automatic refills from a bank account</a>, with a target balance.</span>
+          <span><b>NOTE:</b> This setting is disabled unless you <a href={stepHref('fund')}>choose automatic refills from a bank account</a>, with a target balance.</span>
         {/if}
       </div>
     {/if}
