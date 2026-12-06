@@ -8,6 +8,7 @@
   import { transferNotice, undoNotice, type InfoResponse, type InfoTx, type UndoResult } from '$lib/info'
   import { phpUrl } from '$lib/utils'
   import { inApp, appUrl } from '$lib/app-shell'
+  import { STEP_TITLES, stepHref } from '$lib/steps'
 
   let { data }: { data: PageData } = $props()
 
@@ -139,6 +140,14 @@
   }
 </script>
 
+{#snippet setupCard()}
+  {@const s = data.setup!}
+  <a class="alert alert-info setup" href={stepHref(s.next)} data-testid="setup-card">
+    <span><strong>Finish setting up your account</strong> (<span data-testid="setup-left">{s.left}</span> {s.left === 1 ? 'step' : 'steps'} left). Next: {STEP_TITLES[s.next] ?? s.next}</span>
+    <Icon name="chevron" size={20} />
+  </a>
+{/snippet}
+
 <svelte:window onpageshow={onPageShow} onvisibilitychange={onVisible} />
 
 <div class="dash">
@@ -149,12 +158,13 @@
       <div class="alert alert-error" role="alert"><Icon name="alert" size={20} /><p><strong>Something went wrong</strong><br />{error}</p></div>
     </main>
   {:else if info}
-    <Dashboard {info} notice={message} ondismiss={() => message = null} {link}
+    <Dashboard {info} top={data.setup ? setupCard : undefined} notice={message} ondismiss={() => message = null} {link}
       payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} txOff={!phpBase && !(hasCamera && data.cgpayPwaUrl)} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
   {/if}
 </div>
 
 <style>
   .dash { flex: 1; display: flex; flex-direction: column; }
+  .setup { text-decoration: none; margin-bottom: var(--sp-4); }
   .centered { flex: 1; display: grid; place-items: center; padding: var(--sp-6) var(--gutter); }
 </style>
