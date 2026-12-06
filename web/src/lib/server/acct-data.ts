@@ -4,8 +4,8 @@
 // users.vsecure, the users columns in COLS, and new rows in changes (tests/unit/acct-data.test.ts lists them, so the DB grants can be derived and reviewed).
 // Every write runs in a transaction with the row locked (SELECT ... FOR UPDATE); a caller can pass its own connection (inTx)
 // to compose several writes in one transaction. Flags, steps and risks change with SQL bit operations.
-// Not ported: other fields (they throw), dob (it sets yob and underage), joint accounts, the end of a task (task, member bit
-// and activation stay with PHP's settings/step-done page, which runs after a node step).
+// Not ported: other fields (they throw), dob (it sets yob and underage), the end of a task (task, member bit and activation
+// stay with PHP, see go-on.ts).
 
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise'
 import pool from './db'
@@ -176,13 +176,14 @@ export function stepDone(uid: number, step: string, c?: Conn) {
 
 /**
  * Put a step left to do at the end of data.stepsLeft, as PHP's skipStep does ("Skip for now"), or with drop take it out
- * without doing it, as skipStepLonger does. Returns the step to do next.
+ * without doing it, as skipStepLonger does. Never the last step left (AcctError): something must finish the task. Returns the step to do next.
  */
 export function skipStep(uid: number, step: string, drop = false, c?: Conn) {
   return withConn(c, async c => {
     const r = await lock(c, uid)
     const left = (Array.isArray(r.data.stepsLeft) ? r.data.stepsLeft : []).filter((k): k is string => typeof k === 'string')
-    if (!left.includes(step) || (left.length < 2 && !drop)) return left[0]
+    if (!left.includes(step)) return left[0]
+    if (left.length < 2) throw new AcctError('The last step left cannot be skipped: it finishes your account setup.')
     const now = [...left.filter(k => k !== step), ...drop ? [] : [step]]
     await c.execute('UPDATE `users` SET data = ? WHERE uid = ?', [serialize({ ...r.data, stepsLeft: now }), uid])
     return now[0]

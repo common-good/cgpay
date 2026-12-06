@@ -1,5 +1,5 @@
 // POST /api/step/<step> - save a setup step of the signed-in account (the body holds that step's fields) and mark it done.
-// next is where to go then, or null to stay on the page (a saver returns false for that).
+// next is where to go then (see goOn), or null to stay on the page (a saver returns false for that).
 
 import { error, json } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
@@ -9,7 +9,8 @@ import { contactInput, saveContact } from '$lib/server/contact'
 import { fundInput, saveFund } from '$lib/server/fund'
 import { getAcct } from '$lib/server/acct-data'
 import type { WhoamiUser } from '$lib/server/php-whoami'
-import { StepError, afterStep } from '$lib/server/steps'
+import { StepError } from '$lib/server/steps'
+import { goOn } from '$lib/server/go-on'
 
 type Body = Record<string, unknown>
 const bools = (b: Body, ks: readonly string[]) => Object.fromEntries(ks.filter(k => typeof b[k] === 'boolean').map(k => [k, b[k] as boolean]))
@@ -42,5 +43,5 @@ export const POST: RequestHandler = async ({ request, cookies, url, params }) =>
     console.error(`[api/step/${step}]`, e)
     throw error(500, 'Could not save. Try again.')
   }
-  return json({ next: afterStep(step) })
+  return json({ next: await goOn(user.uid, step, cookies) })
 }

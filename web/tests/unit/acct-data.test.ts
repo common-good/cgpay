@@ -154,13 +154,13 @@ describe('acct-data', () => {
     expect(changes()).toEqual([])
   })
 
-  it('puts a skipped step last, keeping the other data in place, and skips nothing when it is the only step left', async () => {
+  it('puts a skipped step last, keeping the other data in place, and refuses to skip the only step left', async () => {
     set('0', { task: 'person', stepsLeft: ['contact', 'preferences', 'donate'], legalName: 'A' })
     expect(await skipStep(5, 'contact')).toBe('preferences')
     expect(calls[0]).toEqual(['UPDATE `users` SET data = ? WHERE uid = ?', [serialize({ task: 'person', stepsLeft: ['preferences', 'donate', 'contact'], legalName: 'A' }), 5]])
     calls.length = 0
     set('0', { task: 'person', stepsLeft: ['donate'] })
-    expect(await skipStep(5, 'donate')).toBe('donate')
+    await expect(skipStep(5, 'donate')).rejects.toThrow(AcctError)
     expect(await skipStep(5, 'fund')).toBe('donate')
     expect(calls).toEqual([])
   })
@@ -177,14 +177,14 @@ describe('acct-data', () => {
     expect(calls.find(([s, p]) => s.includes('`minimum`') && p.at(-1) === 3)![1]).toEqual([200, 3])
   })
 
-  it('drops a step without doing it, even the last one left (skipStepLonger)', async () => {
+  it('drops a step without doing it (skipStepLonger), but never the last one left', async () => {
     set('0', { task: 'person', stepsLeft: ['fund', 'donate'] })
     expect(await skipStep(5, 'fund', true)).toBe('donate')
     expect(calls[0][1]).toEqual([serialize({ task: 'person', stepsLeft: ['donate'] }), 5])
     calls.length = 0
     set('0', { task: 'person', stepsLeft: ['fund'] })
-    expect(await skipStep(5, 'fund', true)).toBeUndefined()
-    expect(calls[0][1]).toEqual([serialize({ task: 'person', stepsLeft: [] }), 5])
+    await expect(skipStep(5, 'fund', true)).rejects.toThrow(AcctError)
+    expect(calls.filter(([s]) => s.startsWith('UPDATE'))).toEqual([])
   })
 
   it('sets and clears a relation bit with SQL bit operations', async () => {

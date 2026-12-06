@@ -19,7 +19,7 @@ Scenario: A new member saves preferences and goes on to the next step
   | uid | roundup | paper | step_preferences | task   | stepsLeft   |
   | Dee | 1       | 1     | 1                | person | donate fund |
 
-Scenario: The last step ends the task, which PHP finishes
+Scenario: The last step ends the task, which PHP finishes, activating a verified member
   Given signed in as "Dee"
   And these "users" rows:
   | uid | ok | member | activated | steps | task   | stepsLeft   |
@@ -29,9 +29,10 @@ Scenario: The last step ends the task, which PHP finishes
   And click "btn-consent"
   And click "btn-save"
   Then on page ""
+  And see "notice-info"
   And these "users" rows:
-  | uid | member | step_preferences | task | stepsLeft |
-  | Dee | 1      | 1                |      |           |
+  | uid | ok | member | step_preferences | task | stepsLeft |
+  | Dee | 1  | 1      | 1                |      |           |
 
 Rule: A member who is already active can change preferences, and the changes are logged
 

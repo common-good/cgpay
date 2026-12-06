@@ -25,6 +25,3 @@ export function setupLeft(a: Acct) {
   const left = stepsLeft(a)
   return left.length ? { left: left.length, next: left[0] } : null
 }
-
-// Only PHP's step-done page finishes the task and activates the account, until that moves to node.
-export const afterStep = (step: string) => `settings/step-done/${step}`
