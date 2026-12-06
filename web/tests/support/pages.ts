@@ -45,6 +45,27 @@ async function checkSignedIn(app: App, who: string) {
 }
 
 export default {
+  /** The browser says it is an Android phone (for requests from now on). */
+  async androidPhone(app: App) {
+    const ua = 'Mozilla/5.0 (Linux; Android 14; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
+    await app.page.route('**/*', r => r.continue({ headers: { ...r.request().headers(), 'user-agent': ua } }))
+  },
+
+  /** Request a path without following a redirect (the reply is kept for "location"). */
+  async fetch(app: App, path: string) { app.lastFetch = await app.page.request.get('/' + path, { maxRedirects: 0 }) },
+
+  /** The last fetch redirected here. */
+  async soLocation(app: App, url: string) {
+    if (!app.lastFetch) throw new Error('location "...": use fetch "..." first')
+    expect(app.lastFetch.headers()['location'], `location "${url}"`).toBe(url)
+  },
+
+  /** The browser holds this cookie with this value ("" means it holds none). */
+  async soCookie(app: App, name: string, value: string) {
+    const hit = (await app.page.context().cookies()).find(c => c.name === name)
+    expect(hit ? decodeURIComponent(hit.value) : '', `cookie "${name}"`).toBe(value)
+  },
+
   /** Switch the signed-in person to act as a company (PHP does the switch; node follows via whoami). */
   async actingAs(app: App, who: string) {
     const php = (process.env.PUBLIC_PHP_BASE_URL ?? 'http://localhost/cg/cgmembers').replace(/\/+$/, '')
@@ -196,16 +217,24 @@ export default {
 
   async storeAppNoAccount(app: App) { await this.storeAppOpens(app) },
 
+  /** The legacy app's link to /moved (with the code kept by legacyMove) opens in the store app (a phone that has it), or in the browser (one that does not). */
+  async legacyLink(app: App, where: string) {
+    const code = encodeURIComponent(String(app.vars.get('moved')))
+    if (where === 'browser') return void await app.page.goto(`/moved?c=${code}`)
+    if (where !== 'store app') throw new Error(`legacy link opens in "${where}": say "browser" or "store app".`)
+    await this.storeAppOpens(app, `/#claim=${code}`)
+  },
+
   /**
-   * Open the store app's own screens, as when the member opens the app (what the phone keeps stays).
+   * Open the store app's own screens, as when the member opens the app (what the phone keeps stays); path: what the phone opens it with.
    * Pages it opens on the live site run in its WebView, which marks the user agent (see inStoreApp).
    */
-  async storeAppOpens(app: App) {
+  async storeAppOpens(app: App, path = '/') {
     if (!app.storeApp) await app.page.addInitScript(() => {
       const ua = navigator.userAgent + ' CGPayApp'
       Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => ua })
     })
-    await app.page.goto(BUNDLED + '/')
+    await app.page.goto(BUNDLED + path)
     app.storeApp = true
   },
 
@@ -284,33 +313,8 @@ export default {
    * Leave a session cookie PHP does not know in the browser, which sends it ahead of the good one on API calls
    * (a longer path goes first). Online it is an older scope of the same name; locally a host has only one scope, so the path stands in.
    */
-  /** The browser says it is an Android phone (for requests from now on). */
-  async androidPhone(app: App) {
-    const ua = 'Mozilla/5.0 (Linux; Android 14; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
-    await app.page.route('**/*', r => r.continue({ headers: { ...r.request().headers(), 'user-agent': ua } }))
-  },
-
   async staleSessionCookie(app: App) {
     await app.page.context().addCookies([{ name: process.env.PHP_SSO_COOKIE_NAME as string, value: 'stale', domain: 'localhost', path: '/api', secure: true, httpOnly: true }])
-  },
-
-  async soCookie(app: App, name: string, value: string) {
-    const cookies = await app.page.context().cookies()
-    const hit = cookies.find(c => c.name === name)
-    if (!hit && value === '') return // "" means not set
-    if (!hit) throw new Error(`cookie "${name}": not set (got: ${cookies.map(c => c.name).join(', ') || 'none'})`)
-    const got = decodeURIComponent(hit.value)
-    if (got !== value) throw new Error(`cookie "${name}": expected "${value}", got "${got}"`)
-  },
-
-  async fetch(app: App, path: string) {
-    app.lastFetch = await app.page.request.get('/' + path, { maxRedirects: 0 })
-  },
-
-  async soLocation(app: App, url: string) {
-    if (!app.lastFetch) throw new Error('location "...": no fetch has been made yet. Use fetch "..." first.')
-    const got = app.lastFetch.headers()['location']
-    if (got !== url) throw new Error(`location "${url}": got "${got}"`)
   },
 
   /** The page's address (hash included) no longer mentions this, for example a parameter the page should have removed. */
@@ -350,7 +354,7 @@ export default {
   async soFocusOn(app: App, id: string) { await expect(app.page.getByTestId(id), `focus on "${id}"`).toBeFocused() },
 
   async soOnPage(app: App, path: string) {
-    if ((BUNDLED_MODE || app.storeApp) && ['signin', 'home', 'tx-start', 'scan', 'switch', 'tx', 'accounts', 'settings', 'unlock', 'feedback'].includes(path)) return await expect(app.page.locator(`[data-screen="${path}"]`), `on page "${path}" (bundled screen)`).toBeVisible({ timeout: 15_000 })
+    if ((BUNDLED_MODE || app.storeApp) && ['signin', 'home', 'tx-start', 'scan', 'switch', 'tx', 'accounts', 'settings', 'unlock', 'feedback', 'close'].includes(path)) return await expect(app.page.locator(`[data-screen="${path}"]`), `on page "${path}" (bundled screen)`).toBeVisible({ timeout: 15_000 })
     if (app.storeApp && !path) await expect(app.page, 'on page "" (left the bundled screens)').not.toHaveURL(new RegExp(`^${escapeRegExp(BUNDLED)}`), { timeout: 15_000 })
     await expect(app.page, `on page "${path}"`).toHaveURL(new RegExp(`^[^/]+//[^/]+/${escapeRegExp(path)}$`), { timeout: 15_000 })
   },

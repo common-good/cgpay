@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { goto } from '$app/navigation'
+  import { phpUrl } from '$lib/utils'
   import Brand from '$lib/components/Brand.svelte'
   import { validatePassword, validatePasswordConfirm, validateAgreement } from '$lib/signup-validation'
   import { pwAvoid } from '$lib/pw-score'
@@ -72,9 +73,11 @@
         submitError = body?.message ?? `Could not finish setting up your account (${res.status}). Try again.`
         return
       }
-      // SSO cookie is set by the server endpoint; identity will hydrate on the next request.
+      // SSO cookie is set by the server endpoint; identity will hydrate on the next request. Then the setup steps left, if any (PHP's pages lead on from one to the next).
       clearSignupSession()
-      await goto('/', { invalidateAll: true })
+      const { next } = await res.json().catch(() => ({}))
+      if (next) window.location.href = phpUrl(next)
+      else await goto('/', { invalidateAll: true })
     } catch {
       submitError = 'Network error - please try again.'
     } finally {

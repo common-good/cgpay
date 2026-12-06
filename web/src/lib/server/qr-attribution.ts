@@ -1,97 +1,49 @@
-// QR attribution redirect handler. Pure logic + testable.
-//
-// cg4.us sends every QR scan (and every tagged marketing link) to
-// pay.commongood.earth/<a|w|q>=<token>. We set the `ad` cookie on the same
-// domain as the SSO cookie (phpCookieDomain, e.g. .members.commongood.earth in
-// production, .test.commongood.earth on test), so only the members/pay side
-// reads it. Every reader is on that side: cgmembers-frame's legacy forms
-// (signup.inc, sponsor.inc, investinterest.inc) read $_COOKIE['ad'] on the PHP
-// host, and cgpay's /api/signup forwards it as source2. WordPress neither sets
-// nor reads it. Then we 302 the visitor to the real destination:
-//   a= (go-to-app)     -> /welcome (this app)
-//   w= (go-to-website) -> https://commongood.earth (WordPress)
-//   q= (company ID)    -> /welcome (this app)
-//   c= (a Common Good card scanned with the camera app; rc2.me/rc4.me pass the card's
-//       compressed QID) -> /get-app, recorded as c:<regular QID>; nothing recorded if it is not one
-//
-// The `ad` cookie accumulates every tag the visitor touched before signing up,
-// space-separated, so later reports can score by any path (any-three-sources,
-// website+two-merchants, etc.) rather than only the last touch. The order is
-// most-recent-last: re-touching an earlier source promotes it to the end
-// instead of preserving first-touch order. That's intentional so a staff view
-// of the raw cookie reads the same as a sign-in log.
+// Ad codes and card scans (from Chris's cgpay #219): cg4.us sends tagged QR codes and links to
+// pay.<domain>/<a|q|w>=<code> (in any letter case), and rc2.me/rc4.me send a card scanned with the camera app
+// to /c=<compressed QID>. The source is added to the `ad` cookie, which signup stores in users.source
+// (cgpay's /api/signup forwards it; PHP's own forms read it), then the visitor goes on:
+//   a= (the app), q= (a company), c= (a card) -> /welcome
+//   w= (the website)                          -> https://commongood.earth
+// The cookie is the PHP host's cookie domain (like the SSO cookie), space-separated, most recent last.
 
-import { cardQid } from './acct-ids'
-
-// Max cookie length. Browsers cap each cookie at 4096 bytes including the
-// name + attributes; we cap the sent value (URL-encoded) well below that so
-// other cookies on the same domain have headroom.
-const MAX_AD_COOKIE_BYTES = 2048
-
-// How long the cookie lives. Long enough that the member can wander through
-// several sources over weeks before signing up; a year matches typical
-// marketing-cookie conventions.
+const MAX_AD_COOKIE_BYTES = 2048 // URL-encoded value, well under the browsers' 4096 per cookie
 const AD_COOKIE_MAX_AGE_SECS = 60 * 60 * 24 * 365
+const PATH_RE = /^\/([awqc])=([a-z0-9][a-z0-9-]{0,99})$/i
 
-const PATH_RE = /^\/(a|w|q|c)=([A-Za-z0-9][A-Za-z0-9-]{0,99})$/
-
-export type AttributionRedirect = {
-  headers: Headers
-}
-
-/**
- * If `url.pathname` matches a QR-attribution path, return the Response headers
- * (302 Location + Set-Cookie). Otherwise return null and let the route table
- * handle the request normally.
- */
-export function handleQrAttribution(
-  url: URL,
-  currentAdCookie: string | undefined,
-  cookieDomain: string
-): AttributionRedirect | null {
+/** The 302 for an ad-code or card-scan path (with the cookie to set, if any), or null for any other path. */
+export function handleQrAttribution(url: URL, currentAdCookie: string | undefined, cookieDomain: string): Headers | null {
   const m = PATH_RE.exec(url.pathname)
   if (!m) return null
-
-  const prefix = m[1] as 'a' | 'w' | 'q' | 'c'
-  const token = prefix === 'c' ? cardQid(m[2]) : m[2]
-  const destination = prefix === 'w' ? 'https://commongood.earth' : prefix === 'c' ? '/get-app' : '/welcome'
-
-  const headers = new Headers({ Location: destination })
-  if (token) headers.set('Set-Cookie', serializeAdCookie(appendToken(currentAdCookie ?? '', `${prefix}:${token}`), cookieDomain))
-  return { headers }
+  const k = m[1].toLowerCase(), v = m[2]
+  const token = k === 'c' ? cardQid(v) : k === 'q' ? v.toUpperCase() : v.toLowerCase()
+  const headers = new Headers({ Location: k === 'w' ? 'https://commongood.earth' : '/welcome' })
+  if (token) headers.set('Set-Cookie', serializeAdCookie(appendToken(currentAdCookie ?? '', `${k}:${token}`), cookieDomain))
+  return headers
 }
 
-/**
- * Append a token to the space-separated ad cookie, dedupe exact matches so a
- * refresh doesn't grow the cookie unbounded, and trim from the left when the
- * URL-encoded value crosses the length cap (the oldest sources go first, and
- * the measurement is on the encoded value because that's what the browser
- * actually transmits).
- */
+/** Add a token to the cookie value: a repeat moves to the end, and the oldest go first when the encoded value is too long. */
 export function appendToken(current: string, token: string): string {
-  const existing = current.split(' ').filter(Boolean)
-  if (existing[existing.length - 1] === token) return current
-  const next = [...existing.filter(t => t !== token), token]
-  while (encodeURIComponent(next.join(' ')).length > MAX_AD_COOKIE_BYTES && next.length > 1) {
-    next.shift()
-  }
+  const next = [...current.split(' ').filter(t => t && t !== token), token]
+  while (encodeURIComponent(next.join(' ')).length > MAX_AD_COOKIE_BYTES && next.length > 1) next.shift()
   return next.join(' ')
 }
 
-function serializeAdCookie(value: string, domain: string): string {
-  // HttpOnly: the cookie is read server-side on /api/signup (see cgmembers-frame
-  // #86's cgpay/signup.inc) and nothing in the browser reads it, so HttpOnly
-  // closes an XSS exfil path at no cost. SameSite=Lax so the cookie is sent on
-  // cross-site top-level navigations (the QR scan + redirect itself), which is
-  // the whole point.
-  const parts = [
-    `ad=${encodeURIComponent(value)}`,
-    `Domain=${domain}`,
-    'Path=/',
-    `Max-Age=${AD_COOKIE_MAX_AGE_SECS}`,
-    'HttpOnly',
-    'SameSite=Lax',
-    'Secure'
-  ]
-  return parts.join('; ')
+const letters = (n: number, min: number) => { let s = ''; do { s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26) } while (n > 0 || s.length < min); return s }
+
+/**
+ * The regular QID (NEWZPB, NEWZPB-B) of a card's compressed QID <fmt><region><acct><agent> (base 36, the format character
+ * giving the lengths, as in cg-qr.inc qid()), or null if it is not one. A card code still attached is ignored.
+ */
+export function cardQid(compressed: string): string | null {
+  const s = compressed.toUpperCase()
+  if (!/^[0-9A-Z]{3,}$/.test(s)) return null
+  const i = parseInt(s[0], 36), regLen = +'112233344'[i >> 2], acctLen = +'232323445'[i >> 2], agentLen = i % 4
+  if (!regLen || s.length < 1 + regLen + acctLen + agentLen) return null
+  const part = (k: number, len: number, min: number) => letters(parseInt(s.slice(k, k + len), 36), min)
+  const qid = part(1, regLen, 3) + part(1 + regLen, acctLen, 3) + (agentLen ? '-' + part(1 + regLen + acctLen, agentLen, 1) : '')
+  return /^[A-Z]{3,4}[A-Z]{3,5}(-[A-Z]{1,5})?$/.test(qid) ? qid : null
 }
+
+// HttpOnly: only the server reads it. SameSite=Lax: sent on the cross-site navigation that a scan is.
+const serializeAdCookie = (v: string, domain: string) =>
+  [`ad=${encodeURIComponent(v)}`, `Domain=${domain}`, 'Path=/', `Max-Age=${AD_COOKIE_MAX_AGE_SECS}`, 'HttpOnly', 'SameSite=Lax', 'Secure'].join('; ')

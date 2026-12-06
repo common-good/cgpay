@@ -1,0 +1,123 @@
+// The node writer of a member's account record (users). Typed functions that mirror what PHP's Acct::update1 and
+// Acct::stepDone do for the same fields (cgmembers/rcredits/classes/acct.class), so PHP and node leave the same data.
+// See ~/docs/acct-data-design.md. Writes exactly: users.flags, users.steps, users.data, and new rows in changes
+// (tests/unit/acct-data.test.ts lists them, so the DB grants can be derived and reviewed).
+// Every write runs in a transaction with the row locked (SELECT ... FOR UPDATE); a caller can pass its own connection (inTx)
+// to compose several writes in one transaction. Flags and steps change with SQL bit operations.
+// Not ported: other fields (they throw), joint accounts, encrypted fields, the end of a task (task, member bit and activation
+// stay with PHP's settings/step-done page, which runs after a node step).
+
+import type { PoolConnection, RowDataPacket } from 'mysql2/promise'
+import pool from './db'
+import { BITS, DATA_FLDS, R_HIDE_CHANGES, STEPS, bitMask, hasBit, stepNum } from '../cg-defs'
+import { serialize, unserialize, type PhpVal } from './phpser'
+
+export class AcctError extends Error {}
+export type Conn = PoolConnection
+export type Data = { [k: string]: PhpVal }
+export type Acct = { uid: number; flags: bigint; steps: bigint; risks: bigint; floor: number; activated: number; state: string; fullName: string; data: Data }
+
+/** Run f in a transaction (commit when it returns, roll back when it throws). */
+export async function inTx<T>(f: (c: Conn) => Promise<T>): Promise<T> {
+  const c = await pool.getConnection()
+  try {
+    await c.beginTransaction()
+    const r = await f(c)
+    await c.commit()
+    return r
+  } catch (e) {
+    await c.rollback()
+    throw e
+  } finally {
+    c.release()
+  }
+}
+
+const withConn = <T>(c: Conn | undefined, f: (c: Conn) => Promise<T>) => c ? f(c) : inTx(f)
+
+function parseData(s: string | null): Data {
+  if (!s) return {}
+  const v = unserialize(s)
+  if (Array.isArray(v) && !v.length) return {}
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) throw new AcctError('users.data is not an array')
+  return v as Data
+}
+
+/** The account as the views show it (no lock); undefined if there is none. */
+export async function getAcct(uid: number): Promise<Acct | undefined> {
+  const [[r]] = await pool.query<RowDataPacket[]>(
+    `SELECT CAST(a.flags AS CHAR) flags, CAST(a.steps AS CHAR) steps, CAST(a.risks AS CHAR) risks, a.floor, a.activated, a.data, s.abbreviation state, p.fullName
+     FROM accounts a LEFT JOIN upeople p ON p.id = a.id LEFT JOIN r_states s ON s.id = p.state WHERE a.id = ?`, [uid])
+  return r && { uid, flags: BigInt(r.flags), steps: BigInt(r.steps), risks: BigInt(r.risks), floor: Number(r.floor), activated: Number(r.activated), state: r.state ?? '', fullName: r.fullName ?? '', data: parseData(r.data) }
+}
+
+async function lock(c: Conn, uid: number) {
+  const [[r]] = await c.query<RowDataPacket[]>('SELECT CAST(flags AS CHAR) flags, CAST(steps AS CHAR) steps, activated, data FROM `users` WHERE uid = ? FOR UPDATE', [uid])
+  if (!r) throw new AcctError(`no account ${uid}`)
+  return { flags: BigInt(r.flags), steps: BigInt(r.steps), activated: Number(r.activated), data: parseData(r.data) }
+}
+
+// What PHP's recordChanges compares and stores: loose numeric equality, and the old and new values as strings
+const num = (x: PhpVal | undefined) => x == null || x === '' || x === false ? 0 : Number(x)
+const same = (a: PhpVal | undefined, b: PhpVal | undefined) => a === b || (!Number.isNaN(num(a)) && !Number.isNaN(num(b)) && num(a) === num(b))
+const str = (x: PhpVal | undefined) => x == null || x === false ? '' : x === true ? '1' : String(x)
+
+async function logChanges(c: Conn, uid: number, by: number, rows: [string, PhpVal | undefined, PhpVal | undefined][]) {
+  for (const [field, was, now] of rows) {
+    if (same(was, now)) continue
+    await c.execute('INSERT INTO `changes` (`table`, rid, created, field, oldValue, newValue, changedBy) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      ['users', uid, Math.floor(Date.now() / 1000), field, str(was), str(now), by])
+  }
+}
+
+/**
+ * Change fields of the account, as Acct::update1 does: a flag bit name (B_LIST) sets or clears that bit, a data field
+ * (DATA_FLDS) goes into users.data, anything else throws. When the account is ok or activated, each changed field that
+ * is not in R_HIDE_CHANGES also gets a row in changes, made by `by` (the signed-in agent's uid).
+ */
+export function updateAcct(uid: number, fields: Record<string, PhpVal | undefined>, by: number, c?: Conn) {
+  return withConn(c, async c => {
+    const bits: Record<string, boolean> = {}, data: Data = {}
+    for (const [k, v] of Object.entries(fields)) {
+      if (BITS.includes(k)) bits[k] = !!v
+      else if (DATA_FLDS.includes(k)) data[k] = v ?? null
+      else throw new AcctError(`field not supported: ${k}`)
+    }
+    const r = await lock(c, uid)
+    const open = hasBit(r.flags, 'ok') || r.activated > 0
+    const log: [string, PhpVal | undefined, PhpVal | undefined][] = []
+
+    const on = bitMask(...Object.keys(bits).filter(k => bits[k])), off = bitMask(...Object.keys(bits).filter(k => !bits[k]))
+    const flags = (r.flags | on) & ~off
+    if (flags !== r.flags) {
+      await c.execute('UPDATE `users` SET flags = (flags | CAST(? AS UNSIGNED)) & ~CAST(? AS UNSIGNED) WHERE uid = ?', [String(on), String(off), uid])
+      log.push(['flags', String(r.flags), String(flags)])
+    }
+    if (Object.keys(data).length) {
+      const rest = Object.fromEntries(Object.entries(r.data).filter(([k]) => !(k in data))) // as PHP: the new values first
+      await c.execute('UPDATE `users` SET data = ? WHERE uid = ?', [serialize({ ...data, ...rest }), uid])
+      for (const k of Object.keys(data)) if (!R_HIDE_CHANGES.includes(k)) log.push([k, r.data[k], data[k]])
+    }
+    if (open) await logChanges(c, uid, by, log)
+    return { flags }
+  })
+}
+
+export const setBit = (uid: number, k: string, on: boolean, by: number, c?: Conn) => updateAcct(uid, { [k]: on }, by, c)
+
+/**
+ * Mark a step done forever (its bit in users.steps) and take it out of data.stepsLeft, as Acct::stepDone does.
+ * Returns the next step to do (undefined if none). It does not end the task or activate: PHP does that.
+ */
+export function stepDone(uid: number, step: string, c?: Conn) {
+  return withConn(c, async c => {
+    const bit = 1n << BigInt(stepNum(step))
+    const r = await lock(c, uid)
+    const steps = r.steps | bit
+    const done = (k: string) => k === step || (STEPS.includes(k) && (steps >> BigInt(stepNum(k)) & 1n) === 1n)
+    const left = (Array.isArray(r.data.stepsLeft) ? r.data.stepsLeft : []).filter(k => typeof k === 'string' && !done(k))
+    const rest = Object.fromEntries(Object.entries(r.data).filter(([k]) => k !== 'stepsLeft'))
+    await c.execute('UPDATE `users` SET steps = steps | CAST(? AS UNSIGNED), data = ? WHERE uid = ?', [String(bit), serialize({ stepsLeft: left, ...rest }), uid])
+    return left[0] as string | undefined
+  })
+}

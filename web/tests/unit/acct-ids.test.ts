@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { n2a, a2n, uidRegion, mainQid, qidUid, cardQid, shortName, phoneDigits, nameBase, uniqueName, randomWord, R_REGION_MAX } from '../../src/lib/server/acct-ids'
+import { n2a, a2n, uidRegion, mainQid, qidUid, shortName, phoneDigits, nameBase, uniqueName, randomWord, R_REGION_MAX } from '../../src/lib/server/acct-ids'
 
 // Fixtures: results of cgmembers' own PHP functions (tests/fixtures/php/gen-acct-ids.php).
 const fx = JSON.parse(readFileSync(new URL('../fixtures/php/acct-ids.json', import.meta.url), 'utf8'))
@@ -70,16 +70,5 @@ describe('shortName keeps Unicode letters like PHP', () => {
   })
   it('lowercases a final sigma like PHP, without the final form', () => {
     expect(shortName('\u039f\u0394\u03a5\u03a3\u03a3')).toBe('\u03bf\u03b4\u03c5\u03c3\u03c3')
-  })
-})
-
-describe('cardQid', () => {
-  // Expected values from PHP's cg-qr.inc qid() on the same input
-  const php: [string, string | null][] = [['K6VMDCB', 'NEWZPB'], ['K6VMDCA', 'NEWZPA'], ['H6VMDC1', 'NEWASM-B'], ['0101', 'AABAAB'], ['G6VMDC2', 'NEWASM'],
-    ['L6VMDCB1', 'NEWZPB-B'], ['8101', null], ['Z1234567890', null], ['W1234567', null]]
-  for (const [c, qid] of php) it(`${c} -> ${qid}`, () => expect(cardQid(c)).toBe(qid))
-  it('takes the lowercase region nginx passes from the host name', () => expect(cardQid('K6vmDCB')).toBe('NEWZPB'))
-  it('refuses what is not a compressed QID', () => {
-    for (const c of ['', 'K6', 'K6VM-DCB', 'K6VMDC.', 'junk']) expect(cardQid(c)).toBeNull()
   })
 })

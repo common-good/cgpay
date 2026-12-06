@@ -38,6 +38,15 @@ Scenario: Someone tries to sign in with a wrong password
   And on page "login"
   And signed in as "nobody"
 
+Scenario: Someone tries to sign in as the site's admin account with a wrong password
+  When input:
+  | identifier | password |
+  | admin      | badpw    |
+  And click "btn-signin"
+  Then error "Invalid account ID or password."
+  And on page "login"
+  And signed in as "nobody"
+
 Scenario: Someone who forgot their password asks for a new one
   When click "lnk-reset"
   Then on page "reset"

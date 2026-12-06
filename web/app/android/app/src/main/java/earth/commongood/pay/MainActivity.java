@@ -1,4 +1,4 @@
-package earth.commongood.cgpay;
+package earth.commongood.pay;
 
 import com.getcapacitor.BridgeActivity;
 

@@ -64,22 +64,6 @@ export function qidUid(qid: string): number {
   return 1 + R_REGION_MAX * a2n(qid.slice(0, r)) + a2n(qid.slice(r))
 }
 
-/**
- * The regular QID (NEWZPB, NEWZPB-B) of a card's compressed QID: <fmt><region><acct><agent> in base 36, the format character
- * giving the lengths (cg-qr.inc qid and qrUnfmt; the card code, if still attached, is ignored). Null if it is not one.
- * Unlike PHP, a region or account of more than 3 letters keeps all of them.
- */
-export function cardQid(compressed: string): string | null {
-  const s = compressed.toUpperCase()
-  if (!/^[0-9A-Z]{3,}$/.test(s)) return null
-  const i = a2n(s[0], 36), regLen = +'112233344'[i >> 2], acctLen = +'232323445'[i >> 2], agentLen = i % 4
-  if (!regLen || s.length < 1 + regLen + acctLen + agentLen) return null
-  const part = (k: number, len: number) => a2n(s.slice(k, k + len), 36)
-  const agent = agentLen ? '-' + n2a(part(1 + regLen + acctLen, agentLen), -1) : ''
-  const qid = n2a(part(1, regLen), -3) + n2a(part(1 + regLen, acctLen), -3) + agent
-  return /^[A-Z]{3,4}[A-Z]{3,5}(-[A-Z]{1,5})?$/.test(qid) ? qid : null
-}
-
 /** A random string of letters and digits (what PHP's u\code() gives). */
 export const randomWord = (len = 8) => Array.from(randomBytes(len), b => 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[b % 62]).join('')
 
