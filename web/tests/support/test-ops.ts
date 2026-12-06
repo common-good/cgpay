@@ -25,7 +25,7 @@ const WHERES: Record<string, string> = {
   tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`
 }
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
-  txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,risks,email,phone,secure', // decrypted below
+  txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,jid,city,state,zip,latitude,longitude,risks,email,phone,secure', // decrypted below
   u_relations: 'main,other,permission,otherNum,flags', u_photo: "uid, (photo IS NOT NULL AND photo<>'') AS hasPhoto, (thumb IS NOT NULL AND thumb<>'') AS hasThumb",
   tx_timed: 'action,`from`,`to`,amount,period,purpose,flags', r_honors: 'uid,honor,honored'
 }
