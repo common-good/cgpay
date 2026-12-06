@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { goto } from '$app/navigation'
+  import { goto, replaceState } from '$app/navigation'
   import { env } from '$env/dynamic/public'
   import {
     validateFullName, validateEmail, validatePhone, validateZip,
@@ -30,8 +30,19 @@
   let fieldErrors = $state<FieldErrors>({})
   let submitError = $state<string | null>(null)
   let submitting = $state(false)
+  let co = $state('') // company first: the company form's answers, sealed by PHP, kept until the account exists
+  let coName = $state('')
 
   onMount(() => {
+    const h = new URLSearchParams(location.hash.slice(1))
+    let kept = { co: h.get('co') ?? '', coName: h.get('coName') ?? '' }
+    try { // blocked storage throws; the answers in the address still count for this visit
+      if (kept.co) sessionStorage.setItem('signupCo', JSON.stringify(kept))
+      else kept = JSON.parse(sessionStorage.getItem('signupCo') ?? '{}')
+    } catch { /* keep what the address gave */ }
+    co = kept.co ?? ''
+    coName = kept.coName ?? ''
+    if (h.get('co')) setTimeout(() => replaceState(location.pathname + location.search, {})) // after the router starts
     // Load the Turnstile script once per page load. The widget div with the
     // cf-turnstile class auto-renders when the script boots.
     if (!document.getElementById('cf-turnstile-script')) {
@@ -82,7 +93,7 @@
       const res = await fetch('/api/signup', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...input, captchaToken })
+        body: JSON.stringify({ ...input, captchaToken, ...(co ? { co } : {}) })
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -102,6 +113,7 @@
       if (typeof body.uid === 'number' && typeof body.qid === 'string') {
         writeSignupSession({ uid: body.uid, qid: body.qid, fullName, email })
       }
+      try { sessionStorage.removeItem('signupCo') } catch { /* blocked storage kept nothing */ }
       await goto('/signup/check-email')
     } catch {
       submitError = 'Network error - please try again.'
@@ -120,6 +132,10 @@
     <h1 id="signup-h1">Create your account</h1>
     <p>Already have an account? <a class="link" href="/login">Sign in</a></p>
     </div>
+
+    {#if coName}
+      <p class="alert alert-ok" role="status" data-testid="co-notice"><strong>Next, open your own personal account.</strong> {coName} is created as soon as your account is ready, with you as its manager.</p>
+    {/if}
 
     <form class="stack" onsubmit={submit} novalidate>
       <div class="field">

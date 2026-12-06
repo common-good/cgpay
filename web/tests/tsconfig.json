@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "$app/environment": ["support/stubs/app-environment.ts"],
+      "$env/dynamic/private": ["support/stubs/env-private.ts"]
+    }
+  }
+}
