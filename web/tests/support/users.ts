@@ -3,7 +3,7 @@ import { unserialize } from '../../src/lib/server/phpser'
 
 // The users table in scenarios: the stored record plus columns spelled out, so a table can say what it means.
 // Read: every flag bit and risk by its name (1 or 0), step_<name> (1 if that step is done), the data field's task, stepsLeft (names, space-separated), snap and tenure,
-// and (when node does the test ops) email, phone, address and postalAddr decrypted.
+// and email, phone, address and postalAddr decrypted.
 // Set: flag bits by name (ok, paper, ...), and the data fields task, snap and stepsLeft (names, space-separated); PHP puts them in the right place.
 type Rows = Record<string, unknown>[]
 

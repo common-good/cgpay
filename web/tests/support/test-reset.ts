@@ -2,6 +2,7 @@ import mysql from 'mysql2/promise'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { uidOf } from './accounts'
+import { R_REGION_MAX, uidRegion } from '../../src/lib/server/acct-ids'
 import { accountRows } from './test-accounts'
 
 // The "initialize" test op done from node: puts the standard test accounts back to their starting state before every scenario,
@@ -15,10 +16,9 @@ const OURS = `uid ${IN} OR uid=${DEMO_CTTY}`
 export const OWN: Record<string, string> = { users: OURS, u_photo: OURS, u_company: OURS, admins: OURS, u_relations: `main ${IN} OR other ${IN}` }
 const MORE = 'r_boxes sessions r_ips grants reset_codes app_tokens app_codes tx_disputes app_migrations device_trust'.split(' ') // all keyed by uid
 
-let pool: mysql.Pool | undefined | null
+let pool: mysql.Pool | undefined
 let copy: Record<string, Rows> | undefined
 
-// null when PHP's config.json is not there: then PHP does every reset.
 /** cgmembers-frame's config.json: CG_CONFIG_PATH, or the checkout beside this one. */
 export const cgConfigPath = () => process.env.CG_CONFIG_PATH ?? resolve(process.cwd(), '../../cg/config/config.json')
 
@@ -26,7 +26,7 @@ function phpDb() {
   if (pool !== undefined) return pool
   const path = cgConfigPath()
   let c: Record<string, string>
-  try { c = JSON.parse(readFileSync(path, 'utf8')).db } catch { return pool = null }
+  try { c = JSON.parse(readFileSync(path, 'utf8')).db } catch (er) { throw new Error(`The tests need cgmembers-frame's config.json (${path}; set CG_CONFIG_PATH if it is elsewhere): ${er}`) }
   if (process.env.DB_NAME && c.name !== process.env.DB_NAME) throw new Error(`${path} uses database ${c.name}, but DB_NAME is ${process.env.DB_NAME}`)
   const host = c.host === 'localhost' ? '127.0.0.1' : c.host // node may take localhost as ::1, where MariaDB often does not listen
   return pool = mysql.createPool({ host, port: Number(c.port ?? 3306), user: c.user, password: c.pass, database: c.name, dateStrings: true, supportBigNumbers: true, bigNumberStrings: true })
@@ -34,26 +34,23 @@ function phpDb() {
 
 const query = (c: mysql.Pool | mysql.PoolConnection): Q => async (sql, args = []) => (await c.query(sql, args))[0] as Rows & mysql.ResultSetHeader
 
-/** Queries as PHP's DB user, or null when node cannot (no config.json, or TEST_OPS=php): then the tests ask PHP's test endpoint. */
-export const phpQ = () => { const db = process.env.TEST_OPS === 'php' ? null : phpDb(); return db && query(db) }
+/** Queries as PHP's DB user. */
+export const phpQ = () => query(phpDb())
 
 /**
- * Reset the test accounts from node. Returns false when node cannot (no PHP config, TEST_OPS=php, or a relation id is taken): the caller asks PHP.
- * One transaction, so a request left over from the last scenario cannot slip a row in between the deletes and the inserts; tried again if it collides with one.
+ * Reset the test accounts. One transaction, so a request left over from the last scenario cannot slip a row in between the deletes and the inserts;
+ * tried again if it collides with one.
  */
-export async function reset(): Promise<boolean> {
-  const db = process.env.TEST_OPS === 'php' ? null : phpDb()
-  if (!db) return false
+export async function reset() {
+  const db = phpDb()
   copy ??= accountRows()
-  const reids = copy.u_relations.map(r => r.reid).concat(0)
-  if ((await query(db)(`SELECT 1 FROM u_relations WHERE reid IN (?) AND NOT (${OWN.u_relations})`, [reids])).length) return false
   for (let i = 1; ; i++) {
     const c = await db.getConnection()
     try {
       await c.beginTransaction()
       await resetIn(query(c), copy)
       await c.commit()
-      return true
+      return
     } catch (er) {
       await c.rollback()
       if (i >= 3) throw er
@@ -81,6 +78,7 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
 
   for (const [t, ts] of Object.entries(rows)) for (const { ...row } of ts) {
     if (t === 'admins') delete row.id // a counter only, and a row outside the test accounts may hold it by now
+    if (t === 'u_relations' && (await q('SELECT 1 FROM u_relations WHERE reid = ?', [row.reid])).length) row.reid = await firstUnused(q, -uidRegion(Number(row.main))) // as PHP: keep the regional id unless another row took it
     await q(`INSERT INTO ${t} SET ?`, [row])
   }
   await setVar(q, 'testDemo', 0)
@@ -94,7 +92,7 @@ export async function setVar(q: Q, name: string, v: number) {
 
 /** Run f in one transaction as PHP's DB user (for the app's own writers, such as acct-data's updateAcct, that take a connection). */
 export async function phpTx<T>(f: (c: mysql.PoolConnection) => Promise<T>): Promise<T> {
-  const c = await phpDb()!.getConnection()
+  const c = await phpDb().getConnection()
   try {
     await c.beginTransaction()
     const r = await f(c)
@@ -106,12 +104,9 @@ export async function phpTx<T>(f: (c: mysql.PoolConnection) => Promise<T>): Prom
   } finally { c.release() }
 }
 
-/** Forget the copy kept from PHP's accounts: the next reset builds them from the spec (test-accounts.ts). */
-export const forgetCopy = () => { copy = undefined }
-
-export async function keepCopy() {
-  const db = phpDb()
-  if (!db) return
-  copy = {}
-  for (const [t, where] of Object.entries(OWN)) copy[t] = await query(db)(`SELECT * FROM ${t} WHERE ${where}`)
+// PHP's u\firstUnusedId for u_relations.reid: the start of the range if free, else the first free id after a used one.
+export async function firstUnused(q: Q, start: number, end = start + R_REGION_MAX - 1) {
+  if (!(await q('SELECT 1 FROM u_relations WHERE reid = ?', [start])).length) return start
+  const [r] = await q('SELECT t1.reid + 1 AS id FROM u_relations t1 LEFT JOIN u_relations t2 ON t2.reid = t1.reid + 1 WHERE t1.reid BETWEEN ? AND ? AND t2.reid IS NULL ORDER BY t1.reid LIMIT 1', [start, end])
+  return r.id
 }
