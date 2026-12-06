@@ -16,7 +16,7 @@ async function post(path: string, body: object): Promise<{ next: string | null }
   try {
     const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     if (!res.ok) return { error: (await res.json().catch(() => ({})))?.message ?? `Could not save (${res.status}). Try again.` }
-    return { next: (await res.json()).next }
+    return { next: (await res.json()).next ?? null }
   } catch {
     return { error: 'Network error - please try again.' }
   }
@@ -24,14 +24,8 @@ async function post(path: string, body: object): Promise<{ next: string | null }
 
 export const saveStep = (step: string, body: object) => post(`/api/step/${step}`, body)
 
-/** Go where a saved step leads (a PHP page), or reload this page when the step stays (null). */
-export const goNext = (next: string | null) => { window.location.href = next ? phpUrl(next) : window.location.href }
+/** Go where a saved step leads, or reload this page when the step stays (null). */
+export const goNext = (next: string | null) => { window.location.href = next ?? window.location.href }
 
-/**
- * "Skip for now": the step goes to the end of the steps left, or with drop it is left undone. next is where to go then:
- * the next step, or with none left PHP's step-done page, which finishes the task.
- */
-export async function skipStep(step: string, drop = false): Promise<{ next: string } | { error: string }> {
-  const r = await post(`/api/step/${step}/skip`, { drop })
-  return 'next' in r ? { next: r.next ? stepHref(r.next) : phpUrl(`settings/step-done/${step}`) } : r
-}
+/** "Skip for now": the step goes to the end of the steps left, or with drop it is left undone. next is the next step's page. */
+export const skipStep = (step: string, drop = false) => post(`/api/step/${step}/skip`, { drop })

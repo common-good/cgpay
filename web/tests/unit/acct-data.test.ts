@@ -177,14 +177,14 @@ describe('acct-data', () => {
     expect(calls.find(([s, p]) => s.includes('`minimum`') && p.at(-1) === 3)![1]).toEqual([200, 3])
   })
 
-  it('drops a step without doing it, even the last one left (skipStepLonger)', async () => {
+  it('drops a step without doing it (skipStepLonger), but never the last one left', async () => {
     set('0', { task: 'person', stepsLeft: ['fund', 'donate'] })
     expect(await skipStep(5, 'fund', true)).toBe('donate')
     expect(calls[0][1]).toEqual([serialize({ task: 'person', stepsLeft: ['donate'] }), 5])
     calls.length = 0
     set('0', { task: 'person', stepsLeft: ['fund'] })
-    expect(await skipStep(5, 'fund', true)).toBeUndefined()
-    expect(calls[0][1]).toEqual([serialize({ task: 'person', stepsLeft: [] }), 5])
+    expect(await skipStep(5, 'fund', true)).toBe('fund')
+    expect(calls.filter(([s]) => s.startsWith('UPDATE'))).toEqual([])
   })
 
   it('sets and clears a relation bit with SQL bit operations', async () => {

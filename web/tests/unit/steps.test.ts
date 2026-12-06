@@ -1,7 +1,14 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { stepNum } from '../../src/lib/cg-defs'
-import { afterStep, progress, setupLeft, stepsLeft } from '../../src/lib/server/steps'
 import type { Acct } from '../../src/lib/server/acct-data'
+import type { StepDone } from '../../src/lib/server/php-step-done'
+
+let me: Acct | null, php: StepDone | null
+const asked: [number, string][] = []
+vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_PHP_BASE_URL: 'https://cg.example/cgmembers' } }))
+vi.mock('../../src/lib/server/acct-data', () => ({ getAcct: async () => me }))
+vi.mock('../../src/lib/server/php-step-done', () => ({ phpStepDone: async (uid: number, step: string) => { asked.push([uid, step]); return php } }))
+const { goOn, progress, setupLeft, stepsLeft } = await import('../../src/lib/server/steps')
 
 const bits = (...ks: string[]) => ks.reduce((m, k) => m | 1n << BigInt(stepNum(k)), 0n)
 const acct = (data: Acct['data'], ...done: string[]): Acct =>
@@ -33,7 +40,49 @@ describe('setup steps', () => {
     expect(progress(acct({ task: '', stepsLeft: [] }), 'preferences')).toBeNull()
   })
 
-  it('carries on through PHP\'s step-done page', () => {
-    expect(afterStep('preferences')).toBe('settings/step-done/preferences')
+})
+
+describe('goOn', () => {
+  const set: [string, string, object][] = []
+  const cookies = { set: (k: string, v: string, o: object) => { set.push([k, v, o]) } } as never
+  beforeEach(() => { set.length = 0; asked.length = 0; php = null })
+
+  it('goes to the next step left, on this site or the member site, without asking PHP', async () => {
+    me = acct({ task: 'person', stepsLeft: ['preferences', 'fund', 'donate'] }, 'preferences')
+    expect(await goOn(5, 'preferences', cookies)).toBe('/settings/fund')
+    me = acct({ task: 'person', stepsLeft: ['donate'] })
+    expect(await goOn(5, 'fund', cookies)).toBe('https://cg.example/cgmembers/community/donate')
+    expect(asked).toEqual([])
+  })
+
+  it('after the last step lets PHP finish the task, then shows its message on the dashboard', async () => {
+    me = acct({ task: 'person', stepsLeft: [] }, 'fund')
+    php = { url: '', message: 'Success! Thank you for joining us!' }
+    expect(await goOn(5, 'fund', cookies)).toBe('/')
+    expect(asked).toEqual([[5, 'fund']])
+    expect(set).toEqual([['cgpay-msg', 'info:Success! Thank you for joining us!', { path: '/', httpOnly: false, sameSite: 'lax', maxAge: 300 }]])
+  })
+
+  it('goes where PHP says when it still has a step left', async () => {
+    me = acct({ task: 'person', stepsLeft: [] })
+    php = { url: 'settings/verifyemail', message: 'Step completed!' }
+    expect(await goOn(5, 'fund', cookies)).toBe('https://cg.example/cgmembers/settings/verifyemail')
+    php = { url: 'settings/contact', message: '' }
+    expect(await goOn(5, 'fund', cookies)).toBe('/settings/contact')
+    expect(set).toEqual([])
+  })
+
+  it('falls back to PHP\'s step-done page when PHP cannot be reached, or the account cannot be read', async () => {
+    me = acct({ task: 'person', stepsLeft: [] })
+    expect(await goOn(5, 'fund', cookies)).toBe('https://cg.example/cgmembers/settings/step-done/fund')
+    me = null
+    expect(await goOn(5, 'fund', cookies)).toBe('https://cg.example/cgmembers/settings/step-done/fund')
+  })
+
+  it('outside setup (a settings page) goes to the dashboard, saying the information is saved', async () => {
+    me = acct({ task: '', stepsLeft: [] })
+    expect(await goOn(5, 'contact', cookies)).toBe('/')
+    expect(set.map(([k, v]) => [k, v])).toEqual([['cgpay-msg', 'info:Your information has been saved.']])
+    expect(asked).toEqual([])
   })
 })
