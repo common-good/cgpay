@@ -44,6 +44,18 @@ const invs = [{ payer: A, payee: B, amount: 12.5, purpose: 'food' }, { payer: B,
 await both('insert tx_requests', () => php('insert', { table: 'tx_requests', keyedValues: JSON.stringify(invs) }), () => ops.insertRequests(q, invs),
   `SELECT * FROM tx_requests WHERE payer BETWEEN ${A} AND ${A + 8}`, ['nvid', 'created'])
 
+// Transactions: Abe ends below zero and back (wentNeg set, then cleared); the dump has the headers, entries and the accounts' balances and data.
+const ago = now() - 3 * 86400
+const txs = [{ uid1: A, uid2: B, amt: 10000, for1: 'big', for2: 'big', created: ago }, { uid1: B, uid2: A, amt: '5000', purpose: 'cash back', taking: 1 },
+  { payer: C, payee: D, amount: 2.5, purpose: 'one,two', agt1: B }, { uid1: C, uid2: B, amt: 1, for: 'dropped', purpose: 'a, b' }, { uid1: D, uid2: E, amt: 3, for2: 'undoes:5', eid: '', goods: 0, created: '' }, { uid1: E, uid2: A, amt: 1 }]
+const TXS = `SELECT 'h' AS t, h.* FROM tx_hdrs h WHERE xid IN (SELECT xid FROM tx_entries WHERE uid BETWEEN ${A} AND ${A + 8})`
+const ENTRIES = `SELECT 'e' AS t, e.*, (SELECT COUNT(*) FROM tx_entries e2 WHERE e2.id = -e.id) AS paired FROM tx_entries e WHERE uid BETWEEN ${A} AND ${A + 8}`
+const USERS = `SELECT 'u' AS t, uid, balance, REGEXP_REPLACE(data, 's:7:"wentNeg";i:[0-9]+', 's:7:"wentNeg";i:N') AS data FROM users WHERE uid BETWEEN ${A} AND ${A + 8}`
+for (const [what, sql, skip] of [['txs headers', TXS, ['xid', 'created']], ['txs entries', ENTRIES, ['id', 'xid']], ['txs balances', USERS, []]] as const)
+  await both(`insert ${what}`, () => php('insert', { table: 'txs', keyedValues: JSON.stringify(txs) }), () => ops.insertTxs(q, txs), sql, [...skip])
+await fresh(); await ops.insertTxs(q, txs.slice(0, 1))
+same('txs created given', String((await q(`SELECT created FROM tx_hdrs WHERE xid = (SELECT MAX(xid) FROM tx_entries WHERE uid = ?)`, [A]))[0].created), String(ago))
+
 // signups and clearSignups: a made-up person in the signup range (a copy of Abe) who manages a made-up company (a copy of Cit)
 const [P, Co] = [-uidRegion(A) + 1, -uidRegion(A) + 2]
 async function makeSignups() {
