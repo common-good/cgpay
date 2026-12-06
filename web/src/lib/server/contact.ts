@@ -3,7 +3,7 @@
 
 import type { RowDataPacket } from 'mysql2/promise'
 import pool from './db'
-import { bitNum, hasBit, hasRisk, stepNum } from '../cg-defs'
+import { hasBit, hasRisk, stepNum } from '../cg-defs'
 import { inTx, parseData, setRisk, stepDone, updateAcct, type Acct } from './acct-data'
 import { cryEmail, decry, fmtPhone } from './cry'
 import { shortName as baseName } from './acct-ids'
@@ -15,7 +15,6 @@ import { validateEmail, validateFullName } from '../signup-validation'
 import { MONTH_SECS, PO_ERROR, US_COUNTRY_ID, badZip, cleanZip, normalizeCase, poAddress, tenure } from '../contact-validation'
 
 const CGF_PHONE = '+1 413 628 1723'
-const IS_CO = `(flags & (1 << ${bitNum('co')})) <> 0`
 const firstTime = (a: Acct) => (a.steps >> BigInt(stepNum('contact')) & 1n) !== 1n // asked how long at this address only then
 const one = async (sql: string, args: unknown[]) => (await pool.query<RowDataPacket[]>(sql, args))[0][0]
 
@@ -39,7 +38,7 @@ export function parseAddr(addr: string): [string, string, string, string] {
 const postal = (address: string, city: string, st: string, zip: string) => `${address}, ${city}, ${st} ${zip}`
 
 async function contactRow(uid: number) {
-  const r = await one('SELECT fullName, email, phone, zip, state, city, country, secure FROM users WHERE uid = ?', [uid])
+  const r = await one('SELECT p.fullName, p.email, p.phone, p.zip, p.state, p.city, p.country, a.secure FROM upeople p JOIN accounts a ON a.id = p.id WHERE p.id = ?', [uid])
   if (!r) throw new StepError('No such account.')
   const p = (v: string | null) => v ? decry('P', v) : ''
   return { fullName: r.fullName ?? '', email: p(r.email), phone: p(r.phone), zip: r.zip ?? '', state: Number(r.state) || 0, city: r.city ?? '', country: Number(r.country) || US_COUNTRY_ID, secure: parseData(r.secure, 'secure') }
@@ -77,7 +76,7 @@ export type ContactInput = {
 // PHP's r\shortName: the name made from the full name, with a number added until no other account has it.
 async function uniqueShortName(fullName: string, uid: number) {
   const base = baseName(fullName)
-  for (let i = 1, name = base; ; name = base + ++i) if (!await one('SELECT 1 FROM users WHERE name = ? AND uid <> ?', [name, uid])) return name
+  for (let i = 1, name = base; ; name = base + ++i) if (!await one('SELECT 1 FROM upeople WHERE name = ? AND id <> ?', [name, uid])) return name
 }
 
 /**
@@ -106,7 +105,7 @@ export async function saveContact(a: Acct, by: number, admin: boolean, input: Co
 
   const email = input.email.trim().toLowerCase(), emailErr = validateEmail(email)
   if (emailErr) throw new StepError('That email address is not valid.')
-  if (!co && await one(`SELECT 1 FROM users WHERE email = ? AND uid <> ? AND NOT ${IS_CO}`, [cryEmail(email), a.uid])) throw new StepError('Someone is already using that email address (maybe you!).')
+  if (!co && await one('SELECT 1 FROM upeople WHERE email = ? AND id <> ? AND NOT isCo', [cryEmail(email), a.uid])) throw new StepError('Someone is already using that email address (maybe you!).')
   if (!admin && email !== r.email) await checkPass(by, input.pass ?? '')
 
   const phone = fmtPhone(input.phone.trim())
@@ -139,7 +138,7 @@ export async function saveContact(a: Acct, by: number, admin: boolean, input: Co
 
 async function checkPass(agent: number, pass: string) {
   if (!rateLimit(`contact-pass:${agent}`).ok) throw new StepError('Too many tries. Wait a while, then try again.')
-  const r = await one('SELECT pass FROM users WHERE uid = ?', [agent])
+  const r = await one('SELECT pass FROM upeople WHERE id = ?', [agent])
   if (!pass) throw new StepError('Type your password to change your email address.')
   if (!r?.pass || !checkPassword(pass, r.pass)) throw new StepError('That password is not right. Try again, or ask for a new password.')
 }
