@@ -2,7 +2,7 @@ import { uidOf } from './accounts'
 import { uidRegion, mainQid, R_REGION_MAX } from '../../src/lib/server/acct-ids'
 import { BITS, RISKS, STEPS, REL_FLAGS, stepNum } from '../../src/lib/cg-defs'
 import { decry, CRYPT_FLAG } from '../../src/lib/server/cry'
-import { unserialize } from '../../src/lib/server/phpser'
+import { serialize, unserialize, type PhpVal } from '../../src/lib/server/phpser'
 import { setVar, type Q } from './test-reset'
 
 // Test ops done from node instead of PHP's test endpoint (testops() in cgmembers rcredits/forms/api.inc), as PHP does them.
@@ -99,6 +99,64 @@ export async function insertRequests(q: Q, rs: Rows) {
 }
 // goods is an index into PHP's R_WHYS, not a yes/no: FOR_GOODS = 0, FOR_USD = 1.
 const forCash = (s: string) => s === '' || /^(|credits|rCredits|USD|automatic transfer|cash|usd)(\W|$)/i.test(s) // PHP's u\forCash: empty or a non-goods word first
+
+const HDR_FLDS = 'xid goods actorId flags actorAgentId channel boxId risk risks recursId reversesXid created'.split(' ') // Tx::TX_FIELDS
+const SHARED_FLDS = 'xid entryType rule relType relatedId'.split(' ') // the same in both entries of a pair
+const TX_IN = 'uid1 uid2 amt for1 for2 agt1 agt2 cat1 cat2 eid type rel taking'.split(' ')
+const TX_APP = 3, E_PRIME = 1 // defs.inc: the channel PHP's test endpoint runs in, and the entry type between two accounts
+const no = (v: unknown) => v === undefined || v === null || v === '' || v === '0' || v === 0 || v === false // PHP's falsy (for these values)
+
+/**
+ * Add transactions between test accounts as PHP's doTxs() does: uid1 (payer), uid2 (payee), amt, and optionally for1, for2 (or purpose: both, or each before a comma with no space after it),
+ * agt1, agt2, created, taking (the payee acted), eid, rel, cat1, cat2, and the header's fields. A header, then the payee's entry and the payer's
+ * (its id the payee entry's, negated); the DB's triggers change the balances, and each account's wentNeg date follows its balance as balChange() keeps it.
+ */
+export async function insertTxs(q: Q, rs: Rows) {
+  for (const r0 of rs) {
+    const r: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(r0)) if (k !== 'for') r[({ amount: 'amt', payer: 'uid1', payee: 'uid2', purpose: 'for' } as Record<string, string>)[k] ?? k] = v // PHP reads only purpose
+    if (![r.uid1, r.uid2].every(u => Number(u) >= MIN && Number(u) <= MAX)) throw new Error(`test op insert txs: bad row ${JSON.stringify(r0)}`)
+    if ('for' in r) {
+      const f = String(r.for ?? ''), i = f.indexOf(',')
+      if (f) [r.for1, r.for2] = i > 0 && f[i + 1] !== ' ' ? [f.slice(0, i), f.slice(i + 1)] : [f, f]
+      if (String(r.for2 ?? '').startsWith('undoes:')) r.reversesXid = String(r.for2).slice(7)
+      delete r.for
+    }
+    for (const k of Object.keys(r)) if (no(r[k])) r[k] = 'flags risks goods channel amt id'.split(' ').includes(k) ? 0 : null
+    for (const k of ['type', 'risks', 'flags']) if (!no(r[k]) && isNaN(Number(r[k]))) throw new Error(`test op insert txs: give ${k} as a number`)
+    const bad = Object.keys(r).filter(k => !TX_IN.includes(k) && !HDR_FLDS.includes(k) && !SHARED_FLDS.includes(k) && k !== 'amount')
+    if (bad.length) throw new Error(`test op insert txs: bad fields ${bad.join(',')}`)
+
+    const actorId = no(r.taking) ? r.uid1 : r.uid2
+    const info: Record<string, unknown> = { amount: r.amt, created: Math.floor(Date.now() / 1000), flags: 0, for1: 'for1', for2: 'for2', channel: TX_APP, actorId, actorAgentId: actorId, recursId: null, ...r }
+    if (!no(r.rel)) info.relatedId = r.rel
+    if (no(info.goods)) info.goods = String(info.for2 ?? '').includes('cash') ? 1 : 0 // FOR_USD : FOR_GOODS
+    info.entryType = no(r.type) ? E_PRIME : r.type
+    info.risks = no(r.risks) ? 0 : r.risks
+    const hdr = Object.fromEntries(HDR_FLDS.map(k => [k, info[k] ?? ('xid flags risks channel boxId'.split(' ').includes(k) ? 0 : null)]))
+    hdr.created ??= Math.floor(Date.now() / 1000) // Tx's constructor
+    const { insertId: xid } = await q('INSERT INTO tx_hdrs SET ?', [no(hdr.xid) ? { ...hdr, xid: undefined } : hdr])
+    const shared = { ...Object.fromEntries(SHARED_FLDS.map(k => [k, info[k] ?? null])), xid: no(hdr.xid) ? xid : hdr.xid }
+    let id = no(r.eid) ? null : Number(r.eid)
+    for (const [sign, uid, agt, description, cat] of [[1, r.uid2, r.agt2, info.for2, r.cat2], [-1, r.uid1, r.agt1, info.for1, r.cat1]] as const) {
+      const amount = sign * Number(r.amt)
+      const res = await q('INSERT INTO tx_entries SET ?', [{ ...shared, id: sign < 0 ? -id! : id, amount, uid, agentUid: no(agt) ? uid : agt, description, cat: cat ?? null }])
+      id ??= res.insertId
+      await balChange(q, Number(uid), amount)
+    }
+  }
+}
+
+// PHP's balChange(): note when an account's balance goes below zero (data.wentNeg) and forget it when back at zero or more.
+async function balChange(q: Q, uid: number, amount: number) {
+  const [{ balance, data, jid }] = await q('SELECT balance, data, jid FROM users WHERE uid = ?', [uid])
+  if (Number(jid)) throw new Error('test op insert txs: joint accounts are not done in node')
+  const bal = Number(balance), d = php(data) as Record<string, PhpVal>
+  let v: number | string
+  if (bal - amount >= 0 && no(d.wentNeg)) { if (bal >= 0) return; v = Math.floor(Date.now() / 1000) } else if (bal >= 0) v = ''; else return
+  const { wentNeg: _, ...rest } = d
+  await q('UPDATE users SET data = ? WHERE uid = ?', [serialize({ wentNeg: v, ...rest }), uid]) // PHP puts an updated data field first
+}
 
 export async function mfaOn(q: Q, uid: number) {
   if (!(uid >= MIN && uid <= MAX)) throw new Error(`test op mfaOn: ${uid} is not a test account`)

@@ -7,7 +7,7 @@ import * as ops from './test-ops'
 //
 // Ops: initialize (reset to the default test accounts), update (users table
 // only), insert ("txs" or "tx_requests", between test accounts), rows, signups and clearSignups (accounts made by signing up), mfaOn, passcode, demo. Same protocol the old app's tests used.
-// Node does initialize, rows, clearSignups, signups, mfaOn, demo, relate, passcode and invoice inserts itself (test-reset.ts, test-ops.ts) when it can reach the DB as PHP does; TEST_OPS=php leaves them to PHP.
+// Node does initialize, rows, clearSignups, signups, mfaOn, demo, relate, passcode and the inserts itself (test-reset.ts, test-ops.ts) when it can reach the DB as PHP does; TEST_OPS=php leaves them to PHP.
 const API = (process.env.TEST_API_URL ?? 'http://localhost/cg/cgmembers/api/').replace(/\/?$/, '/')
 
 // Must match the format fixVersion() in cgmembers/rcredits/forms/api.inc accepts.
@@ -58,7 +58,7 @@ export class TestDb {
   /** Add transactions or invoices between test accounts, made the way the PHP features make them (txs: uid1, uid2, amt, for1, for2; tx_requests: payer, payee, amount, purpose). */
   insert(table: 'txs' | 'tx_requests', rows: Record<string, unknown>[]) {
     const args = { table, keyedValues: JSON.stringify(rows) }
-    return table === 'tx_requests' ? this.via(q => ops.insertRequests(q, rows), 'insert', args) : this.post('insert', args)
+    return this.via(q => (table === 'txs' ? ops.insertTxs : ops.insertRequests)(q, rows), 'insert', args)
   }
 
   /** Relate test accounts: each row has main, other and permission (a name like "manage"). Initialize removes them again. */
