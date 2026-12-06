@@ -1,7 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { serialize } from '../../src/lib/server/phpser'
+import { serialize, serializeBytes, unserialize } from '../../src/lib/server/phpser'
+import fx from '../fixtures/php/cry.json'
 
-type Row = { flags: string; steps: string; activated: number; data: string | null }
+vi.mock('$env/dynamic/private', () => ({ env: {} }))
+vi.mock('$app/environment', () => ({ dev: false }))
+const { setCryConf } = await import('../../src/lib/server/cgconf')
+const { cry, decry } = await import('../../src/lib/server/cry')
+const { deV } = await import('../support/de-v')
+
+type Row = { flags: string; steps: string; activated: number; data: string | null; secure?: Buffer | null; vsecure?: Buffer | null }
 let row: Row
 const sqls: string[] = []
 const calls: [string, unknown[]][] = []
@@ -17,9 +24,13 @@ const OK = String(1 << 2)
 const set = (flags: string, data: Record<string, unknown> = {}, extra: Partial<Row> = {}) =>
   (row = { flags, steps: '0', activated: 0, data: serialize(data as never), ...extra })
 const changes = () => calls.filter(([s]) => s.startsWith('INSERT INTO `changes`')).map(([, p]) => p.slice(3))
+const blob = (v: object) => cry('S', serializeBytes(v as never))
+const written = (k: string) => unserialize(decry('S', calls.find(([s]) => s === `UPDATE \`users\` SET ${k} = ? WHERE uid = ?`)![1][0] as Buffer)) as Record<string, unknown>
+const risk = () => calls.filter(([s]) => s.includes('SET risks')).map(([s, p]) => [s.includes('risks |') ? 'on' : 'off', p[0]])
+const HASBANK = String(1 << 3)
 
 describe('acct-data', () => {
-  beforeEach(() => { calls.length = 0; vi.clearAllMocks() })
+  beforeEach(() => { calls.length = 0; vi.clearAllMocks(); setCryConf(fx.cryHows) })
 
   it('sets and clears flag bits with SQL bit operations, in a transaction', async () => {
     set('0')
@@ -69,8 +80,60 @@ describe('acct-data', () => {
     set('0')
     await expect(updateAcct(5, { name: 'x' }, 9)).rejects.toThrow(AcctError)
     await expect(updateAcct(5, { pass: 'x' }, 9)).rejects.toThrow(/not supported/)
+    await expect(updateAcct(5, { dob: 0 }, 9)).rejects.toThrow('field not supported: dob')
     expect(calls).toEqual([])
     expect(conn.rollback).toHaveBeenCalled()
+  })
+
+  it('writes a secure field into the S-encrypted array, new values first, and logs it S-encrypted', async () => {
+    set(OK, {}, { secure: blob({ cardCode: 'C1', address: '1 Old St' }) })
+    await updateAcct(5, { address: '2 New St', last4bank: '1234' }, 9)
+    expect(written('secure')).toEqual({ address: '2 New St', last4bank: '1234', cardCode: 'C1' })
+    expect(changes().map(([f, o, n]) => [f, decry('S', o as Buffer).toString(), decry('S', n as Buffer).toString()])).toEqual([['address', '1 Old St', '2 New St']])
+  })
+
+  it('decrypts secure and vsecure only when writing them (other writes need no keys)', async () => {
+    set('0', {}, { secure: Buffer.from('`!Snot an array'), vsecure: Buffer.from('`!Snot an array') })
+    await updateAcct(5, { roundup: true, snap: 1 }, 9)
+    await expect(updateAcct(5, { address: 'x' }, 9)).rejects.toThrow()
+  })
+
+  it('keeps vsecure values plain (inside S) before activation, and sets the hasBank risk from bankAccount', async () => {
+    set('0', {}, { vsecure: blob({ federalId: '123456789' }) })
+    await updateAcct(5, { bankAccount: 'USkk0110000001234' }, 9)
+    expect(written('vsecure')).toEqual({ bankAccount: 'USkk0110000001234', federalId: '123456789' })
+    expect(risk()).toEqual([['on', HASBANK]])
+    calls.length = 0
+    set('0', {}, { vsecure: blob({ bankAccount: 'USkk0110000001234' }) })
+    await updateAcct(5, { bankAccount: '' }, 9)
+    expect(risk()).toEqual([['off', HASBANK]])
+    expect(changes()).toEqual([])
+  })
+
+  it('V-encrypts every vsecure value once the account is activated, keeping values already V', async () => {
+    const already = cry('V', '987654321')
+    set('0', {}, { activated: 123, vsecure: blob({ federalId: '123456789', altId: already }) })
+    await updateAcct(5, { bankAccount: 'USkk0110000001234' }, 9)
+    const v = written('vsecure') as Record<string, Buffer>
+    expect(Object.keys(v)).toEqual(['bankAccount', 'federalId', 'altId'])
+    expect(deV(v.bankAccount).toString()).toBe('USkk0110000001234')
+    expect(deV(v.federalId).toString()).toBe('123456789')
+    expect(v.altId).toEqual(already)
+    expect(risk()).toEqual([['on', HASBANK]])
+  })
+
+  it('logs a vsecure field V-encrypted, even unchanged (PHP compares it with "(encrypted)")', async () => {
+    set('0', {}, { activated: 123, vsecure: blob({ bankAccount: 'USkk0110000001234' }) })
+    await updateAcct(5, { bankAccount: 'USkk0110000001234' }, 9)
+    const [[f, o, n, by]] = changes()
+    expect([f, by]).toEqual(['bankAccount', 9])
+    expect([deV(o as Buffer).toString(), deV(n as Buffer).toString()]).toEqual(['USkk0110000001234', 'USkk0110000001234'])
+  })
+
+  it('logs changes when altId is set, even before the account is ok', async () => {
+    set('0')
+    await updateAcct(5, { altId: 'D1234567' }, 9)
+    expect(changes().map(([f, o, n]) => [f, o, deV(n as Buffer).toString()])).toEqual([['altId', '', 'D1234567']])
   })
 
   it('marks a step done and takes it out of stepsLeft', async () => {
@@ -88,13 +151,15 @@ describe('acct-data', () => {
     expect(calls[0][1]).toEqual([String(1 << 10), serialize({ stepsLeft: [], task: 'person' }), 5])
   })
 
-  it('writes exactly users.flags, users.steps, users.data and inserts into changes', async () => {
+  it('writes exactly users.flags, users.steps, users.risks, users.data, users.secure, users.vsecure and inserts into changes', async () => {
     set(OK, { stepsLeft: ['preferences'] })
-    await updateAcct(5, { roundup: true, snap: 1 }, 9)
+    sqls.length = 0
+    await updateAcct(5, { roundup: true, snap: 1, address: 'x', bankAccount: '' }, 9)
     await stepDone(5, 'preferences')
     for (const s of sqls.filter(s => !/^SELECT/.test(s))) {
-      expect(s).toMatch(/^(UPDATE `users` SET (flags|data|steps = steps \| CAST\(\? AS UNSIGNED\), data) = |INSERT INTO `changes` \(`table`, rid, created, field, oldValue, newValue, changedBy\) VALUES )/)
+      expect(s).toMatch(/^(UPDATE `users` SET (flags|data|secure|vsecure|steps = steps \| CAST\(\? AS UNSIGNED\), data) = |UPDATE `users` SET risks = risks [|&] |INSERT INTO `changes` \(`table`, rid, created, field, oldValue, newValue, changedBy\) VALUES )/)
     }
+    expect(sqls.filter(s => /SET (secure|vsecure|risks)/.test(s))).toHaveLength(3)
     expect(sqls.some(s => /^SELECT .* FROM `users` WHERE uid = \? FOR UPDATE$/.test(s))).toBe(true)
   })
 

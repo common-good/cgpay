@@ -11,6 +11,8 @@ vi.mock('$app/environment', () => ({ dev: false }))
 const { setCryConf, cryHow } = await import('../../src/lib/server/cgconf')
 const { cry, decry, cryEmail, cryPhone, fmtPhone, cryType, isCrypted, CRYPT_FLAG } = await import('../../src/lib/server/cry')
 
+const { deV } = await import('../support/de-v')
+
 const hex = (s: string) => Buffer.from(s, 'hex')
 const out = (v: string | Buffer) => (Buffer.isBuffer(v) ? v : Buffer.from(v, 'latin1')).toString('hex')
 
@@ -57,7 +59,7 @@ describe('fmtPhone matches PHP u\\fmtPhone(phone, "+n")', () => {
   it.each(fx.phone.map(p => [p.in, p.out]))('%s -> %s', (p, want) => expect(fmtPhone(p as string)).toBe(want))
 })
 
-describe('V and R are recognized but never decrypted', () => {
+describe('V and R are recognized; node never decrypts them', () => {
   it('recognizes every type and only flagged values', () => {
     for (const t of 'CHPRSV') expect(cryType(CRYPT_FLAG + t + 'body')).toBe(t)
     expect(cryType(Buffer.from(CRYPT_FLAG + 'S\x00\x01'))).toBe('S')
@@ -66,9 +68,36 @@ describe('V and R are recognized but never decrypted', () => {
     expect(isCrypted(null)).toBe(false)
   })
 
-  it('throws for V and R', () => {
-    expect(() => cry('V' as 'P', 'x')).toThrow()
+  it('throws for R, and for decrypting V', () => {
+    expect(() => cry('R' as 'P', 'x')).toThrow('node does not handle crypt type R here')
     expect(() => decry('R' as 'P', CRYPT_FLAG + 'Rx')).toThrow()
+    expect(() => decry('V' as 'P', CRYPT_FLAG + 'Vx')).toThrow('node does not handle crypt type V here')
+  })
+})
+
+describe('cry V matches PHP u\\cry (public key only; the test decrypts with the throwaway private key in the fixture)', () => {
+  beforeEach(() => setCryConf(fx.cryHows))
+
+  it.each(fx.v.samples.map(c => [c.in.slice(0, 16), c]))('reads PHP\'s %s...', (_, c) => {
+    expect(cryType(hex(c.out))).toBe('V')
+    expect(deV(hex(c.out)).toString('hex')).toBe(c.in)
+  })
+
+  it.each(fx.v.samples.map(c => [c.in.slice(0, 16), c]))('writes %s... as PHP does', (_, c) => {
+    const out = cry('V', hex(c.in))
+    expect(deV(out).toString('hex')).toBe(c.in)
+    expect(cry('V', hex(c.in))).not.toEqual(out) // random bytes each time, as in PHP
+  })
+
+  it('takes text and numbers, leaves empty values alone', () => {
+    expect(deV(cry('V', 123456789)).toString()).toBe('123456789')
+    expect(cry('V', '')).toEqual(Buffer.alloc(0))
+  })
+
+  it('needs a V entry in the config', () => {
+    const { V: _, ...rest } = fx.cryHows
+    setCryConf(rest)
+    expect(() => cry('V', 'x')).toThrow('config.json has no db.encryption.V')
   })
 })
 
@@ -79,10 +108,11 @@ describe('cgconf', () => {
     return p
   }
 
-  it('keeps only C, H, P and S', () => {
-    setCryConf({ ...fx.cryHows, V: ['xor pp', 'vvvv', 'vvvv'], R: ['rot scram', 'rrrr', 'rrrr'] })
+  it('keeps only C, H, P, S and V', () => {
+    setCryConf({ ...fx.cryHows, V: ['xor pp', 'vvvvvvvv', 'vvvv'], R: ['rot scram', 'rrrr', 'rrrr'] })
     expect(cryHow('P').hows).toEqual(['rot', 'b64'])
-    expect(() => cryHow('V' as 'P').hows).toThrow()
+    expect(cryHow('V').hows).toEqual(['xor', 'pp'])
+    expect(() => cryHow('R' as 'P').hows).toThrow('config.json has no db.encryption.R')
   })
 
   it('follows a reference to another of the four, refuses one to V or R', () => {
