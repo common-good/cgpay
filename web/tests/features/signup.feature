@@ -38,7 +38,7 @@ Scenario: A visitor signs up, sets a password from the emailed link, and goes on
   Then on page "signup/check-email"
   And these "signups" rows:
   | fullName        | email                | phone        | flags | risks | steps  | stepsLeft                                                        | signed |
-  | Zelda Phasezero | zelda.p0@example.com | +14135550199 |       | rents | signup | agree verifyid photo contact preferences donate fund verifyemail | 0      |
+  | Zelda Phasezero | zelda.p0@example.com | +14135550199 |       | rents | signup | agree verifyid contact preferences donate fund verifyemail | 0      |
 
   When signup code emailed to "zelda.p0@example.com"
   And on page "signup/verify?qid=%qid&code=%code"
@@ -51,7 +51,7 @@ Scenario: A visitor signs up, sets a password from the emailed link, and goes on
   Then on PHP page "settings/verifyid"
   And these "signups" rows:
   | email                | flags | steps                    | stepsLeft                                      | signed | signedBy        |
-  | zelda.p0@example.com |       | signup verifyemail agree | verifyid photo contact preferences donate fund | !0     | Zelda Phasezero |
+  | zelda.p0@example.com |       | signup verifyemail agree | verifyid contact preferences donate fund       | !0     | Zelda Phasezero |
 
   When on page ""
   Then signed in as "Zelda Phasezero"
@@ -106,12 +106,11 @@ Scenario: A visitor describes a company, opens a personal account, and goes on t
   | Tr0ub4dor&3xyz! | Tr0ub4dor&3xyz! |
   And click "agreement"
   And click "btn-set-password"
-  Then on PHP page "settings/fund"
-  # the company's bank step is optional, so showing its page marks it done for now
+  Then on page "settings/fund"
   And these "signups" rows:
   | fullName        | email                | flags        | steps                    | stepsLeft                                                    | signedBy        | manager         |
-  | Zelda Phasezero | zelda.p0@example.com |              | signup verifyemail agree | verifyid photo contact preferences donate fund               | Zelda Phasezero |                 |
-  | Jan's Bakery    | jb@example.com       | confirmed,co | signup agree             | contact backing photo donate company crumbs verifyemail      | Zelda Phasezero | Zelda Phasezero |
+  | Zelda Phasezero | zelda.p0@example.com |              | signup verifyemail agree | verifyid contact preferences donate fund                     | Zelda Phasezero |                 |
+  | Jan's Bakery    | jb@example.com       | confirmed,co | signup agree             | fund contact backing photo donate company crumbs verifyemail | Zelda Phasezero | Zelda Phasezero |
 
 Rule: An email already in use cannot open another account
 
