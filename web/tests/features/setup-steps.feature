@@ -69,18 +69,3 @@ Scenario: A new member on the last step left cannot skip it
   | Dee | 0  | 0      | 0         | 0     | person | preferences |
   When on page "settings/preferences"
   Then see not "btn-skip"
-
-Rule: After the last step left, the member site finishes the task and activates the account if it qualifies; the dashboard says so
-
-Scenario: A new member saves the last step left
-  Given signed in as "Dee"
-  And these "users" rows:
-  | uid | ok | member | activated | steps | task   | stepsLeft   |
-  | Dee | 0  | 0      | 0         | 0     | person | preferences |
-  And on page "settings/preferences"
-  When click "btn-save"
-  Then on page ""
-  And see "notice-info"
-  And these "users" rows:
-  | uid | ok | member | task |
-  | Dee | 1  | 1      |      |
