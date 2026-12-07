@@ -48,7 +48,7 @@ Scenario: A visitor signs up, sets a password from the emailed link, and goes on
   | Tr0ub4dor&3xyz! | Tr0ub4dor&3xyz! |
   And click "agreement"
   And click "btn-set-password"
-  Then on PHP page "settings/verifyid"
+  Then on page "settings/verifyid"
   And these "signups" rows:
   | email                | flags | steps                    | stepsLeft                                      | signed | signedBy        |
   | zelda.p0@example.com |       | signup verifyemail agree | verifyid contact preferences donate fund       | !0     | Zelda Phasezero |
