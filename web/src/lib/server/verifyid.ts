@@ -20,12 +20,10 @@ import { validateFullName } from '../signup-validation'
 const MAX_FILE = 360_000
 const ID_TYPES = ['image/jpeg', 'image/png', 'application/pdf']
 
-/** Where PHP keeps the uploaded IDs: PHOTOID_DIR, or else the one in the cg checkout whose config.json node reads (<cg>/config/config.json). */
-const idDir = () => env.PHOTOID_DIR || resolve(dirname(confPath()), '../cgPhotoTemp/photoids')
+const idDir = () => env.PHOTOID_DIR || resolve(dirname(confPath()), '../cgPhotoTemp/photoids') // PHP's PHOTOID_DIR in a checkout: <cg>/config/config.json
 
-/** What the page shows; null once the SSN is verified and the step is not next (PHP sends the member on: no redo). */
 export function verifyView(a: Acct) {
-  if ((a.steps >> BigInt(stepNum('ssn')) & 1n) && stepsLeft(a)[0] !== 'verifyid') return null
+  if ((a.steps >> BigInt(stepNum('ssn')) & 1n) && stepsLeft(a)[0] !== 'verifyid') return null // no redo once the SSN is verified, as PHP
   return { legalName: String(a.data.legalName ?? '') || a.fullName, progress: progress(a, 'verifyid') }
 }
 

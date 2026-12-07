@@ -184,12 +184,11 @@ export function stepDone(uid: number, step: string, c?: Conn) {
   })
 }
 
-/** Put the step at the end of the steps left, unless it is done or already there (as PHP's skipStep with a substitute). */
 export function addStep(uid: number, step: string, c?: Conn) {
   return withConn(c, async c => {
     const r = await lock(c, uid)
     const left = (Array.isArray(r.data.stepsLeft) ? r.data.stepsLeft : []).filter((k): k is string => typeof k === 'string')
-    if (left.includes(step) || (r.steps >> BigInt(stepNum(step)) & 1n)) return
+    if (left.includes(step) || (r.steps >> BigInt(stepNum(step)) & 1n)) return // as PHP's skipStep with a substitute step
     await c.execute('UPDATE `users` SET data = ? WHERE uid = ?', [serialize({ ...r.data, stepsLeft: [...left, step] }), uid])
   })
 }
