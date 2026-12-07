@@ -1,28 +1,122 @@
-// The automatic SSN check after the identity step. ssnLookup is the one function to replace with a vendor's client:
-// PHP's vendor (u\ssnLookup) is gone and no successor is chosen yet, so for now it answers that there is no service.
-// checkSsn records the answer as PHP's Acct::ssnCheck does: an error in ssnData (SSN_ERR_INDEX) for the staff to see,
-// or on success the verifyid and ssn steps done (and the dobOff risk when the records have no birth date to compare).
+// What the automatic SSN check (Stripe Identity, stripe-identity.ts) records, as PHP's Acct::ssnCheck recorded its lookup's
+// answer: on success the SSN, ssnData and the steps verifyid and ssn done; otherwise the reason in ssnData[CGerror] for the
+// staff (admin summary), and the member confirms the SSN at the end (the ssn step) or types it on the identity page.
+// ssnData.stripe is the member's current check. It never holds the SSN.
 
-import { inTx, setRisk, stepDone, updateAcct, type Acct } from './acct-data'
+import { addStep, inTx, secureField, stepDone, updateAcct, type Acct, type Conn, type Data } from './acct-data'
+import { tellAdmin } from './php-tell'
+import { nyMidnight } from '../verifyid-validation'
 
 export const SSN_ERR_INDEX = 'CGerror'
-export type SsnFacts = { ssn: string, legalName: string, fullName: string, dob: number }
-export type SsnAnswer = { ok: true, dobUnknown?: boolean, data?: Record<string, string> } | { ok: false, error: string }
+export const MAX_TRIES = 3
 
-export const ssnLookup = async (_facts: SsnFacts): Promise<SsnAnswer> => ({ ok: false, error: 'No SSN check service.' })
+// A VerificationSession, as much of it as record() reads (Stripe.Identity.VerificationSession fits)
+export type IdSession = {
+  id: string, status: string, metadata?: Record<string, string> | null, last_verification_report?: unknown,
+  last_error?: { code?: string | null, reason?: string | null } | null,
+  verified_outputs?: { first_name?: string | null, last_name?: string | null, id_number?: string | null, dob?: { day?: number | null, month?: number | null, year?: number | null } | null } | null
+}
+// open: started, nothing submitted yet; mismatch: Stripe verified someone, but not this member (nameErr)
+export type Check = { id: string, status: string, at: number, given: string, tries: number, report?: string, code?: string, name?: string, dob?: string }
+export type Outcome = Check & { error?: string }
 
-/** Check the SSN the member just gave and record the answer. Never throws: the member's step is saved either way. */
-export async function checkSsn(a: Acct, facts: SsnFacts, by: number, lookup = ssnLookup) {
-  try {
-    const r = await lookup(facts)
-    if (!r.ok) return void await updateAcct(a.uid, { ssnData: { [SSN_ERR_INDEX]: r.error } }, by)
-    await inTx(async c => {
-      await updateAcct(a.uid, { ssnData: { ...r.data, ...r.dobUnknown ? { [SSN_ERR_INDEX]: 'Cannot verify birthdate' } : {} } }, by, c)
-      if (r.dobUnknown) await setRisk(c, a.uid, 'dobOff', true)
-      await stepDone(a.uid, 'verifyid', c)
-      await stepDone(a.uid, 'ssn', c)
-    })
-  } catch (e) {
-    console.error('[ssn-check]', e)
+const now = () => Math.floor(Date.now() / 1000)
+const words = (s: unknown) => String(s ?? '').toLowerCase().replace(/[^a-z' -]/g, ' ').split(/[\s-]+/).filter(Boolean)
+const ymd = (d: { day?: number | null, month?: number | null, year?: number | null } | null | undefined) =>
+  d?.year && d.month && d.day ? `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}` : ''
+
+// First, middle and last name, as PHP's u\parseName with middles, except that a suffix (", Jr." or " Jr") is dropped
+function parseName(name: string) {
+  const ws = words(name.replace(/,.*$/, '').replace(/ jr?\.?$/i, ''))
+  return { first: ws[0] ?? '', last: ws.at(-1) ?? '', mids: ws.slice(1, -1) }
+}
+
+/**
+ * Why the person Stripe verified is not this member, if not: as Acct::ssnCheck, the last name must be the last name of the
+ * account's name or legal name, and a first name Stripe found (each word longer than one letter) the first or a middle name of either.
+ * A last name of several words matches on any of them. Stripe checks only that the name typed in its screen fits the records.
+ */
+export function nameErr(first: unknown, last: unknown, fullName: string, legalName: string): string | null {
+  const ours = [parseName(fullName), parseName(legalName)], lasts = words(last), firsts = words(first).filter(w => w.length > 1)
+  if (!ours.some(n => lasts.includes(n.last))) return 'Last name does not match.'
+  if (!ours.some(n => [n.first, ...n.mids].some(w => firsts.includes(w)))) return 'First name does not match.'
+  return null
+}
+
+// What a session says about the check, before anything is written
+export function outcome(s: IdSession, cur: Check, fullName: string, legalName: string): Outcome {
+  const report = typeof s.last_verification_report === 'string' ? s.last_verification_report : undefined
+  const base = { ...cur, at: now(), report: report ?? cur.report }
+  if (s.status === 'verified') {
+    const o = s.verified_outputs ?? {}, dob = ymd(o.dob), name = [o.first_name, o.last_name].filter(Boolean).join(' ')
+    const error = nameErr(o.first_name, o.last_name, fullName, legalName)
+      ?? (cur.given && dob && dob !== cur.given ? 'bad birthdate' : null) // PHP's words: its ssn page then asks the birth date again
+      ?? (/^\d{9}$/.test(o.id_number ?? '') ? null : 'Stripe gave no full SSN.')
+    return { ...base, status: error ? 'mismatch' : 'verified', name, dob, ...error ? { error } : {} }
   }
+  if (s.status === 'requires_input' && s.last_error?.code) {
+    const tries = report && report !== cur.report ? cur.tries + 1 : cur.tries // one report per attempt; the webhook and the page may both see it
+    return { ...base, status: 'failed', tries, code: s.last_error.code, error: s.last_error.reason || s.last_error.code }
+  }
+  if (s.status === 'canceled') return { ...base, status: 'canceled', error: 'The check was canceled.' }
+  return { ...base, status: s.status === 'processing' ? 'processing' : 'open' }
+}
+
+/**
+ * Record what a Stripe session says, if it is the member's current check (metadata.uid; any other session is ignored)
+ * and the check is not over yet. Verified: the SSN and birth date are saved and the steps verifyid and ssn done.
+ * Returns the check as recorded, or null for a session that is not the member's.
+ */
+export async function record(s: IdSession, a: Acct): Promise<Outcome | null> {
+  if (Number(s.metadata?.uid) !== a.uid) return null
+  return inTx(async c => {
+    const d = (await secureField(a.uid, 'ssnData', c) ?? {}) as Data, cur = d.stripe as Check | undefined
+    if (cur?.id !== s.id) return null
+    if (['verified', 'mismatch', 'canceled'].includes(cur.status)) return { ...cur, error: d[SSN_ERR_INDEX] as string | undefined }
+    const o = outcome(s, cur, a.fullName, String(a.data.legalName ?? '') || a.fullName)
+    const { error, ...check } = o
+    const ssnData: Data = { ...d, stripe: check }
+    if (error) ssnData[SSN_ERR_INDEX] = error
+    else if (o.status === 'verified') delete ssnData[SSN_ERR_INDEX] // an earlier failure's reason stays until then, for the staff
+    if (o.status !== 'verified') {
+      await updateAcct(a.uid, { ssnData }, a.uid, c)
+      if (o.status === 'mismatch' || o.status === 'canceled') await tellAdmin(`Stripe identity check: ${error}`, 'verifyid', a.uid)
+      return o
+    }
+    await updateAcct(a.uid, { ssnData, federalId: s.verified_outputs!.id_number!, dob: nyMidnight(o.dob!)! }, a.uid, c)
+    await stepDone(a.uid, 'verifyid', c)
+    await stepDone(a.uid, 'ssn', c)
+    return o
+  })
+}
+
+/** The member's current check, if any. */
+export const currentCheck = async (uid: number, c?: Conn) => ((await secureField(uid, 'ssnData', c) ?? {}) as Data).stripe as Check | undefined
+
+/** Make id the member's current check, open for a try: a new session (from: just the tries so far) or the same one again (from: the check). */
+export const newCheck = (uid: number, id: string, given: string, from: Partial<Check>) => inTx(async c => {
+  const d = (await secureField(uid, 'ssnData', c) ?? {}) as Data
+  const stripe: Check = { ...from, id, status: 'open', at: now(), given, tries: from.tries ?? 0 }
+  await updateAcct(uid, { ssnData: { ...d, stripe } }, uid, c)
+})
+
+/**
+ * The member's check is still going (Stripe is processing it): the identity step is done and, as PHP does while its lookup
+ * has not passed, the ssn step waits at the end; record() marks it done when Stripe verifies. Returns the next step.
+ */
+export async function pending(uid: number) {
+  const next = await stepDone(uid, 'verifyid')
+  if (next) await addStep(uid, 'ssn')
+  return next
+}
+
+/**
+ * The member typed the SSN on the identity page instead (or no check service is set up): record why it is not checked,
+ * keeping Stripe's reason if a check failed, and tell the staff, who review such accounts (they may activate at once).
+ */
+export async function unchecked(a: Acct, service: boolean) {
+  const d = (await secureField(a.uid, 'ssnData') ?? {}) as Data
+  const why = String(d[SSN_ERR_INDEX] ?? '') || (service ? 'Typed in without the Stripe check.' : 'No SSN check service.')
+  await updateAcct(a.uid, { ssnData: { ...d, [SSN_ERR_INDEX]: why } }, a.uid)
+  if (service) await tellAdmin(`SSN not verified (${why}); the member typed it in`, 'verifyid', a.uid)
 }
