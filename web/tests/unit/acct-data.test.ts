@@ -80,9 +80,28 @@ describe('acct-data', () => {
     set('0')
     await expect(updateAcct(5, { notes: 'x' }, 9)).rejects.toThrow(AcctError)
     await expect(updateAcct(5, { pass: 'x' }, 9)).rejects.toThrow(/not supported/)
-    await expect(updateAcct(5, { dob: 0 }, 9)).rejects.toThrow('field not supported: dob')
     expect(calls).toEqual([])
     expect(conn.rollback).toHaveBeenCalled()
+  })
+
+  it('sets the birth year and the underage bit with a person\'s birth date, as PHP does', async () => {
+    const dob = Math.floor(Date.UTC(2010, 5, 15, 4) / 1000) // 2010-06-15 in New York
+    set('0', {}, { secure: blob({}), vsecure: blob({}) })
+    await updateAcct(5, { dob }, 9)
+    expect(written('secure')).toEqual({ yob: 2010 })
+    expect(written('vsecure')).toEqual({ dob })
+    expect(calls[0][1]).toEqual([String(1 << 19), '0', 5])
+    calls.length = 0
+    set(String(1 << 19), {}, { secure: blob({}), vsecure: blob({}) })
+    await updateAcct(5, { dob: dob - 40 * 365 * 86400 }, 9)
+    expect(calls[0][1]).toEqual(['0', String(1 << 19), 5])
+  })
+
+  it('leaves a company\'s birth year and underage bit alone', async () => {
+    set(String(1 << 6), {}, { vsecure: blob({}) })
+    await updateAcct(5, { dob: 1e9 }, 9)
+    expect(written('vsecure')).toEqual({ dob: 1e9 })
+    expect(calls.some(([s]) => s.includes('SET secure') || s.includes('SET flags'))).toBe(false)
   })
 
   it('writes a secure field into the S-encrypted array, new values first, and logs it S-encrypted', async () => {
