@@ -10,7 +10,6 @@ import { nyMidnight } from '../verifyid-validation'
 export const SSN_ERR_INDEX = 'CGerror'
 export const MAX_TRIES = 3
 
-// A VerificationSession, as much of it as record() reads (Stripe.Identity.VerificationSession fits)
 export type IdSession = {
   id: string, status: string, metadata?: Record<string, string> | null, last_verification_report?: unknown,
   last_error?: { code?: string | null, reason?: string | null } | null,
@@ -43,7 +42,6 @@ export function nameErr(first: unknown, last: unknown, fullName: string, legalNa
   return null
 }
 
-// What a session says about the check, before anything is written
 export function outcome(s: IdSession, cur: Check, fullName: string, legalName: string): Outcome {
   const report = typeof s.last_verification_report === 'string' ? s.last_verification_report : undefined
   const base = { ...cur, at: now(), report: report ?? cur.report }
@@ -90,30 +88,23 @@ export async function record(s: IdSession, a: Acct): Promise<Outcome | null> {
   })
 }
 
-/** The member's current check, if any. */
 export const currentCheck = async (uid: number, c?: Conn) => ((await secureField(uid, 'ssnData', c) ?? {}) as Data).stripe as Check | undefined
 
-/** Make id the member's current check, open for a try: a new session (from: just the tries so far) or the same one again (from: the check). */
+// from: just the tries so far for a new session, or the current check when the same session is tried again
 export const newCheck = (uid: number, id: string, given: string, from: Partial<Check>) => inTx(async c => {
   const d = (await secureField(uid, 'ssnData', c) ?? {}) as Data
   const stripe: Check = { ...from, id, status: 'open', at: now(), given, tries: from.tries ?? 0 }
   await updateAcct(uid, { ssnData: { ...d, stripe } }, uid, c)
 })
 
-/**
- * The member's check is still going (Stripe is processing it): the identity step is done and, as PHP does while its lookup
- * has not passed, the ssn step waits at the end; record() marks it done when Stripe verifies. Returns the next step.
- */
+// As PHP while its lookup had not passed: the ssn step waits at the end until record() sees Stripe verify
 export async function pending(uid: number) {
   const next = await stepDone(uid, 'verifyid')
   if (next) await addStep(uid, 'ssn')
   return next
 }
 
-/**
- * The member typed the SSN on the identity page instead (or no check service is set up): record why it is not checked,
- * keeping Stripe's reason if a check failed, and tell the staff, who review such accounts (they may activate at once).
- */
+// Staff are told because such an account may activate at once (the activation rule), to be reviewed afterward
 export async function unchecked(a: Acct, service: boolean) {
   const d = (await secureField(a.uid, 'ssnData') ?? {}) as Data
   const why = String(d[SSN_ERR_INDEX] ?? '') || (service ? 'Typed in without the Stripe check.' : 'No SSN check service.')

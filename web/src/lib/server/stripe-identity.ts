@@ -38,13 +38,11 @@ let real: Sessions | null = null
 const sessions = () => fake() ? fakeSessions : real ??= new Stripe(env.STRIPE_IDENTITY_KEY!).identity.verificationSessions as unknown as Sessions
 const site = () => pub.PUBLIC_PHP_BASE_URL ? new URL(pub.PUBLIC_PHP_BASE_URL).host : ''
 
-/** Whether this env checks SSNs with Stripe (if not, the member types the SSN and staff review it). */
 export const checkOn = () => !!env.STRIPE_IDENTITY_KEY || fake()
 
 /**
- * What Stripe's screen needs to open for the member: the client secret of the member's open check, or of a new one
- * (none if Stripe already has the member's answers). given is the birth date the member typed (YYYY-MM-DD), to compare
- * with Stripe's. Throws StepError when no try is left.
+ * The client secret Stripe's screen needs: of the member's open check, or of a new one; none if Stripe already has the
+ * member's answers. given: the birth date the member typed (YYYY-MM-DD), for record() to compare.
  */
 export async function startCheck(a: Acct, given: string) {
   const cur = await currentCheck(a.uid)
@@ -64,7 +62,6 @@ export async function startCheck(a: Acct, given: string) {
   return { secret: s.client_secret!, key: fake() ? '' : stripePublicKey() }
 }
 
-/** Ask Stripe how the member's check stands and record it (see record); null if the member has none. */
 export async function checkNow(a: Acct) {
   const cur = await currentCheck(a.uid)
   return cur ? record(await sessions().retrieve(cur.id, { expand: EXPAND }), a) : null
@@ -72,10 +69,7 @@ export async function checkNow(a: Acct) {
 
 export class BadSignature extends Error {}
 
-/**
- * Handle a webhook call from Stripe: check its signature (and age), then for a verification session event of this env,
- * ask Stripe for the session with its verified outputs and record it. Throws BadSignature.
- */
+// The event's own copy of the session lacks the verified outputs (they must be expanded), so it is asked for again
 export async function webhook(raw: string, sig: string | null) {
   const secret = env.STRIPE_IDENTITY_WEBHOOK_SECRET
   let e: Stripe.Event

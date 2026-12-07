@@ -39,7 +39,7 @@ export function verifyInput(b: Record<string, unknown>): VerifyInput {
   }
 }
 
-// The legal name and birth date, checked as formVerifyId_validate does. Throws StepError for the member.
+// As formVerifyId_validate
 async function nameDob(a: Acct, input: VerifyInput) {
   if (hasBit(a.flags, 'co')) throw new StepError('A company account does not have this step.')
   const legalName = input.legalName.replace(/\s+/g, ' ').trim() || a.fullName
@@ -54,7 +54,6 @@ async function nameDob(a: Acct, input: VerifyInput) {
   return legalName
 }
 
-/** Save the legal name and birth date, and open Stripe's screen for the SSN check (see startCheck). Throws StepError. */
 export async function startVerify(a: Acct, by: number, input: VerifyInput) {
   if (!checkOn()) throw new StepError('Type your social security number below.')
   const legalName = await nameDob(a, input)
@@ -64,11 +63,7 @@ export async function startVerify(a: Acct, by: number, input: VerifyInput) {
 
 export type CheckAnswer = { status: string, error?: string, retry?: boolean, done?: boolean }
 
-/**
- * How the member's Stripe check stands, once Stripe's screen has closed. Verified (record() has marked the steps) or still
- * processing (the ssn step then waits at the end, see pending): done, on to the next step. Otherwise what went wrong, if
- * anything, and whether another try is allowed; the member can also type the SSN instead.
- */
+// Once Stripe's screen has closed: verified or still processing means on to the next step; otherwise what went wrong and whether another try is left
 export async function checkVerify(a: Acct): Promise<CheckAnswer> {
   const o = await checkNow(a)
   if (!o) return { status: 'none' }

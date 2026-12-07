@@ -68,7 +68,6 @@ async function lock(c: Conn, uid: number, blobs: Blob[] = [], want: string[] = [
   return { flags: BigInt(r.flags), steps: BigInt(r.steps), activated: Number(r.activated), data: parseData(r.data), secure: blob('secure'), vsecure: blob('vsecure'), cols }
 }
 
-/** A field of users.secure, read with the row locked (until the caller's transaction ends, if given one). */
 export const secureField = (uid: number, k: string, c?: Conn) => withConn(c, async c => (await lock(c, uid, ['secure'])).secure[k])
 
 // What PHP's recordChanges compares and stores: loose numeric equality, and the old and new values as strings,
