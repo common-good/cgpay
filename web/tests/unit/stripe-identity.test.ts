@@ -104,6 +104,10 @@ describe('Stripe SSN check', () => {
     expect(secure.ssnData).toMatchObject({ stripe: { id: `vs_fake_${UID}`, status: 'open', given: '1990-03-04', tries: 0 } })
     await startCheck(acct(), '1990-03-05')
     expect(secure.ssnData).toMatchObject({ stripe: { id: `vs_fake_${UID}`, given: '1990-03-05', tries: 0 } })
+    secure.ssnData = { stripe: check({ id: `vs_fake_${UID}`, status: 'processing' }) }
+    await webhook(...signed(verified({ id: `vs_fake_${UID}`, status: 'processing' }), 'identity.verification_session.processing'))
+    expect(await startCheck(acct(), '1990-03-04')).toEqual({ secret: '', key: '' }) // Stripe has the answers already
+    expect(secure.ssnData).toMatchObject({ stripe: { id: `vs_fake_${UID}`, status: 'processing' } })
     secure.ssnData = { stripe: check({ id: `vs_fake_${UID}`, status: 'failed', tries: 3 }) }
     await expect(startCheck(acct(), '1990-03-04')).rejects.toThrow('Stripe could not verify you')
     secure.ssnData = { stripe: check({ status: 'verified' }) }

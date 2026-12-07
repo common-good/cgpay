@@ -51,7 +51,7 @@
   async function verify() {
     const r = await api('start', { legalName: v.legalName, dob: v.dob })
     if (r.error) return void ([error, saving] = [r.error, false])
-    if (r.key) await (await loadStripe(r.key))?.verifyIdentity(r.secret)
+    if (r.key && r.secret) await (await loadStripe(r.key))?.verifyIdentity(r.secret)
     const c = await api('check')
     if (c.next) return goNext(c.next)
     tried = true

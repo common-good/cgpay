@@ -42,16 +42,18 @@ const site = () => pub.PUBLIC_PHP_BASE_URL ? new URL(pub.PUBLIC_PHP_BASE_URL).ho
 export const checkOn = () => !!env.STRIPE_IDENTITY_KEY || fake()
 
 /**
- * What Stripe's screen needs to open for the member: the client secret of the member's open check, or of a new one.
- * given is the birth date the member typed (YYYY-MM-DD), to compare with Stripe's. Throws StepError when no try is left.
+ * What Stripe's screen needs to open for the member: the client secret of the member's open check, or of a new one
+ * (none if Stripe already has the member's answers). given is the birth date the member typed (YYYY-MM-DD), to compare
+ * with Stripe's. Throws StepError when no try is left.
  */
 export async function startCheck(a: Acct, given: string) {
   const cur = await currentCheck(a.uid)
   if (cur?.status === 'verified') throw new StepError('Your identity is already verified.')
   const tries = (cur?.tries ?? 0) + (cur?.status === 'mismatch' ? 1 : 0)
   if (tries >= MAX_TRIES) throw new StepError(NO_TRIES)
-  if (cur && ['open', 'failed'].includes(cur.status)) {
+  if (cur && ['open', 'failed', 'processing'].includes(cur.status)) {
     const s = await sessions().retrieve(cur.id)
+    if (s.status === 'processing' || s.status === 'verified') return { secret: '', key: '' } // Stripe has the answers: the page asks how it went (checkNow)
     if (s.status === 'requires_input' && s.client_secret) {
       await newCheck(a.uid, cur.id, given, cur)
       return { secret: s.client_secret, key: fake() ? '' : stripePublicKey() }
