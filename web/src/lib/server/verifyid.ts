@@ -3,13 +3,14 @@
 // (PHOTOID_DIR/<account ID>), so the admin pages read it as before.
 
 import { mkdir, writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
-import { dev } from '$app/environment'
+import { dirname, resolve } from 'node:path'
 import { env } from '$env/dynamic/private'
 import { hasBit, stepNum } from '../cg-defs'
 import { cry } from './cry'
+import { confPath } from './cgconf'
 import { mainQid } from './acct-ids'
-import { stepDone, updateAcct, type Acct } from './acct-data'
+import { addStep, stepDone, updateAcct, type Acct } from './acct-data'
+import { checkSsn } from './ssn-check'
 import { tellAdmin } from './php-tell'
 import { CGF_PHONE, onSanctionsList } from './contact'
 import { StepError, progress, stepsLeft } from './steps'
@@ -19,12 +20,8 @@ import { validateFullName } from '../signup-validation'
 const MAX_FILE = 360_000
 const ID_TYPES = ['image/jpeg', 'image/png', 'application/pdf']
 
-/** Where PHP keeps the uploaded IDs: PHOTOID_DIR, or (dev only) the one in the cg checkout beside this repo. */
-function idDir() {
-  if (env.PHOTOID_DIR) return env.PHOTOID_DIR
-  if (dev) return resolve(process.cwd(), '../../cg/cgPhotoTemp/photoids')
-  throw new Error('PHOTOID_DIR is not set')
-}
+/** Where PHP keeps the uploaded IDs: PHOTOID_DIR, or else the one in the cg checkout whose config.json node reads (<cg>/config/config.json). */
+const idDir = () => env.PHOTOID_DIR || resolve(dirname(confPath()), '../cgPhotoTemp/photoids')
 
 /** What the page shows; null once the SSN is verified and the step is not next (PHP sends the member on: no redo). */
 export function verifyView(a: Acct) {
@@ -44,7 +41,8 @@ export function verifyInput(b: Record<string, unknown>): VerifyInput {
 
 /**
  * Check and save the identity step, as formVerifyId_validate and _submit do, and mark it done. With the SSN method it
- * saves the SSN; with the ID method it saves the file and tells the staff to check it. Throws StepError for the member.
+ * saves the SSN, adds the ssn step at the end (as PHP does, unless this is the last step) and checks the SSN (ssn-check.ts);
+ * with the ID method it saves the file and tells the staff to check it. Throws StepError for the member.
  */
 export async function saveVerify(a: Acct, by: number, input: VerifyInput) {
   if (hasBit(a.flags, 'co')) throw new StepError('A company account does not have this step.')
@@ -63,10 +61,13 @@ export async function saveVerify(a: Acct, by: number, input: VerifyInput) {
     await mkdir(dir, { recursive: true, mode: 0o755 })
     await writeFile(resolve(dir, mainQid(a.uid)), cry('S', input.file))
   }
-  const ssn = input.method === 'ssn' ? { federalId: cleanSsn(input.federalId) } : {}
-  await updateAcct(a.uid, { legalName, dob: nyMidnight(input.dob)!, ...ssn }, by)
+  const ssn = cleanSsn(input.federalId), dob = nyMidnight(input.dob)!
+  await updateAcct(a.uid, { legalName, dob, ...input.method === 'ssn' ? { federalId: ssn } : {} }, by)
   if (input.method === 'id') await tellAdmin(`ID to verify (${input.idType.trim() || 'ID'}, ${input.fileType}, ${input.file.length} bytes)`, 'verifyid', a.uid)
-  await stepDone(a.uid, 'verifyid')
+  const next = await stepDone(a.uid, 'verifyid')
+  if (input.method === 'id') return
+  if (next) await addStep(a.uid, 'ssn') // as PHP: the member confirms the SSN at the end, unless the check below passes
+  await checkSsn(a, { ssn, legalName, fullName: a.fullName, dob }, by)
 }
 
 function fileErr({ file, fileType }: VerifyInput) {

@@ -9,7 +9,7 @@ Background:
   | uid | steps | task   | stepsLeft        | federalId | dob | legalName |
   | Dee | 0     | person | verifyid contact |           |     |           |
 
-Rule: The SSN and birth date are saved, and the member goes on to the next step
+Rule: The SSN and birth date are saved, the member goes on, and confirms the SSN at the end (no SSN check service yet)
 
 Scenario: A member gives the SSN and birth date
   When on page "settings/verifyid"
@@ -19,8 +19,8 @@ Scenario: A member gives the SSN and birth date
   And click "btn-save"
   Then on page "settings/contact"
   And these "users" rows:
-  | uid | step_verifyid | stepsLeft | legalName      | hasFederalId | hasDob | yob  | underage |
-  | Dee | 1             | contact   | Dee Four Smith | 1            | 1      | 1990 | 0        |
+  | uid | step_verifyid | stepsLeft   | legalName      | hasFederalId | hasDob | yob  | underage |
+  | Dee | 1             | contact ssn | Dee Four Smith | 1            | 1      | 1990 | 0        |
 
 Scenario: A member under 21 is marked underage
   When on page "settings/verifyid"

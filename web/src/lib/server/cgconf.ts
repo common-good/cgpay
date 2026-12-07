@@ -14,7 +14,7 @@ export type CryHow = { hows: string[]; pw: Buffer; iv: Buffer }
 let hows: Partial<Record<CryType, CryHow>> | null = null
 
 // Path to config.json: CG_CONFIG_PATH, or (dev only) the sibling cgmembers-frame checkout.
-function confPath() {
+export function confPath() {
   if (env.CG_CONFIG_PATH) return env.CG_CONFIG_PATH
   if (dev) return resolve(process.cwd(), '../../cg/config/config.json')
   throw new Error('CG_CONFIG_PATH is not set')

@@ -12,12 +12,17 @@ const calls: unknown[][] = []
 vi.mock('../../src/lib/server/contact', () => ({ CGF_PHONE: '1', onSanctionsList: async () => sanctioned }))
 vi.mock('../../src/lib/server/cry', () => ({ cry: (t: string, v: Buffer) => Buffer.concat([Buffer.from('`!' + t), v]) }))
 vi.mock('../../src/lib/server/php-tell', () => ({ tellAdmin: async (m: string, topic: string) => { calls.push(['tell', topic, m]) } }))
+let next: string | undefined = 'contact'
 vi.mock('../../src/lib/server/acct-data', () => ({
   updateAcct: async (uid: number, f: object, by: number) => { calls.push(['update', uid, f, by]) },
-  stepDone: async (uid: number, step: string) => { calls.push(['done', uid, step]) }
+  stepDone: async (uid: number, step: string) => { calls.push(['done', uid, step]); return next },
+  addStep: async (uid: number, step: string) => { calls.push(['add', uid, step]) },
+  setRisk: async (_c: unknown, uid: number, k: string, on: boolean) => { calls.push(['risk', uid, k, on]) },
+  inTx: async (f: (c: unknown) => Promise<unknown>) => f({})
 }))
 const { dobErr, nyMidnight, ssnErr } = await import('../../src/lib/verifyid-validation')
 const { saveVerify, verifyInput, verifyView } = await import('../../src/lib/server/verifyid')
+const { checkSsn } = await import('../../src/lib/server/ssn-check')
 const { mainQid } = await import('../../src/lib/server/acct-ids')
 const { stepNum } = await import('../../src/lib/cg-defs')
 
@@ -26,7 +31,7 @@ const acct = (o: object = {}) => ({ uid: UID, flags: 0n, steps: 0n, risks: 0n, f
 const input = (b: object) => verifyInput({ method: 'ssn', legalName: 'Bea Two', dob: '1990-03-04', federalId: '123-45-6789', ...b })
 
 describe('identity step', () => {
-  beforeEach(() => { calls.length = 0; sanctioned = false })
+  beforeEach(() => { calls.length = 0; sanctioned = false; next = 'contact' })
 
   it('makes a birth date midnight in New York, in winter and in summer', () => {
     expect(nyMidnight('1990-01-04')).toBe(Date.UTC(1990, 0, 4, 5) / 1000)
@@ -45,9 +50,28 @@ describe('identity step', () => {
     expect(ssnErr('12345678')).toBe('That is not a valid social security number.')
   })
 
-  it('saves the legal name, birth date and SSN, and marks the step done', async () => {
+  it('saves the legal name, birth date and SSN, marks the step done, adds the ssn step and records the check', async () => {
     await saveVerify(acct(), 7, input({ legalName: ' Beatrice  Two ' }))
-    expect(calls).toEqual([['update', UID, { legalName: 'Beatrice Two', dob: nyMidnight('1990-03-04'), federalId: '123456789' }, 7], ['done', UID, 'verifyid']])
+    expect(calls).toEqual([['update', UID, { legalName: 'Beatrice Two', dob: nyMidnight('1990-03-04'), federalId: '123456789' }, 7], ['done', UID, 'verifyid'],
+      ['add', UID, 'ssn'], ['update', UID, { ssnData: { CGerror: 'No SSN check service.' } }, 7]])
+  })
+
+  it('adds no ssn step when this was the last step (as PHP)', async () => {
+    next = undefined
+    await saveVerify(acct(), 7, input({}))
+    expect(calls.map(c => c[0])).toEqual(['update', 'done', 'update'])
+  })
+
+  it('on a passed check marks both steps done, and marks the birth date off when the records have none', async () => {
+    const facts = { ssn: '123456789', legalName: 'Bea Two', fullName: 'Bea Two', dob: 1 }
+    await checkSsn(acct(), facts, 7, async () => ({ ok: true }))
+    expect(calls).toEqual([['update', UID, { ssnData: {} }, 7], ['done', UID, 'verifyid'], ['done', UID, 'ssn']])
+    calls.length = 0
+    await checkSsn(acct(), facts, 7, async () => ({ ok: true, dobUnknown: true }))
+    expect(calls).toEqual([['update', UID, { ssnData: { CGerror: 'Cannot verify birthdate' } }, 7], ['risk', UID, 'dobOff', true], ['done', UID, 'verifyid'], ['done', UID, 'ssn']])
+    calls.length = 0
+    await checkSsn(acct(), facts, 7, async () => { throw new Error('down') })
+    expect(calls).toEqual([])
   })
 
   it('saves a photo of an ID encrypted where PHP keeps it, and tells the staff', async () => {
