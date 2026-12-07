@@ -6,8 +6,8 @@ Feature: Identity verification
 Background:
   Given signed in as "Dee"
   And these "users" rows:
-  | uid | steps | task   | stepsLeft        | federalId | dob | legalName |
-  | Dee | 0     | person | verifyid contact |           |     |           |
+  | uid | steps | task   | stepsLeft        | federalId | dob | legalName | ssnData |
+  | Dee | 0     | person | verifyid contact |           |     |           |         |
 
 Rule: Stripe checks the SSN; a verified check saves the SSN and birth date and finishes the identity step
 

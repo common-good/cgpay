@@ -22,13 +22,15 @@ const EXPAND = ['verified_outputs.id_number', 'verified_outputs.dob']
 const EVENTS = ['verified', 'requires_input', 'processing', 'canceled'].map(k => `identity.verification_session.${k}`)
 export const NO_TRIES = 'Stripe could not verify you. Type your social security number below instead.'
 
-// E2E runs (E2E_FAKE_STRIPE=1, never in production): sessions live in memory, and a signed test event sets one's outcome
+// E2E runs (E2E_FAKE_STRIPE=1, never in production): sessions live in memory, and a signed test event sets one's outcome,
+// also ahead of the session (armed): the next one created takes it, so nothing is left over for the next scenario
 const fake = () => env.E2E_FAKE_STRIPE === '1' && process.env.NODE_ENV !== 'production'
-const fakes = new Map<string, Session>()
+const fakes = new Map<string, Session & { armed?: boolean }>()
 const fakeSessions: Sessions = {
   create: async ({ metadata }) => {
     const id = `vs_fake_${metadata.uid}`
-    fakes.set(id, { ...fakes.get(id) ?? { status: 'requires_input' }, id, metadata, client_secret: `${id}_secret` })
+    const old = fakes.get(id)
+    fakes.set(id, { ...old?.armed ? old : { status: 'requires_input' }, armed: false, id, metadata, client_secret: `${id}_secret` })
     return fakes.get(id)!
   },
   retrieve: async id => fakes.get(id) ?? { id, status: 'requires_input' }
@@ -82,7 +84,7 @@ export async function webhook(raw: string, sig: string | null) {
   if (!EVENTS.includes(e.type)) return
   const s = e.data.object as unknown as Session
   if (s.metadata?.site !== site()) return
-  if (fake()) fakes.set(s.id, { ...fakes.get(s.id), ...s })
+  if (fake()) fakes.set(s.id, { ...fakes.get(s.id), ...s, armed: true })
   const a = await getAcct(Number(s.metadata.uid))
   if (a) await record(await sessions().retrieve(s.id, { expand: EXPAND }), a)
 }
