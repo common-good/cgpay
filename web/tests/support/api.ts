@@ -3,6 +3,7 @@ import type { App } from '../steps/fixtures'
 import { uidOf } from './accounts'
 import { rowProblems } from './compare'
 import { tableData } from './table'
+import { phpQ } from './test-reset'
 
 // Calls to the app's own JSON endpoints, and checks of what came back.
 type Rows = Record<string, unknown>[]
@@ -14,6 +15,13 @@ function flat(o: Record<string, unknown>, prefix = ''): Record<string, unknown> 
 }
 
 const E2E_STRIPE_SECRET = 'whsec_e2e' // STRIPE_IDENTITY_WEBHOOK_SECRET of the test server (playwright.config.ts)
+
+// A call to the app's IRS TIN Matching endpoints, as PHP makes it (server to server, with the shared secret)
+async function tin(app: App, op: string, data: object) {
+  const res = await app.page.request.post(`/api/tin/${op}`, { headers: { 'x-cg-internal-token': process.env.PHP_SSO_SECRET ?? '' }, data })
+  if (!res.ok()) throw new Error(`/api/tin/${op} said ${res.status()} ${await res.text()}`)
+  return await res.json()
+}
 
 export default {
   /** Post the row to /api/<path>, signed in as whoever the browser is; the reply is kept for the Then steps. */
@@ -36,6 +44,15 @@ export default {
     const payload = JSON.stringify({ id: `evt_${Date.now()}`, object: 'event', type: `identity.verification_session.${r.status}`, data: { object: session } })
     const res = await app.page.request.post('/api/stripe/identity', { headers: { 'content-type': 'application/json', 'stripe-signature': Stripe.webhooks.generateTestHeaderString({ payload, secret: E2E_STRIPE_SECRET }) }, data: payload })
     if (!res.ok()) throw new Error(`Stripe answers: the webhook said ${res.status()} ${await res.text()}`)
+  },
+
+  /** The test server's fake IRS (TIN Matching) does not answer, or answers again. */
+  async irsDown(app: App, down: boolean) { await tin(app, 'fake', { down }) },
+
+  /** The daily IRS run (PHP's cron starts it), with every check waiting for it due now. */
+  async irsDaily(app: App) {
+    await phpQ()(`UPDATE tin_checks SET nextAt=0 WHERE uid BETWEEN ${uidOf('Abe')} AND ${uidOf('Ida')}`)
+    app.reply = flat(await tin(app, 'daily', { wait: true }))
   },
 
   /** Define a variable as a field of the last reply (named as in reply row:), to send in a later post. */

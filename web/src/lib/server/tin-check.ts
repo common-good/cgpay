@@ -112,11 +112,19 @@ export async function record(uid: number, code: number, name: string, how: How) 
   if (WRONG.includes(code)) await tellMember(uid, 'tin mismatch')
 }
 
-/** The daily run: due checks (up to IRS_DAILY_MAX sends in 24 hours), then the IRS mailbox. */
+let running = false
+
+/** The daily run: due checks (up to IRS_DAILY_MAX sends in 24 hours), then the IRS mailbox. One at a time. */
 export async function daily() {
   if (!irsOn()) return { off: true }
-  const room = Number(env.IRS_DAILY_MAX || 500) - await one("SELECT COUNT(*) FROM tin_log WHERE kind='sent' AND created>?", [now() - DAY])
-  return { ...room > 0 ? await sendDue(undefined, room) : { sent: 0, later: 0, old: 0, down: 0 }, sor: await sorRead() }
+  if (running) return { running: true }
+  running = true
+  try {
+    const room = Number(env.IRS_DAILY_MAX || 500) - await one("SELECT COUNT(*) FROM tin_log WHERE kind='sent' AND created>?", [now() - DAY])
+    return { ...room > 0 ? await sendDue(undefined, room) : { sent: 0, later: 0, old: 0, down: 0 }, sor: await sorRead() }
+  } finally {
+    running = false
+  }
 }
 
 // Tell the staff about each new message in our SOR mailbox (once each), and record the results of a bulk file that came in one.

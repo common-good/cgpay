@@ -2,7 +2,7 @@
 // POST /api/tin/queue {how, items: [{uid, ssn, name}]}: queue checks (retype: the member typed the SSN again, sent at once; backfill: by the daily run)
 // POST /api/tin/bulk {items}: queue them as in a bulk file and return the file's text ({file})
 // POST /api/tin/result {text}: record the IRS's bulk result file ({recorded, skipped})
-// POST /api/tin/daily: the daily run (PHP's cron); POST /api/tin/status: how the queue stands
+// POST /api/tin/daily {wait}: start the daily run (PHP's cron), or with wait run it and return what it did; POST /api/tin/status: how the queue stands
 // POST /api/tin/fake {down, sor}: set the fake IRS (only with E2E_FAKE_IRS=1)
 
 import { error, json } from '@sveltejs/kit'
@@ -35,7 +35,12 @@ export const POST: RequestHandler = async ({ request, params }) => {
     }
     case 'bulk': return json({ file: await bulkFile(items(b.items)) })
     case 'result': return json(await bulkResult(String(b.text ?? '')))
-    case 'daily': return json(await daily())
+    case 'daily': {
+      const run = daily()
+      if (b.wait) return json(await run)
+      run.catch(e => console.error('[api/tin/daily]', e))
+      return json({ started: true }) // sending can take minutes: PHP's cron does not wait
+    }
     case 'status': return json(await queueStatus())
     case 'fake': {
       if (!fake()) throw error(404, 'No such operation.')
