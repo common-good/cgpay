@@ -45,7 +45,7 @@ export function nameErr(first: unknown, last: unknown, fullName: string, legalNa
 
 export function outcome(s: IdSession, cur: Check, fullName: string, legalName: string): Outcome {
   const report = typeof s.last_verification_report === 'string' ? s.last_verification_report : undefined
-  const base = { ...cur, at: now(), report: report ?? cur.report }
+  const base = { ...cur, at: now(), ...report ? { report } : {} } // never an undefined value: PHP's serialize has none
   if (s.status === 'verified') {
     const o = s.verified_outputs ?? {}, dob = ymd(o.dob), name = [o.first_name, o.last_name].filter(Boolean).join(' ')
     const error = nameErr(o.first_name, o.last_name, fullName, legalName)

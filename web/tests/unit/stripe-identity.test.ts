@@ -56,6 +56,7 @@ describe('Stripe SSN check', () => {
     expect(o).toMatchObject({ status: 'failed', tries: 2, code: 'id_number_mismatch', error: 'No match.', report: 'vr_2' })
     expect(outcome(failed('vr_2'), o, 'Bea Two', 'Bea Two').tries).toBe(2)
     expect(outcome({ id: 'vs_1', status: 'requires_input', last_error: null }, check(), 'Bea Two', 'Bea Two').status).toBe('open')
+    expect(Object.values(outcome({ id: 'vs_1', status: 'requires_input', last_error: null }, check(), 'Bea Two', 'Bea Two'))).not.toContain(undefined) // no report yet
     expect(outcome({ id: 'vs_1', status: 'processing' }, check(), 'Bea Two', 'Bea Two').status).toBe('processing')
     expect(outcome({ id: 'vs_1', status: 'canceled' }, check(), 'Bea Two', 'Bea Two')).toMatchObject({ status: 'canceled', error: 'The check was canceled.' })
   })
