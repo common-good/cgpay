@@ -8,7 +8,7 @@
 import Stripe from 'stripe'
 import { env } from '$env/dynamic/private'
 import { env as pub } from '$env/dynamic/public'
-import { getAcct, type Acct } from './acct-data'
+import { getAcct, type Acct, type Data } from './acct-data'
 import { stripePublicKey } from './cgconf'
 import { MAX_TRIES, currentCheck, newCheck, record, type IdSession } from './ssn-check'
 import { StepError } from './steps'
@@ -44,9 +44,10 @@ export const checkOn = () => !!env.STRIPE_IDENTITY_KEY || fake()
 
 /**
  * The client secret Stripe's screen needs: of the member's open check, or of a new one; none if Stripe already has the
- * member's answers. given: the birth date (YYYY-MM-DD) and SSN's last 4 the member typed, for record() to compare.
+ * member's answers. given: the birth date (YYYY-MM-DD) and SSN's last 4 the member typed, for record() to compare; save: what
+ * the member typed, saved only with a check opened for it.
  */
-export async function startCheck(a: Acct, given: { dob: string, ssn4: string }) {
+export async function startCheck(a: Acct, given: { dob: string, ssn4: string }, save: Data = {}, by = a.uid) {
   const cur = await currentCheck(a.uid)
   if (cur?.status === 'verified') throw new StepError('Your identity is already verified.')
   const tries = (cur?.tries ?? 0) + (cur?.status === 'mismatch' ? 1 : 0)
@@ -55,12 +56,12 @@ export async function startCheck(a: Acct, given: { dob: string, ssn4: string }) 
     const s = await sessions().retrieve(cur.id)
     if (s.status === 'processing' || s.status === 'verified') return { secret: '', key: '' } // Stripe has the answers: the page asks how it went (checkNow)
     if (s.status === 'requires_input' && s.client_secret) {
-      await newCheck(a.uid, cur.id, given, cur)
+      await newCheck(a.uid, cur.id, given, cur, save, by)
       return { secret: s.client_secret, key: fake() ? '' : stripePublicKey() }
     }
   }
   const s = await sessions().create({ type: 'id_number', metadata: { uid: String(a.uid), site: site() } })
-  await newCheck(a.uid, s.id, given, { tries })
+  await newCheck(a.uid, s.id, given, { tries }, save, by)
   return { secret: s.client_secret!, key: fake() ? '' : stripePublicKey() }
 }
 

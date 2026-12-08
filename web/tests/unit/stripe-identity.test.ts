@@ -102,13 +102,16 @@ describe('Stripe SSN check', () => {
   })
 
   it('opens a check, reuses it while open, and stops after three failed tries or once verified', async () => {
-    expect(await startCheck(acct(), { dob: '1990-03-04', ssn4: '6789' })).toEqual({ secret: `vs_fake_${UID}_secret`, key: '' })
+    expect(await startCheck(acct(), { dob: '1990-03-04', ssn4: '6789' }, { federalId: '123456789' })).toEqual({ secret: `vs_fake_${UID}_secret`, key: '' })
+    expect(calls.at(-1)).toEqual(['update', UID, ['federalId', 'ssnData']]) // what the member typed goes with the check that compares it
     expect(secure.ssnData).toMatchObject({ stripe: { id: `vs_fake_${UID}`, status: 'open', given: '1990-03-04', ssn4: '6789', tries: 0 } })
     await startCheck(acct(), { dob: '1990-03-05', ssn4: '6789' })
     expect(secure.ssnData).toMatchObject({ stripe: { id: `vs_fake_${UID}`, given: '1990-03-05', tries: 0 } })
     secure.ssnData = { stripe: check({ id: `vs_fake_${UID}`, status: 'processing' }) }
     await webhook(...signed(verified({ id: `vs_fake_${UID}`, status: 'processing' }), 'identity.verification_session.processing'))
-    expect(await startCheck(acct(), { dob: '1990-03-04', ssn4: '6789' })).toEqual({ secret: '', key: '' }) // Stripe has the answers already
+    calls.length = 0
+    expect(await startCheck(acct(), { dob: '1990-03-04', ssn4: '1111' }, { federalId: '999991111' })).toEqual({ secret: '', key: '' }) // Stripe has the answers already
+    expect(calls.filter(c => c[0] === 'update')).toEqual([]) // so another SSN typed now is not saved
     expect(secure.ssnData).toMatchObject({ stripe: { id: `vs_fake_${UID}`, status: 'processing' } })
     secure.ssnData = { stripe: check({ id: `vs_fake_${UID}`, status: 'failed', tries: 3 }) }
     await expect(startCheck(acct(), { dob: '1990-03-04', ssn4: '6789' })).rejects.toThrow('Stripe could not verify you')

@@ -91,11 +91,12 @@ export async function record(s: IdSession, a: Acct): Promise<Outcome | null> {
 
 export const currentCheck = async (uid: number, c?: Conn) => ((await secureField(uid, 'ssnData', c) ?? {}) as Data).stripe as Check | undefined
 
-// from: just the tries so far for a new session, or the current check when the same session is tried again
-export const newCheck = (uid: number, id: string, given: { dob: string, ssn4: string }, from: Partial<Check>) => inTx(async c => {
+// from: just the tries so far for a new session, or the current check when the same session is tried again.
+// save: what the member typed (legal name, birth date, SSN), written with the check so they always agree with what it compares.
+export const newCheck = (uid: number, id: string, given: { dob: string, ssn4: string }, from: Partial<Check>, save: Data = {}, by = uid) => inTx(async c => {
   const d = (await secureField(uid, 'ssnData', c) ?? {}) as Data
   const stripe: Check = { ...from, id, status: 'open', at: now(), given: given.dob, ssn4: given.ssn4, tries: from.tries ?? 0 }
-  await updateAcct(uid, { ssnData: { ...d, stripe } }, uid, c)
+  await updateAcct(uid, { ...save, ssnData: { ...d, stripe } }, by, c)
 })
 
 // As PHP while its lookup had not passed: the ssn step waits at the end until record() sees Stripe verify

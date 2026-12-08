@@ -60,8 +60,7 @@ export async function startVerify(a: Acct, by: number, input: VerifyInput) {
   const err = ssnErr(input.federalId)
   if (err) throw new StepError(err)
   const ssn = cleanSsn(input.federalId)
-  await updateAcct(a.uid, { legalName, dob: nyMidnight(input.dob)!, federalId: ssn }, by)
-  return startCheck({ ...a, data: { ...a.data, legalName } }, { dob: input.dob.trim(), ssn4: ssn.slice(-4) })
+  return startCheck({ ...a, data: { ...a.data, legalName } }, { dob: input.dob.trim(), ssn4: ssn.slice(-4) }, { legalName, dob: nyMidnight(input.dob)!, federalId: ssn }, by)
 }
 
 export type CheckAnswer = { status: string, error?: string, retry?: boolean, done?: boolean }
