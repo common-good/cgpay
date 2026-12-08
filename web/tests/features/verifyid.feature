@@ -9,16 +9,16 @@ Background:
   | uid | steps | task   | stepsLeft        | federalId | dob | legalName | ssnData |
   | Dee | 0     | person | verifyid contact |           |     |           |         |
 
-Rule: Stripe checks the SSN; a verified check saves the SSN and birth date and finishes the identity step
+Rule: The member types the SSN here; Stripe checks the name, birth date and the SSN's last 4, and a verified check finishes the identity step
 
 Scenario: Stripe verifies the member
   Given Stripe answers for "Dee" with row:
-  | status   | first | last | dob        | ssn       |
-  | verified | Dee   | Four | 1990-03-04 | 123456789 |
+  | status   | first | last | dob        | ssn  |
+  | verified | Dee   | Four | 1990-03-04 | 6789 |
   When on page "settings/verifyid"
   And input:
-  | legalName      | dob        |
-  | Dee Four Smith | 1990-03-04 |
+  | legalName      | dob        | federalId   |
+  | Dee Four Smith | 1990-03-04 | 123-45-6789 |
   And click "btn-save"
   Then on page "settings/contact"
   And these "users" rows:
@@ -27,31 +27,49 @@ Scenario: Stripe verifies the member
 
 Scenario: Stripe verifies someone whose name does not match the member's
   Given Stripe answers for "Dee" with row:
-  | status   | first | last  | dob        | ssn       |
-  | verified | Al    | Smith | 1990-03-04 | 123456789 |
+  | status   | first | last  | dob        | ssn  |
+  | verified | Al    | Smith | 1990-03-04 | 6789 |
   When on page "settings/verifyid"
-  And input "dob": "1990-03-04"
+  And input:
+  | dob        | federalId   |
+  | 1990-03-04 | 123-45-6789 |
   And click "btn-save"
   Then see "method-ssn"
   And these "users" rows:
   | uid | step_verifyid | hasFederalId | ssnCheck | ssnError                  |
-  | Dee | 0             | 0            | mismatch | Last name does not match. |
+  | Dee | 0             | 1            | mismatch | Last name does not match. |
+
+Scenario: Stripe verifies someone with other last 4 digits of the SSN
+  Given Stripe answers for "Dee" with row:
+  | status   | first | last | dob        | ssn  |
+  | verified | Dee   | Four | 1990-03-04 | 1234 |
+  When on page "settings/verifyid"
+  And input:
+  | dob        | federalId   |
+  | 1990-03-04 | 123-45-6789 |
+  And click "btn-save"
+  Then see "method-ssn"
+  And these "users" rows:
+  | uid | step_verifyid | ssnCheck | ssnError            |
+  | Dee | 0             | mismatch | SSN does not match. |
 
 Scenario: Stripe is still checking when its screen closes, so the member goes on and the ssn step waits for the answer
   Given Stripe answers for "Dee" with row:
   | status     |
   | processing |
   When on page "settings/verifyid"
-  And input "dob": "1990-03-04"
+  And input:
+  | dob        | federalId   |
+  | 1990-03-04 | 123-45-6789 |
   And click "btn-save"
   Then on page "settings/contact"
   And these "users" rows:
   | uid | step_verifyid | step_ssn | stepsLeft   | hasFederalId | ssnCheck   |
-  | Dee | 1             | 0        | contact ssn | 0            | processing |
+  | Dee | 1             | 0        | contact ssn | 1            | processing |
 
   When Stripe answers for "Dee" with row:
-  | status   | first | last | dob        | ssn       |
-  | verified | Dee   | Four | 1990-03-04 | 123456789 |
+  | status   | first | last | dob        | ssn  |
+  | verified | Dee   | Four | 1990-03-04 | 6789 |
   Then these "users" rows:
   | uid | step_ssn | stepsLeft | hasFederalId | ssnCheck |
   | Dee | 1        | contact   | 1            | verified |
@@ -61,7 +79,9 @@ Scenario: Stripe cannot verify the member, who may try again
   | status         | code               |
   | requires_input | id_number_mismatch |
   When on page "settings/verifyid"
-  And input "dob": "1990-03-04"
+  And input:
+  | dob        | federalId   |
+  | 1990-03-04 | 123-45-6789 |
   And click "btn-save"
   Then see "method-stripe"
   And see "method-ssn"
@@ -71,24 +91,25 @@ Scenario: Stripe cannot verify the member, who may try again
 
 Scenario: A member under 21 is marked underage
   When on page "settings/verifyid"
-  And input "dob": "%ymd-19y"
+  And input:
+  | dob      | federalId   |
+  | %ymd-19y | 123-45-6789 |
   And click "btn-save"
   Then these "users" rows:
   | uid | underage | hasDob |
   | Dee | 1        | 1      |
 
-Rule: After a try with Stripe, the member may type the SSN instead; it is saved unchecked, the staff are told, and the member confirms it at the end
+Rule: After a try with Stripe, the member may go on without Stripe's check; the SSN is kept unchecked, the staff are told, and the member confirms it at the end
 
-Scenario: A member closes Stripe's screen and types the SSN instead
+Scenario: A member closes Stripe's screen and goes on without Stripe's check
   When on page "settings/verifyid"
   And input:
-  | legalName      | dob        |
-  | Dee Four Smith | 1990-03-04 |
+  | legalName      | dob        | federalId   |
+  | Dee Four Smith | 1990-03-04 | 123-45-6789 |
   And click "btn-save"
   Then see "method-ssn"
 
   When click "method-ssn"
-  And input "federalId": "123-45-6789"
   And click "btn-save"
   Then on page "settings/contact"
   And these "users" rows:
@@ -97,10 +118,9 @@ Scenario: A member closes Stripe's screen and types the SSN instead
 
 Scenario: A member must give a whole SSN
   When on page "settings/verifyid"
-  And input "dob": "1990-03-04"
-  And click "btn-save"
-  And click "method-ssn"
-  And input "federalId": "123-45"
+  And input:
+  | dob        | federalId |
+  | 1990-03-04 | 123-45    |
   And click "btn-save"
   Then error "That is not a valid social security number."
   And these "users" rows:

@@ -57,8 +57,11 @@ async function nameDob(a: Acct, input: VerifyInput) {
 export async function startVerify(a: Acct, by: number, input: VerifyInput) {
   if (!checkOn()) throw new StepError('Type your social security number below.')
   const legalName = await nameDob(a, input)
-  await updateAcct(a.uid, { legalName, dob: nyMidnight(input.dob)! }, by)
-  return startCheck({ ...a, data: { ...a.data, legalName } }, input.dob.trim())
+  const err = ssnErr(input.federalId)
+  if (err) throw new StepError(err)
+  const ssn = cleanSsn(input.federalId)
+  await updateAcct(a.uid, { legalName, dob: nyMidnight(input.dob)!, federalId: ssn }, by)
+  return startCheck({ ...a, data: { ...a.data, legalName } }, { dob: input.dob.trim(), ssn4: ssn.slice(-4) })
 }
 
 export type CheckAnswer = { status: string, error?: string, retry?: boolean, done?: boolean }
@@ -70,7 +73,7 @@ export async function checkVerify(a: Acct): Promise<CheckAnswer> {
   if (o.status === 'processing') await pending(a.uid)
   if (o.status === 'verified' || o.status === 'processing') return { status: o.status, done: true }
   const tries = o.tries + (o.status === 'mismatch' ? 1 : 0)
-  const error = o.status === 'mismatch' ? 'Stripe verified someone, but the name or birth date does not match yours.' : o.error
+  const error = o.status === 'mismatch' ? 'Stripe verified someone, but the name, birth date or social security number does not match yours.' : o.error
   return { status: o.status, ...error ? { error: tries >= MAX_TRIES ? `${error} ${NO_TRIES}` : error } : {}, retry: tries < MAX_TRIES }
 }
 

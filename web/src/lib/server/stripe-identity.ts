@@ -44,9 +44,9 @@ export const checkOn = () => !!env.STRIPE_IDENTITY_KEY || fake()
 
 /**
  * The client secret Stripe's screen needs: of the member's open check, or of a new one; none if Stripe already has the
- * member's answers. given: the birth date the member typed (YYYY-MM-DD), for record() to compare.
+ * member's answers. given: the birth date (YYYY-MM-DD) and SSN's last 4 the member typed, for record() to compare.
  */
-export async function startCheck(a: Acct, given: string) {
+export async function startCheck(a: Acct, given: { dob: string, ssn4: string }) {
   const cur = await currentCheck(a.uid)
   if (cur?.status === 'verified') throw new StepError('Your identity is already verified.')
   const tries = (cur?.tries ?? 0) + (cur?.status === 'mismatch' ? 1 : 0)

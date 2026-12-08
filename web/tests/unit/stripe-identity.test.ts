@@ -23,9 +23,9 @@ const { BadSignature, checkNow, startCheck, webhook } = await import('../../src/
 
 const UID = 26742000017291, SITE = 'localhost'
 const acct = () => ({ uid: UID, flags: 0n, steps: 0n, risks: 0n, floor: 0, activated: 0, state: 'MA', fullName: 'Bea Two', data: { legalName: 'Beatrice Ann Two' } }) as never
-const check = (o: object = {}) => ({ id: 'vs_1', status: 'open', at: 1, given: '1990-03-04', tries: 0, ...o })
+const check = (o: object = {}) => ({ id: 'vs_1', status: 'open', at: 1, given: '1990-03-04', ssn4: '6789', tries: 0, ...o })
 const verified = (o: object = {}) => ({ id: 'vs_1', status: 'verified', metadata: { uid: String(UID), site: SITE }, last_verification_report: 'vr_1',
-  verified_outputs: { first_name: 'Beatrice', last_name: 'Two', id_number: '123456789', dob: { day: 4, month: 3, year: 1990 } }, ...o })
+  verified_outputs: { first_name: 'Beatrice', last_name: 'Two', id_number: '6789', dob: { day: 4, month: 3, year: 1990 } }, ...o })
 const failed = (report: string, code = 'id_number_mismatch') => ({ id: 'vs_1', status: 'requires_input', metadata: { uid: String(UID), site: SITE }, last_verification_report: report, last_error: { code, reason: 'No match.' } })
 const signed = (o: object, type = 'identity.verification_session.verified') => {
   const payload = JSON.stringify({ id: 'evt_1', object: 'event', type, data: { object: o } })
@@ -48,8 +48,10 @@ describe('Stripe SSN check', () => {
   it('reads a session: verified, or a mismatch of name, birth date or SSN; a failure counts once per attempt', () => {
     expect(outcome(verified(), check(), 'Bea Two', 'Beatrice Two')).toMatchObject({ status: 'verified', name: 'Beatrice Two', dob: '1990-03-04', report: 'vr_1' })
     expect(outcome(verified(), check({ given: '1990-03-05' }), 'Bea Two', 'Beatrice Two')).toMatchObject({ status: 'mismatch', error: 'bad birthdate' })
-    expect(outcome(verified({ verified_outputs: { first_name: 'Bea', last_name: 'Two', id_number: '6789' } }), check({ given: '' }), 'Bea Two', 'Bea Two'))
-      .toMatchObject({ status: 'mismatch', error: 'Stripe gave no full SSN.' })
+    expect(outcome(verified({ verified_outputs: { first_name: 'Bea', last_name: 'Two', id_number: '1234' } }), check({ given: '' }), 'Bea Two', 'Bea Two'))
+      .toMatchObject({ status: 'mismatch', error: 'SSN does not match.' })
+    expect(outcome(verified({ verified_outputs: { first_name: 'Bea', last_name: 'Two', id_number: '123456789' } }), check({ given: '' }), 'Bea Two', 'Bea Two'))
+      .toMatchObject({ status: 'verified' }) // should Stripe ever give all 9 digits, the last 4 are compared
     const o = outcome(failed('vr_2'), check({ report: 'vr_1', tries: 1 }), 'Bea Two', 'Bea Two')
     expect(o).toMatchObject({ status: 'failed', tries: 2, code: 'id_number_mismatch', error: 'No match.', report: 'vr_2' })
     expect(outcome(failed('vr_2'), o, 'Bea Two', 'Bea Two').tries).toBe(2)
@@ -58,10 +60,10 @@ describe('Stripe SSN check', () => {
     expect(outcome({ id: 'vs_1', status: 'canceled' }, check(), 'Bea Two', 'Bea Two')).toMatchObject({ status: 'canceled', error: 'The check was canceled.' })
   })
 
-  it('records a verified check: the SSN and birth date, both steps done, no error left; then nothing more', async () => {
+  it('records a verified check: the birth date from Stripe (the SSN is the typed one), both steps done, no error left; then nothing more', async () => {
     secure.ssnData = { CGerror: 'old reason', stripe: check() }
     expect(await record(verified(), acct())).toMatchObject({ status: 'verified' })
-    expect(calls).toEqual([['update', UID, ['ssnData', 'federalId', 'dob']], ['done', UID, 'verifyid'], ['done', UID, 'ssn']])
+    expect(calls).toEqual([['update', UID, ['ssnData', 'dob']], ['done', UID, 'verifyid'], ['done', UID, 'ssn']])
     expect(secure.ssnData).toEqual({ stripe: expect.objectContaining({ status: 'verified', name: 'Beatrice Two', dob: '1990-03-04' }) })
     expect(JSON.stringify(secure.ssnData)).not.toContain('123456789')
     calls.length = 0
@@ -100,18 +102,18 @@ describe('Stripe SSN check', () => {
   })
 
   it('opens a check, reuses it while open, and stops after three failed tries or once verified', async () => {
-    expect(await startCheck(acct(), '1990-03-04')).toEqual({ secret: `vs_fake_${UID}_secret`, key: '' })
-    expect(secure.ssnData).toMatchObject({ stripe: { id: `vs_fake_${UID}`, status: 'open', given: '1990-03-04', tries: 0 } })
-    await startCheck(acct(), '1990-03-05')
+    expect(await startCheck(acct(), { dob: '1990-03-04', ssn4: '6789' })).toEqual({ secret: `vs_fake_${UID}_secret`, key: '' })
+    expect(secure.ssnData).toMatchObject({ stripe: { id: `vs_fake_${UID}`, status: 'open', given: '1990-03-04', ssn4: '6789', tries: 0 } })
+    await startCheck(acct(), { dob: '1990-03-05', ssn4: '6789' })
     expect(secure.ssnData).toMatchObject({ stripe: { id: `vs_fake_${UID}`, given: '1990-03-05', tries: 0 } })
     secure.ssnData = { stripe: check({ id: `vs_fake_${UID}`, status: 'processing' }) }
     await webhook(...signed(verified({ id: `vs_fake_${UID}`, status: 'processing' }), 'identity.verification_session.processing'))
-    expect(await startCheck(acct(), '1990-03-04')).toEqual({ secret: '', key: '' }) // Stripe has the answers already
+    expect(await startCheck(acct(), { dob: '1990-03-04', ssn4: '6789' })).toEqual({ secret: '', key: '' }) // Stripe has the answers already
     expect(secure.ssnData).toMatchObject({ stripe: { id: `vs_fake_${UID}`, status: 'processing' } })
     secure.ssnData = { stripe: check({ id: `vs_fake_${UID}`, status: 'failed', tries: 3 }) }
-    await expect(startCheck(acct(), '1990-03-04')).rejects.toThrow('Stripe could not verify you')
+    await expect(startCheck(acct(), { dob: '1990-03-04', ssn4: '6789' })).rejects.toThrow('Stripe could not verify you')
     secure.ssnData = { stripe: check({ status: 'verified' }) }
-    await expect(startCheck(acct(), '1990-03-04')).rejects.toThrow('already verified')
+    await expect(startCheck(acct(), { dob: '1990-03-04', ssn4: '6789' })).rejects.toThrow('already verified')
   })
 
   it('takes a webhook call only with a good signature, and records the session it names', async () => {

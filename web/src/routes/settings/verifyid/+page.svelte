@@ -49,7 +49,7 @@
 
   // The SSN check in Stripe's screen; once it closes, ask how it stands
   async function verify() {
-    const r = await api('start', { legalName: v.legalName, dob: v.dob })
+    const r = await api('start', { legalName: v.legalName, dob: v.dob, federalId: cleanSsn(v.federalId) })
     if (r.error) return void ([error, saving] = [r.error, false])
     if (r.key && r.secret) await (await loadStripe(r.key))?.verifyIdentity(r.secret)
     const c = await api('check')
@@ -63,7 +63,7 @@
 
   async function submit(e: Event) {
     e.preventDefault()
-    error = v.method === 'ssn' ? ssnErr(v.federalId) : v.method === 'id' && !file ? 'Choose a photo of your ID.' : null
+    error = v.method !== 'id' ? ssnErr(v.federalId) : v.method === 'id' && !file ? 'Choose a photo of your ID.' : null
     error ??= dobErr(v.dob)
     if (error) return
     saving = true
@@ -88,15 +88,15 @@
   <fieldset class="field">
     <legend>How would you like to verify?</legend>
     {#if data.stripe && retry}
-      <label><input type="radio" name="method" data-testid="method-stripe" checked={v.method === 'stripe'} onchange={() => (v.method = 'stripe')} /> Type your social security number in Stripe's secure screen, and it is checked at once</label>
+      <label><input type="radio" name="method" data-testid="method-stripe" checked={v.method === 'stripe'} onchange={() => (v.method = 'stripe')} /> Type your social security number here; Stripe, our payment processor, then checks it at once in its secure screen, where you give your name, birth date and its last 4 digits again</label>
     {/if}
     {#if !data.stripe || tried}
-      <label><input type="radio" name="method" data-testid="method-ssn" checked={v.method === 'ssn'} onchange={() => (v.method = 'ssn')} /> Type your social security number here{data.stripe ? ' instead (checked later by our staff)' : ''}</label>
+      <label><input type="radio" name="method" data-testid="method-ssn" checked={v.method === 'ssn'} onchange={() => (v.method = 'ssn')} /> {data.stripe ? 'Go on without Stripe\'s check (our staff check your social security number later)' : 'Type your social security number here'}</label>
     {/if}
     <label><input type="radio" name="method" data-testid="method-id" checked={v.method === 'id'} onchange={() => (v.method = 'id')} /> Upload a photo of your driver's license or other government photo ID (checked by our staff)</label>
   </fieldset>
 
-  {#if v.method === 'ssn'}
+  {#if v.method !== 'id'}
     <div class="field">
       <label for="federalId">Social security number</label>
       <input id="federalId" data-testid="federalId" type="password" inputmode="numeric" autocomplete="off" bind:value={v.federalId} />

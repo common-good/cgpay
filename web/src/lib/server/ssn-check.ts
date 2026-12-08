@@ -1,7 +1,8 @@
 // What the automatic SSN check (Stripe Identity, stripe-identity.ts) records, as PHP's Acct::ssnCheck recorded its lookup's
-// answer: on success the SSN, ssnData and the steps verifyid and ssn done; otherwise the reason in ssnData[CGerror] for the
-// staff (admin summary), and the member confirms the SSN at the end (the ssn step) or types it on the identity page.
-// ssnData.stripe is the member's current check. It never holds the SSN.
+// answer. Stripe checks the name, birth date and the SSN's last 4 against its records, and gives back only those 4 digits;
+// the whole SSN is the one the member typed on our page. On success: ssnData and the steps verifyid and ssn done; otherwise
+// the reason in ssnData[CGerror] for the staff (admin summary), and the member confirms the SSN at the end (the ssn step).
+// ssnData.stripe is the member's current check. It holds the last 4 digits only.
 
 import { addStep, inTx, secureField, stepDone, updateAcct, type Acct, type Conn, type Data } from './acct-data'
 import { tellAdmin } from './php-tell'
@@ -16,7 +17,7 @@ export type IdSession = {
   verified_outputs?: { first_name?: string | null, last_name?: string | null, id_number?: string | null, dob?: { day?: number | null, month?: number | null, year?: number | null } | null } | null
 }
 // open: started, nothing submitted yet; mismatch: Stripe verified someone, but not this member (nameErr)
-export type Check = { id: string, status: string, at: number, given: string, tries: number, report?: string, code?: string, name?: string, dob?: string }
+export type Check = { id: string, status: string, at: number, given: string, ssn4?: string, tries: number, report?: string, code?: string, name?: string, dob?: string }
 export type Outcome = Check & { error?: string }
 
 const now = () => Math.floor(Date.now() / 1000)
@@ -49,7 +50,7 @@ export function outcome(s: IdSession, cur: Check, fullName: string, legalName: s
     const o = s.verified_outputs ?? {}, dob = ymd(o.dob), name = [o.first_name, o.last_name].filter(Boolean).join(' ')
     const error = nameErr(o.first_name, o.last_name, fullName, legalName)
       ?? (cur.given && dob && dob !== cur.given ? 'bad birthdate' : null) // PHP's words: its ssn page then asks the birth date again
-      ?? (/^\d{9}$/.test(o.id_number ?? '') ? null : 'Stripe gave no full SSN.')
+      ?? (String(o.id_number ?? '').slice(-4) === cur.ssn4 ? null : 'SSN does not match.') // Stripe checks and gives only the last 4
     return { ...base, status: error ? 'mismatch' : 'verified', name, dob, ...error ? { error } : {} }
   }
   if (s.status === 'requires_input' && s.last_error?.code) {
@@ -62,7 +63,7 @@ export function outcome(s: IdSession, cur: Check, fullName: string, legalName: s
 
 /**
  * Record what a Stripe session says, if it is the member's current check (metadata.uid; any other session is ignored)
- * and the check is not over yet. Verified: the SSN and birth date are saved and the steps verifyid and ssn done.
+ * and the check is not over yet. Verified: Stripe's birth date is saved and the steps verifyid and ssn done.
  * Returns the check as recorded, or null for a session that is not the member's.
  */
 export async function record(s: IdSession, a: Acct): Promise<Outcome | null> {
@@ -81,7 +82,7 @@ export async function record(s: IdSession, a: Acct): Promise<Outcome | null> {
       if (o.status === 'mismatch' || o.status === 'canceled') await tellAdmin(`Stripe identity check: ${error}`, 'verifyid', a.uid)
       return o
     }
-    await updateAcct(a.uid, { ssnData, federalId: s.verified_outputs!.id_number!, dob: nyMidnight(o.dob!)! }, a.uid, c)
+    await updateAcct(a.uid, { ssnData, dob: nyMidnight(o.dob!)! }, a.uid, c) // the SSN itself is the one the member typed
     await stepDone(a.uid, 'verifyid', c)
     await stepDone(a.uid, 'ssn', c)
     return o
@@ -91,9 +92,9 @@ export async function record(s: IdSession, a: Acct): Promise<Outcome | null> {
 export const currentCheck = async (uid: number, c?: Conn) => ((await secureField(uid, 'ssnData', c) ?? {}) as Data).stripe as Check | undefined
 
 // from: just the tries so far for a new session, or the current check when the same session is tried again
-export const newCheck = (uid: number, id: string, given: string, from: Partial<Check>) => inTx(async c => {
+export const newCheck = (uid: number, id: string, given: { dob: string, ssn4: string }, from: Partial<Check>) => inTx(async c => {
   const d = (await secureField(uid, 'ssnData', c) ?? {}) as Data
-  const stripe: Check = { ...from, id, status: 'open', at: now(), given, tries: from.tries ?? 0 }
+  const stripe: Check = { ...from, id, status: 'open', at: now(), given: given.dob, ssn4: given.ssn4, tries: from.tries ?? 0 }
   await updateAcct(uid, { ssnData: { ...d, stripe } }, uid, c)
 })
 

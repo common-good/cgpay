@@ -27,7 +27,7 @@ vi.mock('../../src/lib/server/ssn-check', () => ({
 }))
 vi.mock('../../src/lib/server/stripe-identity', () => ({
   NO_TRIES: 'Type it instead.', checkOn: () => stripeOn, checkNow: async () => answer,
-  startCheck: async (a: { data: { legalName: string } }, given: string) => { calls.push(['start', a.data.legalName, given]); return { secret: 's', key: 'k' } }
+  startCheck: async (a: { data: { legalName: string } }, given: object) => { calls.push(['start', a.data.legalName, given]); return { secret: 's', key: 'k' } }
 }))
 const { dobErr, nyMidnight, ssnErr } = await import('../../src/lib/verifyid-validation')
 const { checkVerify, saveVerify, startVerify, verifyInput, verifyView } = await import('../../src/lib/server/verifyid')
@@ -79,11 +79,14 @@ describe('identity step', () => {
     expect(calls.at(-1)).toEqual(['unchecked', true])
   })
 
-  it('saves the legal name and birth date, then opens the Stripe check with that birth date', async () => {
+  it('saves the legal name, birth date and SSN, then opens the Stripe check with the birth date and the SSN\'s last 4', async () => {
     await expect(startVerify(acct(), 7, input({}))).rejects.toThrow('Type your social security number')
     stripeOn = true
-    expect(await startVerify(acct(), 7, input({ legalName: 'Beatrice Two', federalId: '' }))).toEqual({ secret: 's', key: 'k' })
-    expect(calls).toEqual([['update', UID, { legalName: 'Beatrice Two', dob: nyMidnight('1990-03-04') }, 7], ['start', 'Beatrice Two', '1990-03-04']])
+    expect(await startVerify(acct(), 7, input({ legalName: 'Beatrice Two' }))).toEqual({ secret: 's', key: 'k' })
+    expect(calls).toEqual([['update', UID, { legalName: 'Beatrice Two', dob: nyMidnight('1990-03-04'), federalId: '123456789' }, 7],
+      ['start', 'Beatrice Two', { dob: '1990-03-04', ssn4: '6789' }]])
+    calls.length = 0
+    await expect(startVerify(acct(), 7, input({ federalId: '12345' }))).rejects.toThrow('not a valid social security number')
     calls.length = 0
     await expect(startVerify(acct(), 7, input({ dob: '' }))).rejects.toThrow('not a valid date')
     expect(calls).toEqual([])
