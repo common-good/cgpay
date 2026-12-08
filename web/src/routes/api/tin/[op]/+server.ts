@@ -12,7 +12,7 @@ import type { RequestHandler } from './$types'
 import { bulkFile, bulkResult, checkSoon, daily, queueCheck, queueStatus, type Item } from '$lib/server/tin-check'
 import { fake, fakeIrs, type SorMessage } from '$lib/server/irs'
 
-const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+const same = (a: string, b: string) => { const [x, y] = [Buffer.from(a), Buffer.from(b)]; return x.length === y.length && timingSafeEqual(x, y) }
 const SSN = /^\d{9}$/
 
 function items(v: unknown): Item[] {
