@@ -23,7 +23,7 @@ const EVENTS = ['verified', 'requires_input', 'processing', 'canceled'].map(k =>
 export const NO_TRIES = 'Stripe could not verify you. Type your social security number below instead.'
 
 // E2E runs (E2E_FAKE_STRIPE=1, never in production): sessions live in memory, and a signed test event sets one's outcome,
-// also ahead of the session (armed): the next one created takes it, so nothing is left over for the next scenario
+// also ahead of the session (armed, while the member has no check yet): the next one created takes it
 const fake = () => env.E2E_FAKE_STRIPE === '1' && process.env.NODE_ENV !== 'production'
 const fakes = new Map<string, Session & { armed?: boolean }>()
 const fakeSessions: Sessions = {
@@ -84,7 +84,7 @@ export async function webhook(raw: string, sig: string | null) {
   if (!EVENTS.includes(e.type)) return
   const s = e.data.object as unknown as Session
   if (s.metadata?.site !== site()) return
-  if (fake()) fakes.set(s.id, { ...fakes.get(s.id), ...s, armed: true })
+  if (fake()) fakes.set(s.id, { ...fakes.get(s.id), ...s, armed: !await currentCheck(Number(s.metadata.uid)) })
   const a = await getAcct(Number(s.metadata.uid))
   if (a) await record(await sessions().retrieve(s.id, { expand: EXPAND }), a)
 }
