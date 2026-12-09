@@ -3,8 +3,7 @@
   // Messages PHP left for the member (say() before a redirect here), shown as text above the page until dismissed.
   type PhpMessage = { type: string, text: string }
   let { messages }: { messages: PhpMessage[] } = $props()
-  let shown = $state<PhpMessage[]>([])
-  $effect(() => { shown = messages }) // a new layout load brings PHP's next messages
+  let shown = $derived(messages) // a new layout load brings PHP's next messages; dismissing overrides it until then
   const cls = (type: string) => type === 'error' ? 'alert-error' : type === 'warning' ? 'alert-warn' : 'alert-ok'
 </script>
 
