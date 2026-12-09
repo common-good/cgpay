@@ -55,7 +55,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 
   // Always run checkPassword so timing doesn't reveal whether the identifier
   // matched anyone.
-  const ok = await checkPassword(body.password, user?.pass ?? DUMMY_HASH)
+  const ok = await checkPassword(body.password, user?.pass || DUMMY_HASH) // || so a company's empty hash takes as long as a real one
 
   dbg('auth check:', {
     uid,
