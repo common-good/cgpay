@@ -3,7 +3,7 @@ import { generateKeyPairSync, verify } from 'node:crypto'
 
 // The IRS client: the JWTs it signs (the claims the IRS guide asks for), reading an answer code, and the fake IRS.
 vi.mock('$env/dynamic/private', () => ({ env: { E2E_FAKE_IRS: '1' } }))
-const { IrsDown, answerCode, fakeIrs, jwt, tinMatch } = await import('../../src/lib/server/irs')
+const { IrsDown, answerCode, fake, fakeIrs, jwt, tinMatch } = await import('../../src/lib/server/irs')
 
 const part = (t: string, i: number) => JSON.parse(Buffer.from(t.split('.')[i], 'base64url').toString())
 
@@ -33,5 +33,11 @@ describe('IRS client', () => {
     await expect(tinMatch('123456789', 'Bea Two')).rejects.toThrow(IrsDown)
     fakeIrs.down = false
     expect(fakeIrs.sent).toEqual(['123456789', '123450003', '123450002'])
+  })
+
+  it('is never fake in production', () => {
+    const was = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    try { expect(fake()).toBe(false) } finally { process.env.NODE_ENV = was }
   })
 })

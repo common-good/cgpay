@@ -1,13 +1,13 @@
 // The IRS e-Services APIs, application to application (IRS e-Services API Authorization User Guide): node signs a client
 // JWT and a user JWT with Common Good's private key, trades them for an access token, then asks TIN Matching (TINM: one
 // name and SSN, answered at once) or lists the Secure Object Repository (SOR: the IRS's mailbox for us). Off until
-// IRS_CLIENT_ID is set. E2E_FAKE_IRS=1 puts a fake IRS in its place (no network), for tests.
+// IRS_CLIENT_ID is set. E2E_FAKE_IRS=1 (never in production) puts a fake IRS in its place (no network), for tests.
 
 import { randomUUID, sign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { env } from '$env/dynamic/private'
 
-export const fake = () => env.E2E_FAKE_IRS === '1'
+export const fake = () => env.E2E_FAKE_IRS === '1' && process.env.NODE_ENV !== 'production'
 export const irsOn = () => !!env.IRS_CLIENT_ID || fake()
 
 // The IRS did not answer (down, refused, over its limit): try again later
