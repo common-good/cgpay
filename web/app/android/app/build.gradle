@@ -19,8 +19,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The upload key is never in the repo: its path and a file holding its password come from the environment or ~/.gradle/gradle.properties.
+    def opt = { k -> System.getenv(k) ?: findProperty(k) }
+    def keystore = opt('CGPAY_UPLOAD_KEYSTORE'), passFile = opt('CGPAY_UPLOAD_PASSWORD_FILE')
+    signingConfigs {
+        upload {
+            if (keystore && passFile) {
+                storeFile file(keystore)
+                storePassword file(passFile).text.trim()
+                keyAlias 'upload'
+                keyPassword storePassword
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig = keystore && passFile ? signingConfigs.upload : null
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

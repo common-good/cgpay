@@ -6,7 +6,8 @@
 	"scripts": {
 		"dev": "vite",
 		"build": "vite build",
-		"android": "vite build && cap sync android && cd android && ./gradlew assembleDebug"
+		"android": "vite build && cap sync android && cd android && ./gradlew assembleDebug",
+		"bundle": "VITE_START_ENV=${START_ENV:?} vite build && cap sync android && cd android && ./gradlew bundleRelease"
 	},
 	"devDependencies": {
 		"@capacitor/android": "8.6.2",
