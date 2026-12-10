@@ -9,7 +9,7 @@
 
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise'
 import pool from './db'
-import { BITS, DATA_FLDS, PSECURE_FLDS, R_HIDE_CHANGES, SECURE_FLDS, STEPS, VSECURE_FLDS, bitMask, hasBit, riskNum, stepNum } from '../cg-defs'
+import { BITS, DATA_FLDS, MASTER_FLDS, PSECURE_FLDS, REL_FLAGS, R_HIDE_CHANGES, SECURE_FLDS, STEPS, VSECURE_FLDS, bitMask, hasBit, riskNum, stepNum } from '../cg-defs'
 import { cry, cryType, decry } from './cry'
 import { serialize, serializeBytes, unserialize, type PhpVal } from './phpser'
 
@@ -37,7 +37,7 @@ export async function inTx<T>(f: (c: Conn) => Promise<T>): Promise<T> {
 const withConn = <T>(c: Conn | undefined, f: (c: Conn) => Promise<T>) => c ? f(c) : inTx(f)
 
 // The plain users columns node writes so far (more join as steps are ported), and the P-encrypted ones.
-const COLS = ['fullName', 'name', 'zip', 'state', 'city', 'country', 'latitude', 'longitude', 'source', ...PSECURE_FLDS]
+const COLS = ['fullName', 'name', 'zip', 'state', 'city', 'country', 'latitude', 'longitude', 'source', 'minimum', 'saveWeekly', ...PSECURE_FLDS]
 
 // The serialized arrays in users: data is plain, secure and vsecure are S-encrypted. Their fields, as Acct::update1 routes them.
 const BLOBS = { data: DATA_FLDS, secure: SECURE_FLDS, vsecure: VSECURE_FLDS }
@@ -89,6 +89,23 @@ async function logChanges(c: Conn, uid: number, by: number, rows: Change[]) {
 }
 
 /**
+ * Change fields of the account, as Acct::update does. For a joint account, the fields kept only in the master (MASTER_FLDS)
+ * go to the master (the one with the lower uid), and the slave's are zeroed, except its achMin. The rest go through update1.
+ */
+export function updateAcct(uid: number, fields: Record<string, Val>, by: number, c?: Conn) {
+  return withConn(c, async c => {
+    const [[j]] = await c.query<RowDataPacket[]>('SELECT jid FROM `users` WHERE uid = ?', [uid])
+    const jid = Number(j?.jid) || 0, ks = Object.keys(fields).filter(k => MASTER_FLDS.includes(k))
+    if (!jid || !ks.length) return update1(uid, fields, by, c)
+    const [master, slave] = [Math.min(uid, jid), Math.max(uid, jid)]
+    await update1(slave, Object.fromEntries(ks.filter(k => k !== 'achMin').map(k => [k, 0])), by, c)
+    const r = await update1(master, Object.fromEntries(ks.map(k => [k, fields[k]])), by, c)
+    const rest = Object.fromEntries(Object.entries(fields).filter(([k]) => !ks.includes(k)))
+    return Object.keys(rest).length ? update1(uid, rest, by, c) : r
+  })
+}
+
+/**
  * Change fields of the account, as Acct::update1 does: a flag bit name (B_LIST) sets or clears that bit; a data, secure
  * or vsecure field (DATA_FLDS, SECURE_FLDS, VSECURE_FLDS) goes into that serialized array; a column in COLS is written
  * as is (email and phone P-encrypted: give them normalized); anything else throws.
@@ -96,45 +113,43 @@ async function logChanges(c: Conn, uid: number, by: number, rows: Change[]) {
  * the hasBank risk. When the account is ok or activated (or altId is set), each changed field that is not in
  * R_HIDE_CHANGES also gets a row in changes, made by `by` (the signed-in agent's uid).
  */
-export function updateAcct(uid: number, fields: Record<string, Val>, by: number, c?: Conn) {
-  return withConn(c, async c => {
-    const bits: Record<string, boolean> = {}, blobs: Record<Blob, Data> = { data: {}, secure: {}, vsecure: {} }, cols: Data = {}
-    for (const [k, v] of Object.entries(fields)) {
-      const b = blobOf(k)
-      if (BITS.includes(k)) bits[k] = !!v
-      else if (b && k !== 'dob') blobs[b][k] = v ?? null
-      else if (COLS.includes(k)) cols[k] = v ?? null
-      else throw new AcctError(`field not supported: ${k}`)
-    }
-    const r = await lock(c, uid, (Object.keys(blobs) as Blob[]).filter(b => Object.keys(blobs[b]).length), Object.keys(cols))
-    const open = hasBit(r.flags, 'ok') || r.activated > 0 || 'altId' in fields
-    const log: Change[] = []
+async function update1(uid: number, fields: Record<string, Val>, by: number, c: Conn) {
+  const bits: Record<string, boolean> = {}, blobs: Record<Blob, Data> = { data: {}, secure: {}, vsecure: {} }, cols: Data = {}
+  for (const [k, v] of Object.entries(fields)) {
+    const b = blobOf(k)
+    if (BITS.includes(k)) bits[k] = !!v
+    else if (b && k !== 'dob') blobs[b][k] = v ?? null
+    else if (COLS.includes(k)) cols[k] = v ?? null
+    else throw new AcctError(`field not supported: ${k}`)
+  }
+  const r = await lock(c, uid, (Object.keys(blobs) as Blob[]).filter(b => Object.keys(blobs[b]).length), Object.keys(cols))
+  const open = hasBit(r.flags, 'ok') || r.activated > 0 || 'altId' in fields
+  const log: Change[] = []
 
-    const on = bitMask(...Object.keys(bits).filter(k => bits[k])), off = bitMask(...Object.keys(bits).filter(k => !bits[k]))
-    const flags = (r.flags | on) & ~off
-    if (flags !== r.flags) {
-      await c.execute('UPDATE `users` SET flags = (flags | CAST(? AS UNSIGNED)) & ~CAST(? AS UNSIGNED) WHERE uid = ?', [String(on), String(off), uid])
-      log.push(['flags', String(r.flags), String(flags)])
-    }
-    for (const [k, v] of Object.entries(fields)) { // in the caller's order, as PHP logs them
-      const b = blobOf(k)
-      if (R_HIDE_CHANGES.includes(k) || BITS.includes(k)) continue
-      log.push(b ? [k, r[b][k], v, b === 'data' ? undefined : b === 'secure' ? 'S' : 'V'] : [k, r.cols[k], v, PSECURE_FLDS.includes(k) ? 'P' : undefined])
-    }
-    const ks = Object.keys(cols)
-    if (ks.length) await c.execute(`UPDATE \`users\` SET ${ks.map(k => `\`${k}\` = ?`).join(', ')} WHERE uid = ?`,
-      [...ks.map(k => PSECURE_FLDS.includes(k) && cols[k] ? cry('P', str(cols[k])) : cols[k] as string | number | null), uid])
-    for (const b of Object.keys(BLOBS) as Blob[]) {
-      const now = blobs[b]
-      if (!Object.keys(now).length) continue
-      const all = { ...now, ...Object.fromEntries(Object.entries(r[b]).filter(([k]) => !(k in now))) } // as PHP: the new values first
-      if (b === 'vsecure' && r.activated) for (const [k, v] of Object.entries(all)) if (v !== '' && v != null && cryType(v) !== 'V') all[k] = cry('V', str(v))
-      await c.execute(`UPDATE \`users\` SET ${b} = ? WHERE uid = ?`, [b === 'data' ? serialize(all) : cry('S', serializeBytes(all)), uid])
-      if (b === 'vsecure' && 'bankAccount' in all) await setRisk(c, uid, 'hasBank', truthy(all.bankAccount))
-    }
-    if (open) await logChanges(c, uid, by, log)
-    return { flags }
-  })
+  const on = bitMask(...Object.keys(bits).filter(k => bits[k])), off = bitMask(...Object.keys(bits).filter(k => !bits[k]))
+  const flags = (r.flags | on) & ~off
+  if (flags !== r.flags) {
+    await c.execute('UPDATE `users` SET flags = (flags | CAST(? AS UNSIGNED)) & ~CAST(? AS UNSIGNED) WHERE uid = ?', [String(on), String(off), uid])
+    log.push(['flags', String(r.flags), String(flags)])
+  }
+  for (const [k, v] of Object.entries(fields)) { // in the caller's order, as PHP logs them
+    const b = blobOf(k)
+    if (R_HIDE_CHANGES.includes(k) || BITS.includes(k)) continue
+    log.push(b ? [k, r[b][k], v, b === 'data' ? undefined : b === 'secure' ? 'S' : 'V'] : [k, r.cols[k], v, PSECURE_FLDS.includes(k) ? 'P' : undefined])
+  }
+  const ks = Object.keys(cols)
+  if (ks.length) await c.execute(`UPDATE \`users\` SET ${ks.map(k => `\`${k}\` = ?`).join(', ')} WHERE uid = ?`,
+    [...ks.map(k => PSECURE_FLDS.includes(k) && cols[k] ? cry('P', str(cols[k])) : cols[k] as string | number | null), uid])
+  for (const b of Object.keys(BLOBS) as Blob[]) {
+    const now = blobs[b]
+    if (!Object.keys(now).length) continue
+    const all = { ...now, ...Object.fromEntries(Object.entries(r[b]).filter(([k]) => !(k in now))) } // as PHP: the new values first
+    if (b === 'vsecure' && r.activated) for (const [k, v] of Object.entries(all)) if (v !== '' && v != null && cryType(v) !== 'V') all[k] = cry('V', str(v))
+    await c.execute(`UPDATE \`users\` SET ${b} = ? WHERE uid = ?`, [b === 'data' ? serialize(all) : cry('S', serializeBytes(all)), uid])
+    if (b === 'vsecure' && 'bankAccount' in all) await setRisk(c, uid, 'hasBank', truthy(all.bankAccount))
+  }
+  if (open) await logChanges(c, uid, by, log)
+  return { flags }
 }
 
 export const setRisk = (c: Conn, uid: number, k: string, on: boolean) => // risks is not logged in changes (R_HIDE_CHANGES)
@@ -159,14 +174,24 @@ export function stepDone(uid: number, step: string, c?: Conn) {
   })
 }
 
-/** Put a step left to do at the end of data.stepsLeft, as PHP's skipStep does ("Skip for now"). Returns the step to do next. */
-export function skipStep(uid: number, step: string, c?: Conn) {
+/**
+ * Put a step left to do at the end of data.stepsLeft, as PHP's skipStep does ("Skip for now"), or with drop take it out
+ * without doing it, as skipStepLonger does. Returns the step to do next.
+ */
+export function skipStep(uid: number, step: string, drop = false, c?: Conn) {
   return withConn(c, async c => {
     const r = await lock(c, uid)
     const left = (Array.isArray(r.data.stepsLeft) ? r.data.stepsLeft : []).filter((k): k is string => typeof k === 'string')
-    if (!left.includes(step) || left.length < 2) return left[0]
-    const now = [...left.filter(k => k !== step), step]
+    if (!left.includes(step) || (left.length < 2 && !drop)) return left[0]
+    const now = [...left.filter(k => k !== step), ...drop ? [] : [step]]
     await c.execute('UPDATE `users` SET data = ? WHERE uid = ?', [serialize({ ...r.data, stepsLeft: now }), uid])
     return now[0]
   })
+}
+
+/** Set or clear a bit (autopay, ...) of an existing relation's flags, as Acct::setRel does. PHP logs no change for it either. */
+export function setRelBit(main: number, other: number, k: string, on: boolean, c?: Conn) {
+  const i = REL_FLAGS.indexOf(k)
+  if (i < 0) throw new AcctError(`no relation bit ${k}`)
+  return withConn(c, c => c.execute(`UPDATE u_relations SET flags = ${on ? 'flags | ?' : 'flags & ~?'} WHERE main = ? AND other = ?`, [1 << i, main, other]))
 }
