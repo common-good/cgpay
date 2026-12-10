@@ -5,8 +5,8 @@ import type { CapacitorConfig } from '@capacitor/cli'
 const start = process.env.START_ENV || 'test'
 const hosts = (e: string) => [`${e}.commongood.earth`, `*.${e}.commongood.earth`]
 const config: CapacitorConfig = {
-  appId: 'earth.commongood.cgpay',
-  appName: 'CGPay Trial',
+  appId: 'earth.commongood.pay',
+  appName: 'CGPay',
   webDir: 'dist',
   appendUserAgent: 'CGPayApp',
   server: { allowNavigation: [...new Set([...hosts(start), ...hosts('demo')])] },

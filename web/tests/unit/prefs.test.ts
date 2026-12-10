@@ -11,7 +11,8 @@ vi.mock('../../src/lib/server/acct-data', () => ({
 }))
 vi.mock('../../src/lib/server/php-tell', () => ({ tellAdmin: (...a: unknown[]) => tell(...a) }))
 
-const { prefsView, savePrefs, PrefsError } = await import('../../src/lib/server/prefs')
+const { prefsView, savePrefs } = await import('../../src/lib/server/prefs')
+const { StepError } = await import('../../src/lib/server/steps')
 const { stepNum } = await import('../../src/lib/cg-defs')
 const DONE = 1n << BigInt(stepNum('preferences')) // steps: preferences saved before
 const base = { uid: 5, flags: 0n, steps: DONE, risks: 0n, floor: -50, activated: 0, state: 'MA', fullName: 'Dee Four', data: {} }
@@ -70,7 +71,7 @@ describe('savePrefs', () => {
   })
 
   it('refuses to turn debt on without a bank and refills, but lets it be turned off', async () => {
-    await expect(savePrefs(5, 9, { debt: true })).rejects.toThrow(PrefsError)
+    await expect(savePrefs(5, 9, { debt: true })).rejects.toThrow(StepError)
     expect(updateAcct).not.toHaveBeenCalled()
     acct.mockResolvedValue({ ...base, flags: flags(B.debt) })
     await savePrefs(5, 9, { debt: false })
@@ -86,6 +87,6 @@ describe('savePrefs', () => {
 
   it('refuses an unknown account', async () => {
     acct.mockResolvedValue(undefined)
-    await expect(savePrefs(5, 9, {})).rejects.toThrow(PrefsError)
+    await expect(savePrefs(5, 9, {})).rejects.toThrow(StepError)
   })
 })

@@ -20,6 +20,7 @@ const REAL_WAIT_MAX = 5 // seconds
 // An element id (like btn-signin or ckNum) starts with a lowercase letter and has no spaces or punctuation except - and _.
 const looksLikeId = (s: string) => /^[a-z][A-Za-z0-9_-]*$/.test(s)
 
+const phpBase = () => (process.env.PUBLIC_PHP_BASE_URL ?? 'http://localhost/cg/cgmembers').replace(/\/+$/, '')
 const text = (app: App, v: unknown, field?: string) => String(resolve(v, field, app))
 const hi = (app: App) => app.page.getByText(/^Hi, /)
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -45,6 +46,27 @@ async function checkSignedIn(app: App, who: string) {
 }
 
 export default {
+  /** The browser says it is an Android phone (for requests from now on). */
+  async androidPhone(app: App) {
+    const ua = 'Mozilla/5.0 (Linux; Android 14; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
+    await app.page.route('**/*', r => r.fallback({ headers: { ...r.request().headers(), 'user-agent': ua } }))
+  },
+
+  /** Request a path without following a redirect (the reply is kept for "location"). */
+  async fetch(app: App, path: string) { app.lastFetch = await app.page.request.get('/' + path, { maxRedirects: 0 }) },
+
+  /** The last fetch redirected here ("php:x" is page x of the PHP site). */
+  async soLocation(app: App, url: string) {
+    if (!app.lastFetch) throw new Error('location "...": use fetch "..." first')
+    expect(app.lastFetch.headers()['location'], `location "${url}"`).toBe(url.replace(/^php:/, phpBase() + '/'))
+  },
+
+  /** The browser holds this cookie with this value ("" means it holds none). */
+  async soCookie(app: App, name: string, value: string) {
+    const hit = (await app.page.context().cookies()).find(c => c.name === name)
+    expect(hit ? decodeURIComponent(hit.value) : '', `cookie "${name}"`).toBe(value)
+  },
+
   /** Switch the signed-in person to act as a company (PHP does the switch; node follows via whoami). */
   async actingAs(app: App, who: string) {
     const php = (process.env.PUBLIC_PHP_BASE_URL ?? 'http://localhost/cg/cgmembers').replace(/\/+$/, '')
@@ -114,6 +136,9 @@ export default {
     if (!app.page.url().includes('/login')) await this.appSignIn(app)
   },
 
+  /** Choose a file for a file input: one of the app's own pictures in static/, so the tests need no picture of their own. */
+  async choose(app: App, file: string, id: string) { await app.page.getByTestId(id).setInputFiles(`static/${file}`) },
+
   // Wait until it is enabled first: Playwright's own wait on a disabled button sometimes loses the click, the mouse events never
   // reaching the page (the signup button, enabled when the captcha's token arrives: 6 clicks lost in 20, none in 40 this way).
   async click(app: App, id: string) {
@@ -132,6 +157,17 @@ export default {
     const [ids, values, ...extra] = table.raw()
     if (!values || extra.length) throw new Error('input: needs a header row with the element ids and exactly one row of values below it.')
     for (const [i, id] of ids.entries()) await setField(app, id, values[i])
+  },
+
+  /** Fill in a PHP page's form by field name (a table like input:'s) and submit it. A radio button gets the value checked. */
+  async submitPhpForm(app: App, table: { raw(): string[][] }) {
+    const [names, values] = table.raw(), form = app.page.locator('form', { has: app.page.locator(`[name="${names[0]}"]`) })
+    for (const [i, k] of names.entries()) {
+      const el = form.locator(`[name="${k}"]`), v = text(app, values[i], k)
+      if (await el.first().getAttribute('type') === 'radio') await form.locator(`[name="${k}"][value="${v}"]`).check()
+      else await el.fill(v)
+    }
+    await form.locator('[type="submit"]').click()
   },
 
   /**
@@ -170,7 +206,7 @@ export default {
   /** Open the link a reply carried (a field with a whole address, like the one-time link of app/enter). */
   async openReply(app: App, field: string) { await app.page.goto(String(app.reply?.[field])) },
 
-  async onPhpPage(app: App, path: string) { await app.page.goto(`${(process.env.PUBLIC_PHP_BASE_URL ?? 'http://localhost/cg/cgmembers').replace(/\/+$/, '')}/${path}`) },
+  async onPhpPage(app: App, path: string) { await app.page.goto(`${phpBase()}/${path}`) },
   async press(app: App, key: string, n = 1) { for (let i = 0; i < n; i++) await app.page.keyboard.press(key) },
 
   async reload(app: App) { await app.page.reload() },
@@ -196,16 +232,24 @@ export default {
 
   async storeAppNoAccount(app: App) { await this.storeAppOpens(app) },
 
+  /** The legacy app's link to /moved (with the code kept by legacyMove) opens in the store app (a phone that has it), or in the browser (one that does not). */
+  async legacyLink(app: App, where: string) {
+    const code = encodeURIComponent(String(app.vars.get('moved')))
+    if (where === 'browser') return void await app.page.goto(`/moved?c=${code}`)
+    if (where !== 'store app') throw new Error(`legacy link opens in "${where}": say "browser" or "store app".`)
+    await this.storeAppOpens(app, `/#claim=${code}`)
+  },
+
   /**
-   * Open the store app's own screens, as when the member opens the app (what the phone keeps stays).
+   * Open the store app's own screens, as when the member opens the app (what the phone keeps stays); path: what the phone opens it with.
    * Pages it opens on the live site run in its WebView, which marks the user agent (see inStoreApp).
    */
-  async storeAppOpens(app: App) {
+  async storeAppOpens(app: App, path = '/') {
     if (!app.storeApp) await app.page.addInitScript(() => {
       const ua = navigator.userAgent + ' CGPayApp'
       Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => ua })
     })
-    await app.page.goto(BUNDLED + '/')
+    await app.page.goto(BUNDLED + path)
     app.storeApp = true
   },
 

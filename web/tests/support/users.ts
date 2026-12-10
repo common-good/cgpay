@@ -1,8 +1,9 @@
-import { BITS, STEPS, hasBit, stepNum } from '../../src/lib/cg-defs'
+import { BITS, RISKS, STEPS, hasBit, hasRisk, stepNum } from '../../src/lib/cg-defs'
 import { unserialize } from '../../src/lib/server/phpser'
 
 // The users table in scenarios: the stored record plus columns spelled out, so a table can say what it means.
-// Read: every flag bit by its name (1 or 0), step_<name> (1 if that step is done), and the data field's task, stepsLeft (names, space-separated) and snap.
+// Read: every flag bit and risk by its name (1 or 0), step_<name> (1 if that step is done), the data field's task, stepsLeft (names, space-separated), snap, tenure and legalName,
+// email, phone, address, postalAddr and yob decrypted, hasFederalId and hasDob (1 or 0), and ssnCheck and ssnError (from ssnData).
 // Set: flag bits by name (ok, paper, ...), and the data fields task, snap and stepsLeft (names, space-separated); PHP puts them in the right place.
 type Rows = Record<string, unknown>[]
 
@@ -15,8 +16,9 @@ export function readable(rows: Rows): Rows {
     return {
       ...r,
       ...Object.fromEntries(BITS.map(k => [k, hasBit(String(r.flags ?? 0), k) ? 1 : 0])),
+      ...Object.fromEntries(RISKS.filter(k => !k.startsWith('UNUSED')).map(k => [k, hasRisk(String(r.risks ?? 0), k) ? 1 : 0])),
       ...Object.fromEntries(STEPS.map(k => ['step_' + k, (steps >> BigInt(stepNum(k)) & 1n) === 1n ? 1 : 0])),
-      task: data.task ?? '', snap: data.snap ?? '', stepsLeft: Array.isArray(left) ? left.join(' ') : ''
+      task: data.task ?? '', legalName: data.legalName ?? '', snap: data.snap ?? '', tenure: data.tenure ?? '', stepsLeft: Array.isArray(left) ? left.join(' ') : ''
     }
   })
 }

@@ -1,25 +1,45 @@
 <script module lang="ts">
-  export type Notice = { kind: 'info' | 'error', text: string }
+  export type Notice = { kind: 'info' | 'error', text: string, icon?: string }
 </script>
 
 <script lang="ts">
-  import type { Snippet } from 'svelte'
-  import type { InfoResponse, InfoTx } from '$lib/info'
+  import { onMount, type Snippet } from 'svelte'
+  import { canUndo, mark, undoKind, type InfoResponse, type InfoTx } from '$lib/info'
   import Icon from './Icon.svelte'
   import Sheet from './Sheet.svelte'
   import TxRow from './TxRow.svelte'
+  import TransferSheet from './TransferSheet.svelte'
   import { fmtMoney } from '$lib/money'
 
   // The member's dashboard: welcome and balance, the Pay / Receive / Transfer tiles with their pending lines, recent activity, quick actions and the footer links.
   // Used by the web app's home page and the store app's home screen, which differ only in where the tiles and links go.
   // link: the address of a member-site page ('' when there is none, which shows the link as unavailable).
+  // onundo: undo a transaction the member confirmed (the page calls the server and shows the outcome); without it no undo icon shows.
+  // clock: the time now in unix seconds, as the server counts it (default: the browser's clock corrected by the info answer's asOf).
+  // ontransfer, oncancel: what the Transfer sheet does (see TransferSheet); without ontransfer, or without the bank info, the Transfer tile goes to transferHref.
+  // offline, asOf: the data is as of asOf (a time of day), not now.
   type Props = {
     info: InfoResponse, notice?: Notice | null, ondismiss?: () => void, top?: Snippet,
-    payHref: string, receiveHref: string, transferHref: string, txOff?: boolean, link: (path: string) => string
+    payHref: string, receiveHref: string, transferHref: string, txOff?: boolean, link: (path: string) => string,
+    onundo?: (t: InfoTx) => Promise<void>, clock?: () => number,
+    ontransfer?: (amount: number) => Promise<string>, oncancel?: (way: 'in' | 'out') => Promise<void>, offline?: boolean, asOf?: string
   }
-  let { info, notice = null, ondismiss, top, payHref, receiveHref, transferHref, txOff = false, link }: Props = $props()
+  let { info, notice = null, ondismiss, top, payHref, receiveHref, transferHref, txOff = false, link, onundo, clock, ontransfer, oncancel, offline = false, asOf = '' }: Props = $props()
 
-  let modal = $state<'pay' | 'receive' | null>(null)
+  let modal = $state<'pay' | 'receive' | 'transfer' | null>(null)
+  let undoing = $state<InfoTx | null>(null), busy = $state(false)
+
+  const skew = $derived(info.asOf ? info.asOf - Date.now() / 1000 : 0)
+  const nowSecs = () => clock ? clock() : Date.now() / 1000 + skew
+  let tick = $state(0)
+  onMount(() => { tick = nowSecs(); const i = setInterval(() => tick = nowSecs(), 5000); return () => clearInterval(i) }) // the icons go when their 15 minutes run out
+  const undoable = (t: InfoTx) => !!onundo && tick > 0 && canUndo(t, tick)
+
+  async function confirmUndo() {
+    if (!undoing || busy) return
+    busy = true
+    try { await onundo?.(undoing) } finally { busy = false; undoing = null }
+  }
   const done = $derived(info.txs.filter(t => !t.pending))
 
   const pendingItems = (pay: boolean): InfoTx[] => info.txs.filter(t => t.pending && (pay ? t.amount < 0 : t.amount > 0))
@@ -43,7 +63,7 @@
   {@render top?.()}
   {#if notice}
     <div class="alert notice {notice.kind === 'error' ? 'alert-error' : 'alert-ok'}" role={notice.kind === 'error' ? 'alert' : 'status'} data-testid="notice-{notice.kind}">
-      <Icon name={notice.kind === 'error' ? 'alert' : 'check'} size={20} />
+      <Icon name={notice.icon ?? (notice.kind === 'error' ? 'alert' : 'check')} size={20} />
       <p>{#if notice.kind === 'error'}<strong>Something went wrong</strong>{/if}<span data-testid="msg">{notice.text}</span></p>
       <button type="button" class="notice-close" aria-label="Dismiss" data-testid="msg-close" onclick={ondismiss}><Icon name="x" size={18} /></button>
     </div>
@@ -76,10 +96,12 @@
           {/if}
         </div>
         <div class="action">
-          <a class="action-btn" href={transferHref || '#'} aria-disabled={!transferHref || undefined}>
-            <span class="action-icon info"><Icon name="bank" size={22} /></span>
-            <span class="action-label">Transfer</span>
-          </a>
+          {#snippet tile()}<span class="action-icon info"><Icon name="bank" size={22} /></span><span class="action-label">Transfer</span>{/snippet}
+          {#if info.bank && ontransfer}
+            <button type="button" class="action-btn" data-testid="btn-transfer" onclick={() => modal = 'transfer'}>{@render tile()}</button>
+          {:else}
+            <a class="action-btn" data-testid="btn-transfer" href={transferHref || '#'} aria-disabled={!transferHref || undefined}>{@render tile()}</a>
+          {/if}
           {#if transferLabel()}<span class="pending static">{transferLabel()}</span>{/if}
         </div>
       </div>
@@ -91,7 +113,11 @@
         <p class="empty">No activity yet. Payments you make and receive will show up here.</p>
       {:else}
         <ul class="list-rows">
-          {#each done as tx (tx.xid)}<TxRow {...tx} />{/each}
+          {#each done as tx (tx.xid)}
+            <TxRow {...tx} mark={mark(tx)}>
+              {#snippet end()}{#if undoable(tx)}<button type="button" class="undo" aria-label="Undo" title="Undo (for 15 minutes)" data-testid="btn-undo" onclick={() => undoing = tx}><Icon name="undo" size={18} /></button>{/if}{/snippet}
+            </TxRow>
+          {/each}
         </ul>
       {/if}
     </section>
@@ -132,7 +158,28 @@
   <p class="copyright">copyright &copy; {new Date().getFullYear()} Common Good&reg;, a nonprofit organization</p>
 </footer>
 
-{#if modal}
+{#if undoing}
+  {@const t = undoing}
+  {@const kind = undoKind(t)}
+  {@const amt = fmtMoney(Math.abs(t.amount))}
+  {@const [title, go] = kind === 'pay' ? ['Undo this payment?', 'Undo payment'] : kind === 'dispute' ? ['Dispute this charge?', 'Dispute charge'] : t.byMe ? ['Undo this charge?', 'Undo charge'] : ['Give back this payment?', 'Give it back']}
+  <Sheet {title} onclose={() => { if (!busy) undoing = null }}>
+    <ul class="list-rows"><TxRow {...t} /></ul>
+    <p data-testid="undo-what">
+      {#if kind === 'pay'}If {t.counterparty}'s balance covers it, the {amt} comes back to you at once. If not, {t.counterparty} is asked to refund it.
+      {:else if kind === 'dispute'}Common Good marks it disputed and tells {t.counterparty}.
+      {:else}Common Good gives the {amt} back to {t.counterparty} at once.{/if}
+    </p>
+    <div class="btns">
+      <button class="btn btn-primary" data-testid="btn-undo-go" disabled={busy} onclick={confirmUndo}>{go}</button>
+      <button class="btn btn-secondary" data-testid="btn-undo-keep" disabled={busy} onclick={() => undoing = null}>Keep it</button>
+    </div>
+  </Sheet>
+{/if}
+
+{#if modal === 'transfer' && info.bank && ontransfer}
+  <TransferSheet bank={info.bank} balance={info.balance} connectHref={link('settings/fund')} {offline} {asOf} onsend={ontransfer} {oncancel} onclose={() => modal = null} />
+{:else if modal}
   {@const pay = modal === 'pay'}
   {@const items = pendingItems(pay)}
   {@const n = pay ? info.summary.pendingPayCount : info.summary.pendingReceiveCount}
@@ -174,7 +221,7 @@
   .action { display: grid; grid-template-rows: 1fr auto; background: var(--cg-surface-2); border-radius: var(--r-md); overflow: hidden; }
   .action-btn {
     display: grid; justify-items: center; align-content: center; gap: var(--sp-2);
-    min-height: 92px; padding: var(--sp-3) var(--sp-2);
+    min-height: 92px; padding: var(--sp-3) var(--sp-2); border: 0; background: none; font: inherit; cursor: pointer;
     color: var(--cg-text); text-align: center; text-decoration: none;
     transition: background-color var(--dur-fast), transform var(--dur-fast) var(--ease-out);
   }
@@ -198,6 +245,12 @@
     .action-btn { min-height: 112px; }
     .pending { font-size: var(--fs-sm); }
   }
+
+  .undo {
+    flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin: -6px -6px -6px var(--sp-2); padding: 0;
+    border-radius: 999px; border: 1px solid var(--cg-border-strong); background: var(--cg-surface); color: var(--cg-navy); cursor: pointer;
+  }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); margin-top: var(--sp-2); }
 
   .footer { padding: var(--sp-5) var(--gutter) var(--sp-2); text-align: center; border-top: 1px solid var(--cg-border); }
   .footer-links { list-style: none; padding: 0; margin: 0 auto var(--sp-2); max-width: 44rem; display: flex; flex-wrap: wrap; justify-content: center; }

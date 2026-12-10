@@ -1,8 +1,9 @@
 // Encryption byte-compatible with PHP's u\cry and u\decry (cgmembers-frame rcredits/cg-util.inc).
 // A value is CRYPT_FLAG + type letter + body. Node does P (searchable email, phone), S (users.secure blobs),
-// C (cookies) and H (photos). V and R need an admin-held key: node recognizes them but never decrypts them.
+// C (cookies) and H (photos). V (users.vsecure values of activated accounts) node only encrypts, with the public key;
+// decrypting V and R needs an admin-held key, so node recognizes them but never decrypts them.
 
-import { createCipheriv, createDecipheriv, getCipherInfo } from 'node:crypto'
+import { constants, createCipheriv, createDecipheriv, createPublicKey, getCipherInfo, publicEncrypt, randomBytes } from 'node:crypto'
 import { cryHow, type CryType } from './cgconf'
 
 export const CRYPT_FLAG = '`!'
@@ -50,32 +51,43 @@ function aes(s: Buffer, how: string, key: Buffer, iv: Buffer, de: boolean) {
   return Buffer.from(Buffer.concat([c.update(s), c.final()]).toString('base64'), 'latin1')
 }
 
+export const PP_TRASH_LEN = 30 // PHP's random bytes added before the public-key step; PHP strips them after decrypting
+
+// PHP's 'pp' step (V only): random bytes added, then RSA with the public key (openssl_public_encrypt, PKCS#1 v1.5).
+// pw is the key's DER (u\fmtKey makes it a PUBLIC KEY PEM, so SubjectPublicKeyInfo).
+function pp(s: Buffer, pw: Buffer) {
+  const key = createPublicKey({ key: pw, format: 'der', type: 'spki' })
+  return publicEncrypt({ key, padding: constants.RSA_PKCS1_PADDING }, Buffer.concat([s, randomBytes(PP_TRASH_LEN)]))
+}
+
 function run(t: CryType, s: Buffer, de: boolean) {
   const { hows, pw, iv } = cryHow(t)
   for (const how of de ? [...hows].reverse() : hows) {
     if (how === 'xor') s = xor(s, Buffer.concat([pw, iv]))
     else if (how === 'rot') s = rot(s, pw.readUInt32BE(0) * (de ? -1 : 1))
+    else if (how === 'pp' && t === 'V' && !de) s = pp(s, pw)
     else if (how === 'b64') s = de ? Buffer.from(s.toString('latin1'), 'base64url') : Buffer.from(s.toString('base64url'), 'latin1')
     else s = aes(s, how, pw, iv, de)
   }
   return s
 }
 
-function check(t: string) {
-  if (!'CHPS'.includes(t) || t.length !== 1) throw new Error(`node does not handle crypt type ${t}`)
+function check(t: string, types = 'CHPS') {
+  if (!types.includes(t) || t.length !== 1) throw new Error(`node does not handle crypt type ${t} here`)
 }
 
 /**
- * Encrypt like u\cry(t, v). P, C and H give a string, S gives bytes (it is not text). Empty in, empty out.
+ * Encrypt like u\cry(t, v). P, C and H give a string, S and V give bytes (they are not text). Empty in, empty out.
+ * V output differs each time (random bytes are added before the public-key step), as in PHP.
  * Normalize before encrypting a searchable value: see cryEmail and cryPhone.
  */
-export function cry(t: 'S', v: In): Buffer
+export function cry(t: 'S' | 'V', v: In): Buffer
 export function cry(t: 'C' | 'H' | 'P', v: In): string
 export function cry(t: CryType, v: In): string | Buffer {
-  check(t)
+  check(t, 'CHPSV')
   const s = bytes(v)
   const res = s.length ? Buffer.concat([Buffer.from(CRYPT_FLAG + t, 'latin1'), run(t, s, false)]) : s
-  return t === 'S' ? res : res.toString('latin1')
+  return t === 'S' || t === 'V' ? res : res.toString('latin1')
 }
 
 /**

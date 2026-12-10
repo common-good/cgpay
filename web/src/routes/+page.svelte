@@ -5,9 +5,10 @@
   import type { PageData } from './$types'
   import Icon from '$lib/components/Icon.svelte'
   import Dashboard, { type Notice } from '$lib/components/Dashboard.svelte'
-  import type { InfoResponse } from '$lib/info'
+  import { transferNotice, undoNotice, type InfoResponse, type InfoTx, type UndoResult } from '$lib/info'
   import { phpUrl } from '$lib/utils'
   import { inApp, appUrl } from '$lib/app-shell'
+  import { STEP_TITLES, stepHref } from '$lib/steps'
 
   let { data }: { data: PageData } = $props()
 
@@ -86,7 +87,7 @@
       raw = decodeURIComponent(found.slice('cgpay-msg='.length))
     }
     const m = raw.match(/^(error|info):([\s\S]*)$/)
-    return { kind: m?.[1] === 'error' ? 'error' : 'info', text: (m ? m[2] : '').slice(0, 300) }
+    return { kind: m?.[1] === 'error' ? 'error' : 'info', text: (m ? m[2] : '').slice(0, 600) }
   }
 
   onMount(async () => {
@@ -101,7 +102,62 @@
   function onVisible() { if (document.visibilityState === 'visible' && info) loadInfo(true) }
 
   const link = (path: string) => phpBase ? phpUrl(path) : ''
+
+  // Undo a transaction the member confirmed on the dashboard, then show what the server did and the list as it is now.
+  async function undo(t: InfoTx) {
+    let r: UndoResult
+    try {
+      const res = await fetch('/api/me/undo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ xid: t.xid }) })
+      if (res.status === 401) return void await goto('/login')
+      r = res.ok ? await res.json() : { ok: false, message: (await res.json().catch(() => ({}))).message }
+    } catch { r = { ok: false, message: 'Network error - please try again.' } }
+    message = undoNotice(t, r)
+    await loadInfo(true)
+  }
+
+  // POST to one of this member's /api/me endpoints: the answer, or {ok: false, message} when it fails (signed out: to the sign-in page).
+  async function post(path: string, body: object): Promise<{ ok: boolean, message?: string }> {
+    try {
+      const res = await fetch(`/api/me/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      if (res.status === 401) { await goto('/login'); return { ok: false, message: 'Sign in again, please.' } }
+      return res.ok ? await res.json() : { ok: false, message: (await res.json().catch(() => ({}))).message ?? 'That could not be done just now.' }
+    } catch { return { ok: false, message: 'Network error - please try again.' } }
+  }
+
+  // The Transfer sheet: a request that is in shows a notice and the new pending amount; a refusal stays in the sheet.
+  async function transfer(amount: number) {
+    const r = await post('transfer', { amount })
+    if (!r.ok) return r.message || 'That transfer is not possible.'
+    message = { kind: 'info', text: transferNotice(amount) }
+    await loadInfo(true)
+    return ''
+  }
+
+  async function cancelTransfers(way: 'in' | 'out') {
+    const r = await post('transfer-cancel', { way })
+    message = r.ok ? { kind: 'info', text: `Your transfer ${way === 'in' ? 'from' : 'to'} your bank is canceled.` } : { kind: 'error', text: r.message ?? '' }
+    await loadInfo(true)
+  }
 </script>
+
+{#snippet setupCard()}
+  {@const s = data.setup!}
+  <a class="alert alert-info setup" href={stepHref(s.next)} data-testid="setup-card">
+    <span><strong>Finish setting up your account</strong> (<span data-testid="setup-left">{s.left}</span> {s.left === 1 ? 'step' : 'steps'} left). Next: {STEP_TITLES[s.next] ?? s.next}</span>
+    <Icon name="chevron" size={20} />
+  </a>
+{/snippet}
+
+{#snippet photoCard()}
+  <a class="alert alert-info setup" href="/settings/photo" data-testid="photo-card">
+    <span><strong>Add your photo</strong>, for sellers to see when you pay with your QR code or card.</span>
+    <Icon name="chevron" size={20} />
+  </a>
+{/snippet}
+
+{#snippet cardLink()}
+  <a class="card-link" href="/card" data-testid="card-link"><Icon name="chevron" size={16} /> Print your card</a>
+{/snippet}
 
 <svelte:window onpageshow={onPageShow} onvisibilitychange={onVisible} />
 
@@ -113,12 +169,14 @@
       <div class="alert alert-error" role="alert"><Icon name="alert" size={20} /><p><strong>Something went wrong</strong><br />{error}</p></div>
     </main>
   {:else if info}
-    <Dashboard {info} notice={message} ondismiss={() => message = null} {link}
-      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} txOff={!phpBase && !(hasCamera && data.cgpayPwaUrl)} />
+    <Dashboard {info} top={data.setup ? setupCard : data.askPhoto ? photoCard : data.card ? cardLink : undefined} notice={message} ondismiss={() => message = null} {link}
+      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} txOff={!phpBase && !(hasCamera && data.cgpayPwaUrl)} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
   {/if}
 </div>
 
 <style>
   .dash { flex: 1; display: flex; flex-direction: column; }
+  .setup { text-decoration: none; margin-bottom: var(--sp-4); }
+  .card-link { display: inline-flex; align-items: center; gap: var(--sp-1); align-self: flex-end; margin-bottom: var(--sp-3); font-size: var(--fs-sm); }
   .centered { flex: 1; display: grid; place-items: center; padding: var(--sp-6) var(--gutter); }
 </style>
