@@ -64,6 +64,7 @@
   ] : [
     { id: 'accounts', label: 'Change account', href: menuHref('Dashboard') }, // the member site's dashboard has its account switcher
     { id: 'settings', label: 'Settings', href: menuHref('Settings') },
+    { id: 'card', label: 'Print your card', href: '/card' },
     { id: 'feedback', label: 'Feedback', href: '/feedback' },
     { id: 'signout', label: 'Sign out', onclick: signOut }
   ])

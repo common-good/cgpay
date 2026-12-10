@@ -25,7 +25,7 @@ export async function goOn(uid: number, step: string, cookies: Cookies, saved = 
 }
 
 // A message for the dashboard to show once (its takeMessage reads and clears the cookie), then the dashboard's address.
-function say(cookies: Cookies, text: string) {
+export function say(cookies: Cookies, text: string) {
   if (text) cookies.set('cgpay-msg', `info:${text}`, { path: '/', httpOnly: false, sameSite: 'lax', maxAge: 300 })
   return '/'
 }
