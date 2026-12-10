@@ -68,6 +68,8 @@ export default defineConfig({
     env: {
       E2E_RATE_LIMIT_MAX: '1000',
       E2E_FAKE_USER: '1',
+      E2E_FAKE_STRIPE: '1', // Stripe Identity in memory; scenarios send its answers as signed webhook calls (E2E_STRIPE_SECRET in tests/support/api.ts)
+      STRIPE_IDENTITY_WEBHOOK_SECRET: 'whsec_e2e',
       CGPAY_PWA_URL: `http://localhost:${PWA}`,
       PUBLIC_APP_URL: `http://localhost:${APP}`
     },

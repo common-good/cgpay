@@ -68,6 +68,8 @@ async function lock(c: Conn, uid: number, blobs: Blob[] = [], want: string[] = [
   return { flags: BigInt(r.flags), steps: BigInt(r.steps), activated: Number(r.activated), data: parseData(r.data), secure: blob('secure'), vsecure: blob('vsecure'), cols }
 }
 
+export const secureField = (uid: number, k: string, c?: Conn) => withConn(c, async c => (await lock(c, uid, ['secure'])).secure[k])
+
 // What PHP's recordChanges compares and stores: loose numeric equality, and the old and new values as strings,
 // an email or phone P-encrypted, a secure field's S-encrypted and a vsecure field's V-encrypted (cryIf). A vsecure field is always logged: PHP compares
 // the new value with "(encrypted)" unless an admin holding the V key is signed in, which node never is.

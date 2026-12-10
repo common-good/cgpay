@@ -20,9 +20,17 @@ vi.mock('../../src/lib/server/acct-data', () => ({
   setRisk: async (_c: unknown, uid: number, k: string, on: boolean) => { calls.push(['risk', uid, k, on]) },
   inTx: async (f: (c: unknown) => Promise<unknown>) => f({})
 }))
+let stripeOn = false, cur: object | undefined, answer: object | null = null
+vi.mock('../../src/lib/server/ssn-check', () => ({
+  MAX_TRIES: 3, currentCheck: async () => cur,
+  pending: async (uid: number) => { calls.push(['pending', uid]) }, unchecked: async (_a: unknown, service: boolean) => { calls.push(['unchecked', service]) }
+}))
+vi.mock('../../src/lib/server/stripe-identity', () => ({
+  NO_TRIES: 'Type it instead.', checkOn: () => stripeOn, checkNow: async () => answer,
+  startCheck: async (a: { data: { legalName: string } }, given: object, save: object, by: number) => { calls.push(['start', a.data.legalName, given, save, by]); return { secret: 's', key: 'k' } }
+}))
 const { dobErr, nyMidnight, ssnErr } = await import('../../src/lib/verifyid-validation')
-const { saveVerify, verifyInput, verifyView } = await import('../../src/lib/server/verifyid')
-const { checkSsn } = await import('../../src/lib/server/ssn-check')
+const { checkVerify, saveVerify, startVerify, verifyInput, verifyView } = await import('../../src/lib/server/verifyid')
 const { mainQid } = await import('../../src/lib/server/acct-ids')
 const { stepNum } = await import('../../src/lib/cg-defs')
 
@@ -31,7 +39,7 @@ const acct = (o: object = {}) => ({ uid: UID, flags: 0n, steps: 0n, risks: 0n, f
 const input = (b: object) => verifyInput({ method: 'ssn', legalName: 'Bea Two', dob: '1990-03-04', federalId: '123-45-6789', ...b })
 
 describe('identity step', () => {
-  beforeEach(() => { calls.length = 0; sanctioned = false; next = 'contact' })
+  beforeEach(() => { calls.length = 0; sanctioned = false; next = 'contact'; stripeOn = false; cur = undefined; answer = null })
 
   it('makes a birth date midnight in New York, in winter and in summer', () => {
     expect(nyMidnight('1990-01-04')).toBe(Date.UTC(1990, 0, 4, 5) / 1000)
@@ -53,25 +61,51 @@ describe('identity step', () => {
   it('saves the legal name, birth date and SSN, marks the step done, adds the ssn step and records the check', async () => {
     await saveVerify(acct(), 7, input({ legalName: ' Beatrice  Two ' }))
     expect(calls).toEqual([['update', UID, { legalName: 'Beatrice Two', dob: nyMidnight('1990-03-04'), federalId: '123456789' }, 7], ['done', UID, 'verifyid'],
-      ['add', UID, 'ssn'], ['update', UID, { ssnData: { CGerror: 'No SSN check service.' } }, 7]])
+      ['add', UID, 'ssn'], ['unchecked', false]])
   })
 
   it('adds no ssn step when this was the last step (as PHP)', async () => {
     next = undefined
     await saveVerify(acct(), 7, input({}))
-    expect(calls.map(c => c[0])).toEqual(['update', 'done', 'update'])
+    expect(calls.map(c => c[0])).toEqual(['update', 'done', 'unchecked'])
   })
 
-  it('on a passed check marks both steps done, and marks the birth date off when the records have none', async () => {
-    const facts = { ssn: '123456789', legalName: 'Bea Two', fullName: 'Bea Two', dob: 1 }
-    await checkSsn(acct(), facts, 7, async () => ({ ok: true }))
-    expect(calls).toEqual([['update', UID, { ssnData: {} }, 7], ['done', UID, 'verifyid'], ['done', UID, 'ssn']])
+  it('with the Stripe check on, takes a typed SSN only after a try, and records it as not checked by Stripe', async () => {
+    stripeOn = true
+    await expect(saveVerify(acct(), 7, input({}))).rejects.toThrow('Verify with Stripe first')
+    cur = { id: 'vs_1', status: 'failed', tries: 1 }
+    await saveVerify(acct(), 7, input({}))
+    expect(calls.map(c => c[0])).toEqual(['update', 'done', 'add', 'unchecked'])
+    expect(calls.at(-1)).toEqual(['unchecked', true])
+  })
+
+  it('saves the legal name, birth date and SSN, then opens the Stripe check with the birth date and the SSN\'s last 4', async () => {
+    await expect(startVerify(acct(), 7, input({}))).rejects.toThrow('Type your social security number')
+    stripeOn = true
+    expect(await startVerify(acct(), 7, input({ legalName: 'Beatrice Two' }))).toEqual({ secret: 's', key: 'k' })
+    expect(calls).toEqual([['start', 'Beatrice Two', { dob: '1990-03-04', ssn4: '6789' }, { legalName: 'Beatrice Two', dob: nyMidnight('1990-03-04'), federalId: '123456789' }, 7]])
     calls.length = 0
-    await checkSsn(acct(), facts, 7, async () => ({ ok: true, dobUnknown: true }))
-    expect(calls).toEqual([['update', UID, { ssnData: { CGerror: 'Cannot verify birthdate' } }, 7], ['risk', UID, 'dobOff', true], ['done', UID, 'verifyid'], ['done', UID, 'ssn']])
+    await expect(startVerify(acct(), 7, input({ federalId: '12345' }))).rejects.toThrow('not a valid social security number')
     calls.length = 0
-    await checkSsn(acct(), facts, 7, async () => { throw new Error('down') })
+    await expect(startVerify(acct(), 7, input({ dob: '' }))).rejects.toThrow('not a valid date')
     expect(calls).toEqual([])
+  })
+
+  it('says how the Stripe check stands: done when verified or processing (the ssn step then waits), else why and whether to try again', async () => {
+    expect(await checkVerify(acct())).toEqual({ status: 'none' })
+    answer = { status: 'verified', tries: 0 }
+    expect(await checkVerify(acct())).toEqual({ status: 'verified', done: true })
+    answer = { status: 'processing', tries: 0 }
+    expect(await checkVerify(acct())).toEqual({ status: 'processing', done: true })
+    expect(calls).toEqual([['pending', UID]])
+    answer = { status: 'failed', tries: 1, error: 'No match.' }
+    expect(await checkVerify(acct())).toEqual({ status: 'failed', error: 'No match.', retry: true })
+    answer = { status: 'failed', tries: 3, error: 'No match.' }
+    expect(await checkVerify(acct())).toEqual({ status: 'failed', error: 'No match. Type it instead.', retry: false })
+    answer = { status: 'mismatch', tries: 2, error: 'Last name does not match.' }
+    expect(await checkVerify(acct())).toMatchObject({ status: 'mismatch', error: expect.stringMatching(/^Stripe verified someone.*Type it instead\.$/), retry: false })
+    answer = { status: 'open', tries: 0 }
+    expect(await checkVerify(acct())).toEqual({ status: 'open', retry: true })
   })
 
   it('saves a photo of an ID encrypted where PHP keeps it, and tells the staff', async () => {
@@ -95,10 +129,10 @@ describe('identity step', () => {
     expect(calls).toEqual([['tell', 'criminal', 'Legal name flagged as criminal: Bad Guy']])
   })
 
-  it('does not let a member redo the step once the SSN is verified, unless it is next', () => {
-    expect(verifyView(acct())).toMatchObject({ legalName: 'Bea Two' })
+  it('does not let a member redo the step once the SSN is verified, unless it is next', async () => {
+    expect(await verifyView(acct())).toMatchObject({ legalName: 'Bea Two', stripe: false, tried: false })
     const ssnDone = 1n << BigInt(stepNum('ssn'))
-    expect(verifyView(acct({ steps: ssnDone, data: { task: 'person', stepsLeft: ['contact'] } }))).toBeNull()
-    expect(verifyView(acct({ steps: ssnDone }))).not.toBeNull()
+    expect(await verifyView(acct({ steps: ssnDone, data: { task: 'person', stepsLeft: ['contact'] } }))).toBeNull()
+    expect(await verifyView(acct({ steps: ssnDone }))).not.toBeNull()
   })
 })

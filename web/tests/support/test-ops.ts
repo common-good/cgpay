@@ -40,7 +40,8 @@ const cgUid = async (q: Q) => { const [r] = await q("SELECT value FROM variable 
 
 /**
  * The test accounts' records in a table, as PHP's "rows" op gives them (txs calls actorId actorUid), plus relations with their permission
- * and flags by name, and users' email, phone, address, postalAddr and yob decrypted, and hasFederalId and hasDob (their values may be V-encrypted).
+ * and flags by name, and users' email, phone, address, postalAddr and yob decrypted, hasFederalId and hasDob (their values may be V-encrypted),
+ * and from ssnData the status of the Stripe check (ssnCheck) and the error for the staff (ssnError).
  */
 export async function rows(q: Q, table: string): Promise<Rows> {
   if (!WHERES[table]) throw new Error(`test op rows: no table "${table}". Can read: ${Object.keys(WHERES).join(', ')}.`)
@@ -48,8 +49,10 @@ export async function rows(q: Q, table: string): Promise<Rows> {
   const rs = map(await q(`SELECT ${FIELDS[table] ?? '*'} FROM ${table} WHERE ${WHERES[table].replace(':CG', cg)}`), r => Object.fromEntries(CG_FLDS.filter(k => String(r[k]) === cg).map(k => [k, 'CG'])))
   if (table === 'users') return rs.map(({ secure, vsecure, ...r }) => {
     const v = vsecure ? php(decry('S', vsecure as Buffer)) : {}, has = (k: string) => v[k] != null && String(v[k]) !== '' ? 1 : 0
+    const sec = secure ? php(decry('S', secure as Buffer)) : {}, ssn = (sec.ssnData ?? {}) as Record<string, { status?: string } | string>
     return { ...r, email: r.email ? decry('P', String(r.email)) : '', phone: r.phone ? decry('P', String(r.phone)) : '',
-      ...just(secure ? php(decry('S', secure as Buffer)) : {}, 'address', 'postalAddr', 'yob'), hasFederalId: has('federalId'), hasDob: has('dob') }
+      ...just(sec, 'address', 'postalAddr', 'yob'), hasFederalId: has('federalId'), hasDob: has('dob'),
+      ssnCheck: (ssn.stripe as { status?: string } | undefined)?.status ?? '', ssnError: ssn.CGerror ?? '' }
   })
   if (table === 'txs') return rs.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k === 'actorId' ? 'actorUid' : k, v])))
   return table === 'u_relations' ? map(rs, r => ({ permission: PERMISSIONS[Number(r.permission)] ?? r.permission, flags: names(r.flags, REL_FLAGS).join(',') })) : rs

@@ -9,5 +9,5 @@ export const load: PageServerLoad = async ({ parent }) => {
   if (!user.manage) throw error(403, 'You cannot change this account\'s settings.')
   const a = await getAcct(user.uid)
   if (!a) throw error(404, 'No such account.')
-  return verifyView(a) ?? redirect(302, '/')
+  return (await verifyView(a)) ?? redirect(302, '/')
 }

@@ -2,9 +2,12 @@
   import StepShell from '$lib/components/StepShell.svelte'
   import { STEP_TITLES, goNext, saveStep } from '$lib/steps'
   import { MAX_ID_B64, cleanSsn, dobErr, ssnErr } from '$lib/verifyid-validation'
+  import { loadStripe } from '@stripe/stripe-js'
 
+  type Method = 'stripe' | 'ssn' | 'id'
   let { data } = $props()
-  const v = $state({ method: 'ssn' as 'ssn' | 'id', legalName: data.legalName, federalId: '', dob: '', idType: '' })
+  const v = $state({ method: (data.stripe ? 'stripe' : 'ssn') as Method, legalName: data.legalName, federalId: '', dob: '', idType: '' })
+  let tried = $state(data.tried), retry = $state(true)
   let file = $state<string | null>(null)
   let error = $state<string | null>(null)
   let saving = $state(false)
@@ -38,12 +41,33 @@
     i.src = url
   }
 
+  async function api(op: 'start' | 'check', body: object = {}) {
+    const res = await fetch(`/api/identity/${op}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
+    const r = await res?.json().catch(() => ({}))
+    return res?.ok ? r : { error: r?.message ?? 'Network error - please try again.' }
+  }
+
+  // The SSN check in Stripe's screen; once it closes, ask how it stands
+  async function verify() {
+    const r = await api('start', { legalName: v.legalName, dob: v.dob, federalId: cleanSsn(v.federalId) })
+    if (r.error) return void ([error, saving] = [r.error, false])
+    if (r.key && r.secret) await (await loadStripe(r.key))?.verifyIdentity(r.secret)
+    const c = await api('check')
+    if (c.next) return goNext(c.next)
+    tried = true
+    retry = c.retry ?? true
+    error = c.error ?? (c.status === 'open' ? 'Stripe\'s check is not finished. Try again, or choose another way below.' : null)
+    if (!retry) v.method = 'ssn'
+    saving = false
+  }
+
   async function submit(e: Event) {
     e.preventDefault()
-    error = v.method === 'ssn' ? ssnErr(v.federalId) : file ? null : 'Choose a photo of your ID.'
+    error = v.method !== 'id' ? ssnErr(v.federalId) : v.method === 'id' && !file ? 'Choose a photo of your ID.' : null
     error ??= dobErr(v.dob)
     if (error) return
     saving = true
+    if (v.method === 'stripe') return verify()
     const r = await saveStep('verifyid', v.method === 'ssn' ? { ...v, federalId: cleanSsn(v.federalId), idType: '' } : { ...v, federalId: '', file })
     if ('next' in r) goNext(r.next)
     else [error, saving] = [r.error, false]
@@ -52,8 +76,8 @@
 
 <svelte:head><title>{STEP_TITLES.verifyid} - Common Good</title></svelte:head>
 
-<StepShell title="Identity verification" step="verifyid" progress={data.progress} {error} {saving} label="Submit" onsubmit={submit}>
-  <p>As a registered Money Services Business, we are required by law to verify your identity. Your information is encrypted.</p>
+<StepShell title="Identity verification" step="verifyid" progress={data.progress} {error} {saving} label={v.method === 'stripe' ? (tried ? 'Try Stripe again' : 'Verify with Stripe') : 'Submit'} onsubmit={submit}>
+  <p>As a registered Money Services Business, we are required by law to verify your identity. Your information is encrypted.{#if data.stripe} Stripe, our payment processor, checks your social security number for us.{/if}</p>
 
   <div class="field">
     <label for="legalName">Your legal name</label>
@@ -63,16 +87,21 @@
 
   <fieldset class="field">
     <legend>How would you like to verify?</legend>
-    <label><input type="radio" name="method" data-testid="method-ssn" checked={v.method === 'ssn'} onchange={() => (v.method = 'ssn')} /> Type your social security number and birth date</label>
+    {#if data.stripe && retry}
+      <label><input type="radio" name="method" data-testid="method-stripe" checked={v.method === 'stripe'} onchange={() => (v.method = 'stripe')} /> Type your social security number here; Stripe, our payment processor, then checks it at once in its secure screen, where you give your name, birth date and its last 4 digits again</label>
+    {/if}
+    {#if !data.stripe || tried}
+      <label><input type="radio" name="method" data-testid="method-ssn" checked={v.method === 'ssn'} onchange={() => (v.method = 'ssn')} /> {data.stripe ? 'Go on without Stripe\'s check (our staff check your social security number later)' : 'Type your social security number here'}</label>
+    {/if}
     <label><input type="radio" name="method" data-testid="method-id" checked={v.method === 'id'} onchange={() => (v.method = 'id')} /> Upload a photo of your driver's license or other government photo ID (checked by our staff)</label>
   </fieldset>
 
-  {#if v.method === 'ssn'}
+  {#if v.method !== 'id'}
     <div class="field">
       <label for="federalId">Social security number</label>
       <input id="federalId" data-testid="federalId" type="password" inputmode="numeric" autocomplete="off" bind:value={v.federalId} />
     </div>
-  {:else}
+  {:else if v.method === 'id'}
     <div class="field">
       <label for="idType">Type of ID</label>
       <input id="idType" data-testid="idType" bind:value={v.idType} placeholder="Driver's license" />
