@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { serialize, unserialize, PhpFloat, type PhpVal } from '../../src/lib/server/phpser'
+import { serialize, serializeBytes, unserialize, PhpFloat, type PhpVal } from '../../src/lib/server/phpser'
 
 // Fixtures: PHP's own serialize() output (tests/fixtures/php/gen-phpser.php).
 type Case = { name: string; ser: string; value: PhpVal; float?: boolean; special?: string; bigint?: string; oneWay?: boolean }
@@ -76,7 +76,11 @@ describe('unserialize details', () => {
     expect(Object.getPrototypeOf(o)).toBe(Object.prototype)
     expect(({} as { polluted?: unknown }).polluted).toBeUndefined()
   })
-  it('reads bytes that are not valid UTF-8 without throwing', () => {
-    expect(unserialize(Buffer.from([0x73, 0x3a, 0x31, 0x3a, 0x22, 0xff, 0x22, 0x3b]))).toBe('\ufffd')
+  it('reads a string that is not valid UTF-8 as its bytes, and writes them back', () => {
+    const ser = Buffer.from([0x61, 0x3a, 0x31, 0x3a, 0x7b, 0x69, 0x3a, 0x30, 0x3b, 0x73, 0x3a, 0x32, 0x3a, 0x22, 0xff, 0xc3, 0x22, 0x3b, 0x7d]) // a:1:{i:0;s:2:"\xff\xc3";}
+    const v = unserialize(ser) as PhpVal[]
+    expect(v[0]).toEqual(Buffer.from([0xff, 0xc3]))
+    expect(serializeBytes(v)).toEqual(ser)
+    expect(serializeBytes(['\u00e9', Buffer.from([0])])).toEqual(Buffer.from('a:2:{i:0;s:2:"\u00e9";i:1;s:1:"\0";}', 'utf8'))
   })
 })

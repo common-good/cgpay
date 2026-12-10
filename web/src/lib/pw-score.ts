@@ -22,8 +22,8 @@ const PW_COMMON = 'password passw0rd p4ssword passwd pass1234 letmein welcome ad
 
 const len = (s: string) => [...s].length // characters, as PHP's mb_strlen counts them
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-// The character kinds: non-ASCII, capital, lower case, digit, other (as PHP has it, "[" is not "other").
-const KINDS = [/[^\u0000-\u007f]/, /[A-Z]/, /[a-z]/, /[0-9]/, /[^[A-Za-z0-9]/]
+// The character kinds: non-ASCII, capital, lower case, digit, other.
+const KINDS = [/[^\u0000-\u007f]/, /[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/]
 
 /** The member's own words a password must not lean on: name parts and the email's local part, 4+ characters (u\pwAvoid). */
 export function pwAvoid(fullName = '', email = ''): string[] {

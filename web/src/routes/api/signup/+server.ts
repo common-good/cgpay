@@ -32,6 +32,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
     invitationCode?: string
     source?: string
     captchaToken?: string
+    co?: string
   }
 
   // Server-side re-validation: the client already ran the same checks, but
@@ -73,6 +74,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
     ...(input.captchaToken ? { captchaToken: String(input.captchaToken) } : {}),
     ...(input.invitationCode ? { invitationCode: String(input.invitationCode) } : {}),
     ...(input.source ? { source: String(input.source) } : {}),
+    ...(input.co ? { co: String(input.co).slice(0, 4000) } : {}),
     ...(adCookie ? { source2: adCookie } : {})
   }
 

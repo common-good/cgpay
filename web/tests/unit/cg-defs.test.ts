@@ -106,7 +106,7 @@ describe.skipIf(!have)('cg-defs module matches PHP defs.inc', () => {
   })
 
   it('field lists and defaults', () => {
-    for (const k of ['DATA_FLDS', 'PSECURE_FLDS', 'VSECURE_FLDS', 'SECURE_FLDS', 'CO_FLDS', 'R_HIDE_CHANGES', 'REL_FLAGS', 'REL_FLDS'] as const) {
+    for (const k of ['DATA_FLDS', 'PSECURE_FLDS', 'VSECURE_FLDS', 'SECURE_FLDS', 'CO_FLDS', 'R_HIDE_CHANGES', 'REL_FLAGS', 'REL_FLDS', 'MASTER_FLDS'] as const) {
       expect(D[k], k).toEqual(words(php[k]))
     }
     expect(D.CGF_LEGALNAME).toBe(php.CGF_LEGALNAME)
@@ -115,5 +115,21 @@ describe.skipIf(!have)('cg-defs module matches PHP defs.inc', () => {
     expect(D.NOTICE_DFTS).toBe(php.NOTICE_DFTS)
     expect(D.NOTICE_DFTS_CTTY).toBe(php.NOTICE_DFTS_CTTY)
     expect(D.R_REGION_MAX).toBe(php.R_REGION_MAX)
+  })
+
+  it('gifts', () => {
+    for (const k of ['INDIVIDUAL_GIFT', 'COMPANY_GIFT', 'B_GIFT'] as const) expect(D[k], k).toBe(php[k])
+    expect(D.PERIODS).toEqual(words(php.PERIODS))
+    const src = readFileSync(defsPath, 'utf8'), block = src.slice(src.indexOf("define('GIFT_LEVELS'"), src.indexOf(']);', src.indexOf("define('GIFT_LEVELS'")))
+    const levels = [...block.matchAll(/^\s*(-?\d+) => t\('([^']+)'\)/gm)].map(m => [Number(m[1]), m[2]])
+    expect(D.GIFT_LEVELS).toEqual(levels)
+    expect(D.PERIODLY.join(' ')).toBe(src.match(/define\('PERIODLY', t\('([^']+)'\)\)/)![1])
+  })
+
+  it('photo sizes', () => {
+    for (const k of ['R_PHOTO_WIDTH', 'R_PHOTO_HEIGHT', 'CO_PHOTO_FACTOR', 'THUMB_FACTOR'] as const) expect(D[k], k).toBe(php[k])
+    const src = readFileSync(defsPath, 'utf8'), aspect = (k: string) => src.match(new RegExp(`^const ${k} = \\[(\\d+), (\\d+)\\]`, 'm'))!.slice(1).map(Number)
+    expect(D.FACE_ASPECT).toEqual(aspect('FACE_ASPECT'))
+    expect(D.CO_ASPECT).toEqual(aspect('CO_ASPECT'))
   })
 })
