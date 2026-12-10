@@ -1,4 +1,4 @@
 import { appProxy } from '$lib/server/app-api'
 
-// A member asks, in the store app, to close the account; staff settle the balance and pending payments, then close it (see PHP's cgpayClose).
-export const POST = appProxy('close', ['token'], true)
+// Close my account in the store app: what closing would do (check), then closing, with the member's password (see PHP's cgpayClose and $lib/close-account).
+export const POST = appProxy('close', ['token', 'actorId', 'password', 'check', 'choice'], true)
