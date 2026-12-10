@@ -51,8 +51,8 @@ describe('goOn', () => {
   it('goes to the next step left, on this site or the member site, without asking PHP', async () => {
     me = acct({ task: 'person', stepsLeft: ['preferences', 'fund', 'donate'] }, 'preferences')
     expect(await goOn(5, 'preferences', cookies)).toBe('/settings/fund')
-    me = acct({ task: 'person', stepsLeft: ['verifyid'] })
-    expect(await goOn(5, 'fund', cookies)).toBe('https://cg.example/cgmembers/settings/verifyid')
+    me = acct({ task: 'person', stepsLeft: ['verifyemail'] })
+    expect(await goOn(5, 'fund', cookies)).toBe('https://cg.example/cgmembers/settings/verifyemail')
     expect(asked).toEqual([])
   })
 

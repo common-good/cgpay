@@ -25,7 +25,7 @@ const WHERES: Record<string, string> = {
   tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`
 }
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
-  txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,jid,city,state,zip,latitude,longitude,risks,email,phone,secure', // decrypted below
+  txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,jid,city,state,zip,latitude,longitude,risks,email,phone,secure,vsecure', // decrypted below
   u_relations: 'main,other,permission,otherNum,flags', u_photo: "uid, (photo IS NOT NULL AND photo<>'') AS hasPhoto, (thumb IS NOT NULL AND thumb<>'') AS hasThumb",
   tx_timed: 'action,`from`,`to`,amount,period,purpose,flags', r_honors: 'uid,honor,honored'
 }
@@ -38,12 +38,19 @@ const inRange = (...uids: unknown[]) => uids.every(u => Number(u) >= -uidRegion(
 const CG_FLDS = ['payer', 'payee', 'from', 'to'] // where the reader says "CG" for Common Good's account
 const cgUid = async (q: Q) => { const [r] = await q("SELECT value FROM variable WHERE name = 'cgf_uid'"); return r ? String(unserialize(String(r.value))) : '0' } // PHP's CGID
 
-/** The test accounts' records in a table, as PHP's "rows" op gives them (txs calls actorId actorUid), plus relations with their permission and flags by name, and users' email, phone, address and postalAddr decrypted. */
+/**
+ * The test accounts' records in a table, as PHP's "rows" op gives them (txs calls actorId actorUid), plus relations with their permission
+ * and flags by name, and users' email, phone, address, postalAddr and yob decrypted, and hasFederalId and hasDob (their values may be V-encrypted).
+ */
 export async function rows(q: Q, table: string): Promise<Rows> {
   if (!WHERES[table]) throw new Error(`test op rows: no table "${table}". Can read: ${Object.keys(WHERES).join(', ')}.`)
   const cg = await cgUid(q)
   const rs = map(await q(`SELECT ${FIELDS[table] ?? '*'} FROM ${table} WHERE ${WHERES[table].replace(':CG', cg)}`), r => Object.fromEntries(CG_FLDS.filter(k => String(r[k]) === cg).map(k => [k, 'CG'])))
-  if (table === 'users') return rs.map(({ secure, ...r }) => ({ ...r, email: r.email ? decry('P', String(r.email)) : '', phone: r.phone ? decry('P', String(r.phone)) : '', ...just(secure ? php(decry('S', secure as Buffer)) : {}, 'address', 'postalAddr') }))
+  if (table === 'users') return rs.map(({ secure, vsecure, ...r }) => {
+    const v = vsecure ? php(decry('S', vsecure as Buffer)) : {}, has = (k: string) => v[k] != null && String(v[k]) !== '' ? 1 : 0
+    return { ...r, email: r.email ? decry('P', String(r.email)) : '', phone: r.phone ? decry('P', String(r.phone)) : '',
+      ...just(secure ? php(decry('S', secure as Buffer)) : {}, 'address', 'postalAddr', 'yob'), hasFederalId: has('federalId'), hasDob: has('dob') }
+  })
   if (table === 'txs') return rs.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k === 'actorId' ? 'actorUid' : k, v])))
   return table === 'u_relations' ? map(rs, r => ({ permission: PERMISSIONS[Number(r.permission)] ?? r.permission, flags: names(r.flags, REL_FLAGS).join(',') })) : rs
 }
