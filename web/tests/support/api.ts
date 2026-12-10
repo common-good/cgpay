@@ -1,4 +1,6 @@
+import Stripe from 'stripe'
 import type { App } from '../steps/fixtures'
+import { uidOf } from './accounts'
 import { rowProblems } from './compare'
 import { tableData } from './table'
 
@@ -11,11 +13,29 @@ function flat(o: Record<string, unknown>, prefix = ''): Record<string, unknown> 
     : v && typeof v === 'object' ? { ...m, ...flat(v as Record<string, unknown>, `${prefix}${k}.`) } : { ...m, [prefix + k]: v }, {})
 }
 
+const E2E_STRIPE_SECRET = 'whsec_e2e' // STRIPE_IDENTITY_WEBHOOK_SECRET of the test server (playwright.config.ts)
+
 export default {
   /** Post the row to /api/<path>, signed in as whoever the browser is; the reply is kept for the Then steps. */
   async post(app: App, path: string, table: { raw(): string[][] }) {
     const res = await app.page.request.post(`/api/${path}`, { data: tableData(table, 'row', app) as object })
     app.reply = { http: res.status(), ...flat(await res.json().catch(() => ({}))) }
+  },
+
+  /**
+   * Stripe's answer to who's identity check, as Stripe's webhook sends it (signed), with the row's status (verified,
+   * requires_input, processing, canceled), and for verified the person found (first, last, dob, ssn), for requires_input
+   * the error code. The test server's fake Stripe keeps it, so it is also the answer to a check the member starts later.
+   */
+  async stripeAnswers(app: App, who: string, table: { raw(): string[][] }) {
+    const r = tableData(table, 'row', app) as Record<string, string>, uid = String(uidOf(who))
+    const [year, month, day] = String(r.dob ?? '').split('-').map(Number)
+    const session = { id: `vs_fake_${uid}`, object: 'identity.verification_session', status: r.status, metadata: { uid, site: new URL(process.env.PUBLIC_PHP_BASE_URL!).host },
+      last_verification_report: `vr_${Date.now()}`, last_error: r.code ? { code: r.code, reason: `Stripe says ${r.code}.` } : null,
+      verified_outputs: r.status === 'verified' ? { first_name: r.first, last_name: r.last, id_number: String(r.ssn), dob: { year, month, day } } : null }
+    const payload = JSON.stringify({ id: `evt_${Date.now()}`, object: 'event', type: `identity.verification_session.${r.status}`, data: { object: session } })
+    const res = await app.page.request.post('/api/stripe/identity', { headers: { 'content-type': 'application/json', 'stripe-signature': Stripe.webhooks.generateTestHeaderString({ payload, secret: E2E_STRIPE_SECRET }) }, data: payload })
+    if (!res.ok()) throw new Error(`Stripe answers: the webhook said ${res.status()} ${await res.text()}`)
   },
 
   /** Define a variable as a field of the last reply (named as in reply row:), to send in a later post. */

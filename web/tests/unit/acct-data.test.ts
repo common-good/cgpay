@@ -19,7 +19,7 @@ const conn = {
 }
 vi.mock('../../src/lib/server/db', () => ({ default: { getConnection: async () => conn, query: async () => [[]] } }))
 
-const { updateAcct, setBit, stepDone, skipStep, setRelBit, getAcct, AcctError } = await import('../../src/lib/server/acct-data')
+const { updateAcct, setBit, stepDone, skipStep, addStep, setRelBit, getAcct, AcctError } = await import('../../src/lib/server/acct-data')
 const OK = String(1 << 2)
 const set = (flags: string, data: Record<string, unknown> = {}, extra: Partial<Row> = {}) =>
   (row = { flags, steps: '0', activated: 0, data: serialize(data as never), ...extra })
@@ -80,9 +80,41 @@ describe('acct-data', () => {
     set('0')
     await expect(updateAcct(5, { notes: 'x' }, 9)).rejects.toThrow(AcctError)
     await expect(updateAcct(5, { pass: 'x' }, 9)).rejects.toThrow(/not supported/)
-    await expect(updateAcct(5, { dob: 0 }, 9)).rejects.toThrow('field not supported: dob')
     expect(calls).toEqual([])
     expect(conn.rollback).toHaveBeenCalled()
+  })
+
+  it('sets the birth year and the underage bit with a person\'s birth date, as PHP does', async () => {
+    const dob = Math.floor(Date.UTC(2010, 5, 15, 4) / 1000) // 2010-06-15 in New York
+    set('0', {}, { secure: blob({}), vsecure: blob({}) })
+    await updateAcct(5, { dob }, 9)
+    expect(written('secure')).toEqual({ yob: 2010 })
+    expect(written('vsecure')).toEqual({ dob })
+    expect(calls[0][1]).toEqual([String(1 << 19), '0', 5])
+    calls.length = 0
+    set(String(1 << 19), {}, { secure: blob({}), vsecure: blob({}) })
+    await updateAcct(5, { dob: dob - 40 * 365 * 86400 }, 9)
+    expect(calls[0][1]).toEqual(['0', String(1 << 19), 5])
+  })
+
+  it('leaves a company\'s birth year and underage bit alone', async () => {
+    set(String(1 << 6), {}, { vsecure: blob({}) })
+    await updateAcct(5, { dob: 1e9 }, 9)
+    expect(written('vsecure')).toEqual({ dob: 1e9 })
+    expect(calls.some(([s]) => s.includes('SET secure') || s.includes('SET flags'))).toBe(false)
+  })
+
+  it('adds a step at the end of the steps left, unless it is there or done', async () => {
+    set('0', { task: 'person', stepsLeft: ['contact'] })
+    await addStep(5, 'ssn')
+    expect(unserialize(calls[0][1][0] as string)).toEqual({ task: 'person', stepsLeft: ['contact', 'ssn'] })
+    calls.length = 0
+    set('0', { stepsLeft: ['ssn'] })
+    await addStep(5, 'ssn')
+    row.steps = String(1 << 3)
+    row.data = serialize({ stepsLeft: [] })
+    await addStep(5, 'ssn')
+    expect(calls).toEqual([])
   })
 
   it('writes a secure field into the S-encrypted array, new values first, and logs it S-encrypted', async () => {

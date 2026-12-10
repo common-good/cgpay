@@ -14,7 +14,10 @@ import { StepError, progress } from './steps'
 import { validateEmail, validateFullName } from '../signup-validation'
 import { MONTH_SECS, PO_ERROR, US_COUNTRY_ID, badZip, cleanZip, normalizeCase, parseAddr, poAddress, tenure } from '../contact-validation'
 
-const CGF_PHONE = '+1 413 628 1723'
+export const CGF_PHONE = '+1 413 628 1723'
+
+/** Whether the name matches the sanctions list (r\isCriminal). */
+export const onSanctionsList = async (name: string, co: boolean) => !!await one('SELECT 1 FROM ofac WHERE nm LIKE ? AND co = ?', [` ${name} `.replaceAll(' ', '%'), co ? 1 : 0])
 const firstTime = (a: Acct) => (a.steps >> BigInt(stepNum('contact')) & 1n) !== 1n // asked how long at this address only then
 const one = async (sql: string, args: unknown[]) => (await pool.query<RowDataPacket[]>(sql, args))[0][0]
 
@@ -82,7 +85,7 @@ export async function saveContact(a: Acct, by: number, admin: boolean, input: Co
   if (fullName !== r.fullName) {
     const err = validateFullName(fullName)
     if (err) throw new StepError(err)
-    if (await one('SELECT 1 FROM ofac WHERE nm LIKE ? AND co = ?', [` ${fullName} `.replaceAll(' ', '%'), co ? 1 : 0])) {
+    if (await onSanctionsList(fullName, co)) {
       await tellAdmin(`Changed name flagged as criminal: ${fullName} (previously ${r.fullName})`, 'criminal', a.uid)
       if (!ok) throw new StepError(`There is a problem with your account application. Please contact our support staff at ${CGF_PHONE}.`)
     }

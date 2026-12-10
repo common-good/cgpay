@@ -9,12 +9,12 @@ Scenario: A new member whose next step is on the member site goes there
   Given signed in as "Dee"
   And these "users" rows:
   | uid | ok | member | activated | steps | task   | stepsLeft        |
-  | Dee | 0  | 0      | 0         | 0     | person | verifyid fund    |
+  | Dee | 0  | 0      | 0         | 0     | person | ssn fund         |
   And on page ""
   Then text "setup-left": "2"
 
   When click "setup-card"
-  Then on PHP page "settings/verifyid"
+  Then on PHP page "settings/ssn"
 
 Scenario: A new member whose next step is on this site goes there
   Given signed in as "Dee"

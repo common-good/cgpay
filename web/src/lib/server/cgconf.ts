@@ -1,4 +1,4 @@
-// The few values node needs from PHP's config.json (cgmembers-frame config/config.json).
+// The few values node needs from PHP's config.json (cgmembers-frame config/config.json): the encryption keys and Stripe's publishable key.
 // Only the named keys are kept (for V, only its public key and iv); the rest of the file (R keys, privk, other secrets) is dropped
 // as soon as it is parsed. Never log or return these values.
 
@@ -12,9 +12,10 @@ export type CryType = (typeof CRY_TYPES)[number] | 'V'
 export type CryHow = { hows: string[]; pw: Buffer; iv: Buffer }
 
 let hows: Partial<Record<CryType, CryHow>> | null = null
+let stripePublic = ''
 
 // Path to config.json: CG_CONFIG_PATH, or (dev only) the sibling cgmembers-frame checkout.
-function confPath() {
+export function confPath() {
   if (env.CG_CONFIG_PATH) return env.CG_CONFIG_PATH
   if (dev) return resolve(process.cwd(), '../../cg/config/config.json')
   throw new Error('CG_CONFIG_PATH is not set')
@@ -26,6 +27,13 @@ function load() {
   const where = env.CG_CONFIG_PATH ? 'at CG_CONFIG_PATH' : 'in the cg checkout beside this repo (or set CG_CONFIG_PATH)'
   try { conf = JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error(`cannot read config.json ${where}`) }
   setCryConf(conf?.db?.encryption)
+  stripePublic = typeof conf?.stripePublic === 'string' ? conf.stripePublic : ''
+}
+
+/** Stripe's publishable key for this env (PHP's stripePublic), for Stripe.js in the browser; '' if there is none. */
+export function stripePublicKey() {
+  if (!hows) load()
+  return stripePublic
 }
 
 /**

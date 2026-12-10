@@ -4,8 +4,7 @@
 // users.vsecure, the users columns in COLS, and new rows in changes (tests/unit/acct-data.test.ts lists them, so the DB grants can be derived and reviewed).
 // Every write runs in a transaction with the row locked (SELECT ... FOR UPDATE); a caller can pass its own connection (inTx)
 // to compose several writes in one transaction. Flags, steps and risks change with SQL bit operations.
-// Not ported: other fields (they throw), dob (it sets yob and underage), the end of a task (task, member bit and activation
-// stay with PHP, see go-on.ts).
+// Not ported: other fields (they throw), the end of a task (task, member bit and activation stay with PHP, see go-on.ts).
 
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise'
 import pool from './db'
@@ -69,6 +68,8 @@ async function lock(c: Conn, uid: number, blobs: Blob[] = [], want: string[] = [
   return { flags: BigInt(r.flags), steps: BigInt(r.steps), activated: Number(r.activated), data: parseData(r.data), secure: blob('secure'), vsecure: blob('vsecure'), cols }
 }
 
+export const secureField = (uid: number, k: string, c?: Conn) => withConn(c, async c => (await lock(c, uid, ['secure'])).secure[k])
+
 // What PHP's recordChanges compares and stores: loose numeric equality, and the old and new values as strings,
 // an email or phone P-encrypted, a secure field's S-encrypted and a vsecure field's V-encrypted (cryIf). A vsecure field is always logged: PHP compares
 // the new value with "(encrypted)" unless an admin holding the V key is signed in, which node never is.
@@ -94,7 +95,8 @@ async function logChanges(c: Conn, uid: number, by: number, rows: Change[]) {
  */
 export function updateAcct(uid: number, fields: Record<string, Val>, by: number, c?: Conn) {
   return withConn(c, async c => {
-    const [[j]] = await c.query<RowDataPacket[]>('SELECT jid FROM `users` WHERE uid = ?', [uid])
+    const [[j]] = await c.query<RowDataPacket[]>('SELECT jid, CAST(flags AS CHAR) flags FROM `users` WHERE uid = ?', [uid])
+    if ('dob' in fields && j && !hasBit(BigInt(j.flags), 'co')) fields = withDob(fields)
     const jid = Number(j?.jid) || 0, ks = Object.keys(fields).filter(k => MASTER_FLDS.includes(k))
     if (!jid || !ks.length) return update1(uid, fields, by, c)
     const [master, slave] = [Math.min(uid, jid), Math.max(uid, jid)]
@@ -103,6 +105,16 @@ export function updateAcct(uid: number, fields: Record<string, Val>, by: number,
     const rest = Object.fromEntries(Object.entries(fields).filter(([k]) => !ks.includes(k)))
     return Object.keys(rest).length ? update1(uid, rest, by, c) : r
   })
+}
+
+const MATURITY = 21, YEAR_SECS = Math.round(12 * 30.4368 * 24 * 3600)
+
+// A person's birth date also sets the birth year (unless given) and the underage bit, as Acct::update1 does. dob: unix time.
+function withDob(fields: Record<string, Val>): Record<string, Val> {
+  const dob = Number(fields.dob)
+  if (!dob) return fields
+  const yob = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric' }).format(dob * 1000))
+  return { yob, ...fields, underage: Date.now() / 1000 - dob < MATURITY * YEAR_SECS }
 }
 
 /**
@@ -118,7 +130,7 @@ async function update1(uid: number, fields: Record<string, Val>, by: number, c: 
   for (const [k, v] of Object.entries(fields)) {
     const b = blobOf(k)
     if (BITS.includes(k)) bits[k] = !!v
-    else if (b && k !== 'dob') blobs[b][k] = v ?? null
+    else if (b) blobs[b][k] = v ?? null
     else if (COLS.includes(k)) cols[k] = v ?? null
     else throw new AcctError(`field not supported: ${k}`)
   }
@@ -171,6 +183,15 @@ export function stepDone(uid: number, step: string, c?: Conn) {
     const rest = Object.fromEntries(Object.entries(r.data).filter(([k]) => k !== 'stepsLeft'))
     await c.execute('UPDATE `users` SET steps = steps | CAST(? AS UNSIGNED), data = ? WHERE uid = ?', [String(bit), serialize({ stepsLeft: left, ...rest }), uid])
     return left[0] as string | undefined
+  })
+}
+
+export function addStep(uid: number, step: string, c?: Conn) {
+  return withConn(c, async c => {
+    const r = await lock(c, uid)
+    const left = (Array.isArray(r.data.stepsLeft) ? r.data.stepsLeft : []).filter((k): k is string => typeof k === 'string')
+    if (left.includes(step) || (r.steps >> BigInt(stepNum(step)) & 1n)) return // as PHP's skipStep with a substitute step
+    await c.execute('UPDATE `users` SET data = ? WHERE uid = ?', [serialize({ ...r.data, stepsLeft: [...left, step] }), uid])
   })
 }
 
