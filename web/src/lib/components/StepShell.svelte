@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { skipStep } from '$lib/steps'
+  import { goNext, skipStep } from '$lib/steps'
 
   type Props = { title: string, step?: string, progress?: { n: number, of: number } | null, error?: string | null, saving?: boolean, label?: string, onsubmit: (e: SubmitEvent) => void, children: Snippet }
   let { title, step, progress = null, error = null, saving = false, label = 'Save', onsubmit, children }: Props = $props()
@@ -9,7 +9,7 @@
   async function skip() {
     skipping = true
     const r = await skipStep(step!)
-    if ('next' in r) window.location.href = r.next
+    if ('next' in r) goNext(r.next)
     else [skipError, skipping] = [r.error, false]
   }
 </script>

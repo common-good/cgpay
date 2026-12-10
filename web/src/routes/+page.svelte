@@ -87,7 +87,7 @@
       raw = decodeURIComponent(found.slice('cgpay-msg='.length))
     }
     const m = raw.match(/^(error|info):([\s\S]*)$/)
-    return { kind: m?.[1] === 'error' ? 'error' : 'info', text: (m ? m[2] : '').slice(0, 300) }
+    return { kind: m?.[1] === 'error' ? 'error' : 'info', text: (m ? m[2] : '').slice(0, 600) }
   }
 
   onMount(async () => {

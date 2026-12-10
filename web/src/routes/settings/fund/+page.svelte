@@ -27,7 +27,7 @@
   async function notNow() {
     saving = true
     const r = await skipStep('fund', true)
-    if ('next' in r) window.location.href = r.next
+    if ('next' in r) goNext(r.next)
     else [error, saving] = [r.error, false]
   }
 
