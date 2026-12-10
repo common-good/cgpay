@@ -4,7 +4,7 @@ import * as ops from './test-ops'
 
 // The scenarios' test data, done in node as PHP's test endpoint (testops() in cgmembers rcredits/forms/api.inc) did it, signed in as PHP's own DB user:
 // initialize (reset to the default test accounts), update, insert ("txs" or "tx_requests", between test accounts), relate, rows, signups and
-// clearSignups (accounts made by signing up), mfaOn, passcode, demo (test-reset.ts, test-ops.ts). legacyMove still calls PHP's legacy app API.
+// clearSignups (accounts made by signing up), mfaOn, noPhoto, passcode, demo (test-reset.ts, test-ops.ts). legacyMove still calls PHP's legacy app API.
 const API = (process.env.TEST_API_URL ?? 'http://localhost/cg/cgmembers/api/').replace(/\/?$/, '/')
 const API_VERSION = '40206' // a version fixVersion() in cgmembers rcredits/forms/api.inc accepts, for the legacy app's endpoints
 
@@ -50,6 +50,9 @@ export class TestDb {
 
   /** Turn multi-factor authentication on for a test account (initialize turns it off). */
   mfaOn(uid: number) { return ops.mfaOn(phpQ(), uid) }
+
+  /** Take a test account's photo away (initialize puts it back). */
+  noPhoto(uid: number) { return ops.noPhoto(phpQ(), uid) }
 
   /** Make the server act as demo (cards of the other kind, no MFA) or stop; initialize turns it off. */
   demo(on: boolean) { return ops.demo(phpQ(), on) }

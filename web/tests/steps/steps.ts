@@ -7,6 +7,7 @@ GWhen('all devices signed out for {string}', async ({ app }, who: string) => t.a
 GWhen('battery at {int}%', async ({ app }, pct: number) => t.battery(app, pct))
 GWhen('camera {string}', async ({ app }, state: string) => t.camera(app, state))
 GWhen('camera shows {string}', async ({ app }, who: string) => t.cameraShows(app, who))
+GWhen('choose {string} for {string}', async ({ app }, file: string, id: string) => t.choose(app, file, id))
 GWhen('click {string}', async ({ app }, id: string) => t.click(app, id))
 GWhen('fetch {string}', async ({ app }, path: string) => t.fetch(app, path))
 GWhen('in the store app', async ({ app }) => t.inStoreApp(app))

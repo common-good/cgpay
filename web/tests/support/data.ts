@@ -15,6 +15,7 @@ const readers: Record<string, (app: App) => Promise<Rows>> = { grants: app => ap
   ...Object.fromEntries('u_company u_relations u_photo tx_timed r_honors'.split(' ').map(t => [t, (app: App) => app.testDb.rows(t)])) }
 const writers: Record<string, (app: App, rows: Rows) => Promise<unknown>> = {
   users: (app, rows) => app.testDb.update('users', writable(rows)), app_tokens: (app, rows) => app.testDb.update('app_tokens', rows), app_codes: (_, rows) => appCodes.update(rows), u_relations: (app, rows) => app.testDb.relate(rows), reset_codes: (app, rows) => resetCodes.insert(rows, app.now),
+  u_photo: async (app, rows) => { for (const r of rows) { if (String(r.hasPhoto) !== '0') throw new Error('these "u_photo" rows: can only take a photo away (hasPhoto 0)'); await app.testDb.noPhoto(Number(r.uid)) } },
   txs: (app, rows) => app.testDb.insert('txs', rows), tx_requests: (app, rows) => app.testDb.insert('tx_requests', rows) }
 
 // Retry a data check for a while: some writes land after the screen moves on (the app uploads queued transactions in the background; reset-request answers before the code is made).
@@ -27,7 +28,7 @@ async function read(app: App, name: string): Promise<Rows> {
 }
 
 export default {
-  /** Set records ("users", "app_tokens", "app_codes" and "reset_codes": each row has the uid, a nickname works, and the fields to change), or add relations ("u_relations": main, other, permission). */
+  /** Set records ("users", "app_tokens", "app_codes" and "reset_codes": each row has the uid, a nickname works, and the fields to change), add relations ("u_relations": main, other, permission), or take photos away ("u_photo": uid, hasPhoto 0). */
   async setThese(app: App, name: string, table: { raw(): string[][] }) {
     const write = writers[name]
     if (!write) throw new Error(`these "${name}" rows: cannot be set. Can set: ${Object.keys(writers).join(', ')}.`)

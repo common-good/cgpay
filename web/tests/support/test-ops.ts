@@ -186,4 +186,9 @@ export async function mfaOn(q: Q, uid: number) {
   await q('UPDATE users SET flags = flags | ? WHERE uid = ?', [1 << B_MFA, uid])
 }
 
+export async function noPhoto(q: Q, uid: number) {
+  if (!(uid >= MIN && uid <= MAX)) throw new Error(`test op noPhoto: ${uid} is not a test account`)
+  await q('DELETE FROM u_photo WHERE uid = ?', [uid])
+}
+
 export const demo = (q: Q, on: boolean) => setVar(q, 'testDemo', on ? 1 : 0)

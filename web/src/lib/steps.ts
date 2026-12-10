@@ -8,7 +8,7 @@ export const STEP_TITLES: Record<string, string> = {
   contact: 'Contact information', agree: 'The Common Good Agreement', donate: 'Donate', preferences: 'Account preferences',
   company: 'Company information', photo: 'Photo', backing: 'Backing', crumbs: 'Crumbs'
 }
-export const NODE_STEPS = ['contact', 'donate', 'fund', 'preferences']
+export const NODE_STEPS = ['contact', 'donate', 'fund', 'photo', 'preferences']
 
 export const stepHref = (step: string) => NODE_STEPS.includes(step) ? `/${STEP_URL[step]}` : phpUrl(STEP_URL[step])
 

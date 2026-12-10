@@ -8,6 +8,7 @@ import { PREF_KEYS, savePrefs } from '$lib/server/prefs'
 import { contactInput, saveContact } from '$lib/server/contact'
 import { fundInput, saveFund } from '$lib/server/fund'
 import { giftInput, saveGift } from '$lib/server/gift'
+import { photoInput, savePhoto } from '$lib/server/photo'
 import { getAcct } from '$lib/server/acct-data'
 import type { WhoamiUser } from '$lib/server/php-whoami'
 import { StepError } from '$lib/server/steps'
@@ -27,6 +28,7 @@ const SAVE: Record<string, (u: WhoamiUser, b: Body) => Promise<void | boolean | 
   contact: async (u, b) => saveContact(await acct(u.uid), u.agent, u.admin, contactInput(b)),
   donate: async (u, b) => saveGift(await acct(u.uid), giftInput(b)),
   fund: async (u, b) => saveFund(await acct(u.uid), u.agent, u.sponsored, fundInput(b)),
+  photo: async (u, b) => savePhoto(await acct(u.uid), photoInput(b)),
   preferences: (u, b) => savePrefs(u.uid, u.agent, bools(b, PREF_KEYS))
 }
 

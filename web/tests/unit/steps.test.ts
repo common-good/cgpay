@@ -31,9 +31,9 @@ describe('setup steps', () => {
   })
 
   it('counts a step\'s place from the task\'s steps done (not the signup pages) and the steps left', () => {
-    const a = acct({ task: 'person', stepsLeft: ['contact', 'preferences', 'donate', 'fund'] }, 'signup', 'agree', 'verifyid', 'photo')
-    expect(progress(a, 'contact')).toEqual({ n: 3, of: 6 })
-    expect(progress(a, 'fund')).toEqual({ n: 6, of: 6 })
+    const a = acct({ task: 'person', stepsLeft: ['contact', 'preferences', 'donate', 'fund'] }, 'signup', 'agree', 'verifyid')
+    expect(progress(a, 'contact')).toEqual({ n: 2, of: 5 })
+    expect(progress(a, 'fund')).toEqual({ n: 5, of: 5 })
   })
 
   it('gives no place for a step that is not left (a member changing a setting)', () => {
@@ -51,8 +51,8 @@ describe('goOn', () => {
   it('goes to the next step left, on this site or the member site, without asking PHP', async () => {
     me = acct({ task: 'person', stepsLeft: ['preferences', 'fund', 'donate'] }, 'preferences')
     expect(await goOn(5, 'preferences', cookies)).toBe('/settings/fund')
-    me = acct({ task: 'person', stepsLeft: ['photo'] })
-    expect(await goOn(5, 'fund', cookies)).toBe('https://cg.example/cgmembers/settings/photo')
+    me = acct({ task: 'person', stepsLeft: ['verifyid'] })
+    expect(await goOn(5, 'fund', cookies)).toBe('https://cg.example/cgmembers/settings/verifyid')
     expect(asked).toEqual([])
   })
 

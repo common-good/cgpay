@@ -148,6 +148,13 @@
   </a>
 {/snippet}
 
+{#snippet photoCard()}
+  <a class="alert alert-info setup" href="/settings/photo" data-testid="photo-card">
+    <span><strong>Add your photo</strong>, for sellers to see when you pay with your QR code or card.</span>
+    <Icon name="chevron" size={20} />
+  </a>
+{/snippet}
+
 <svelte:window onpageshow={onPageShow} onvisibilitychange={onVisible} />
 
 <div class="dash">
@@ -158,7 +165,7 @@
       <div class="alert alert-error" role="alert"><Icon name="alert" size={20} /><p><strong>Something went wrong</strong><br />{error}</p></div>
     </main>
   {:else if info}
-    <Dashboard {info} top={data.setup ? setupCard : undefined} notice={message} ondismiss={() => message = null} {link}
+    <Dashboard {info} top={data.setup ? setupCard : data.askPhoto ? photoCard : undefined} notice={message} ondismiss={() => message = null} {link}
       payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} txOff={!phpBase && !(hasCamera && data.cgpayPwaUrl)} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
   {/if}
 </div>
