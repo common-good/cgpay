@@ -15,7 +15,7 @@ export function closePlan(i: CloseInfo): string {
     case 'close': return KEPT
     case 'refund': return `${KEPT} The balance of ${usd(i.balance)} goes to ${bank(i)} when you close.`
     case 'nobank': return `${KEPT} The balance is ${usd(i.balance)} and no bank account is connected. Connect one to get the money back, or give it to Common Good.`
-    case 'draw': return `The balance is -${usd(i.balance)}. Closing means bringing it up to zero, so we will draw ${usd(i.balance)} from ${bank(i)}. Is that bank account still right? If not, change it first. The account closes by itself when the money arrives (usually within 5 business days). ${KEPT}`
+    case 'draw': return `The balance is -${usd(i.balance)}. Closing means bringing it up to zero, so we will draw ${usd(i.balance)} from ${bank(i)}. Is that bank account still right? If not, change it first. The account closes by itself when the money arrives (usually within 5 business days). If your bank returns the draw, the account stays open, or opens again, until the balance is settled. ${KEPT}`
     case 'nobankneg': return `The balance is -${usd(i.balance)}. Closing means bringing it up to zero, so connect a bank account first.`
     case 'unpaid': return `There ${i.unpaid === 1 ? 'is 1 approved payment' : `are ${i.unpaid} approved payments`} not yet paid. Pay or cancel ${i.unpaid === 1 ? 'it' : 'them'} first (on the Common Good website: History, then Pending payments).`
     case 'onlymanager': return `You are the only manager of ${i.companies}. Close ${i.companies.includes(',') ? 'those companies' : 'that company'} first, or add another manager. Or ask us, and Common Good staff will contact you.`
@@ -30,7 +30,7 @@ export function closeDone(i: CloseInfo): string {
   switch (i.outcome) {
     case 'deleted': return 'The account is deleted. Its information is erased within 30 days. Thank you for trying Common Good.'
     case 'closed': return 'The account is closed. We emailed you the details. Thank you for being part of Common Good.'
-    case 'drawing': return `We asked your bank for ${usd(i.balance)}. The account closes by itself when the money arrives, and we will email you then.`
+    case 'drawing': return `We asked your bank for ${usd(i.balance)}. The account closes by itself when the money arrives, and we will email you then. If your bank returns the draw, the account stays open until the balance is settled.`
     case 'onlymanager': return 'Your request is on its way to Common Good staff, who will contact you.'
     default: return closePlan(i)
   }
