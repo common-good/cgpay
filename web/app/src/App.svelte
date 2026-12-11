@@ -399,7 +399,7 @@
   {:else if screen === 'switch'}
     <Switch {qr} {to} {onswitched} onreuse={async () => { await switchTo(to); await arrived() }} oncancel={() => { screen = 'scan' }} />
   {:else if screen === 'tx' && device}
-    <Tx bind:this={txView} {device} {intent} {qr} manager={scope ? manager : null} self={self && !scope && intent === 'charge'} onfail={fail} onrescan={() => screen = 'scan'} ondone={txDone} />
+    <Tx bind:this={txView} {device} {intent} {qr} manager={scope ? manager : null} self={self && !scope && intent === 'charge'} tips={!!acct?.tips} onfail={fail} onrescan={() => screen = 'scan'} ondone={txDone} />
   {:else if screen === 'home' && register && !scope}
     <div class="head"><h1>CGPay</h1><AcctMenu name={acct?.name ?? device?.name ?? ''} photo={acct?.photo} items={[]} gate={() => ask('menu')} /></div>
     {#if notice}<p class="notice" data-testid="notice">{notice}</p>{/if}

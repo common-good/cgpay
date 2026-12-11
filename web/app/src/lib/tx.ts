@@ -10,7 +10,7 @@ import { now } from './clock'
 export const ONLINE_LIMIT = 10000 // the most any account can be charged on the app
 export const money = (n: number | string) => (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export type Tx = { actorId: string, otherId: string, amount: string, description: string, created: number, proof: string, offline: boolean, pending: boolean, manager?: string, managerProof?: string, dupOk?: boolean, cash?: boolean, undo?: boolean, error?: string }
+export type Tx = { actorId: string, otherId: string, amount: string, description: string, created: number, proof: string, offline: boolean, pending: boolean, manager?: string, managerProof?: string, dupOk?: boolean, cash?: boolean, tip?: string, undo?: boolean, error?: string }
 
 export const OFFLINE_LIMIT = 250 // how much an account not seen before can be charged without the server's word on what it has
 
@@ -42,6 +42,9 @@ export async function enqueue(t: Tx) {
   await store.set(recentKey(), [...await recent(), { k, other: t.otherId, amount: t.amount, at: Date.now() }]).catch(() => {})
   return k
 }
+
+/** Keep a changed transaction (a tip added) in place of the one queued with this key, before it is sent. */
+export const requeue = (k: string, t: Tx) => roomFor(() => store.set(k, t))
 
 /** Forget a transaction that was never sent (undone, or refused and shown). */
 export async function unqueue(k: string) {

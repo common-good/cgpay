@@ -9,6 +9,7 @@ import type { BankInfo, InfoResponse, InfoSummary, InfoTx } from '$lib/info'
 const TX_PENDING = -1
 const TX_DENIED = -2 // a request its payer declined
 const E_PRIME = 1
+const E_AUX = 2 // a tip is one, between the same two accounts, described "tip ..."
 const BANKS = [255, 256] // UID_OUTER (transfers with nonmembers) and UID_BANK
 
 const WEEK = 7 * 86400
@@ -31,6 +32,7 @@ type TxRow = RowDataPacket & {
   created: number
   actorId: number
   reversesXid: number | null
+  tip: string
   reversed: number
   refundAsked: number
   disputed: number
@@ -90,12 +92,13 @@ export async function dashInfo(uid: number, bank: BankInfo | undefined, limit: n
     [uid, uid, uid, uid, uid, uid, TX_PENDING]
   )
 
-  // 3) Recent completed transactions (from txs), main pair only (type = E_PRIME).
+  // 3) Recent completed transactions (from txs), main pair only (type = E_PRIME), with its tip if any (the store app's tip step adds one to the same transaction).
   // description is for2 when receiving (uid2 = me), for1 when paying, as PHP info() does. The rest says whether and how it can be undone.
   const [txRows] = await pool.query<TxRow[]>(
     `SELECT
        xid,
        CASE WHEN uid2 = ? THEN amt ELSE -amt END AS amount,
+       (SELECT COALESCE(SUM(a.amt), 0) FROM txs a WHERE a.xid = txs.xid AND a.type = ? AND a.uid1 = txs.uid1 AND a.uid2 = txs.uid2 AND a.for2 LIKE 'tip%') AS tip,
        CASE WHEN uid2 = ? THEN uid1 ELSE uid2 END AS other_uid,
        CASE WHEN uid2 = ? THEN for2 ELSE for1 END AS description,
        created, actorId, reversesXid,
@@ -106,7 +109,7 @@ export async function dashInfo(uid: number, bank: BankInfo | undefined, limit: n
      WHERE (uid1 = ? OR uid2 = ?) AND type = ?
      ORDER BY created DESC
      LIMIT ?`,
-    [uid, uid, uid, TX_DENIED, uid, uid, E_PRIME, limit]
+    [uid, E_AUX, uid, uid, TX_DENIED, uid, uid, E_PRIME, limit]
   )
 
   // 4) Look up counterparty names in one query
@@ -139,7 +142,8 @@ export async function dashInfo(uid: number, bank: BankInfo | undefined, limit: n
     ...txRows.map(r => ({
       xid: r.xid,
       pending: false,
-      amount: Number(r.amount),
+      amount: Number(r.amount) + Math.sign(Number(r.amount)) * Math.abs(Number(r.tip)),
+      ...(Number(r.tip) ? { tip: Math.abs(Number(r.tip)) } : {}),
       counterparty: names.get(r.other_uid) ?? `Member ${r.other_uid}`,
       description: r.description ?? '',
       created: r.created,
