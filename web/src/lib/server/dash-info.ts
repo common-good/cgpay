@@ -142,7 +142,7 @@ export async function dashInfo(uid: number, bank: BankInfo | undefined, limit: n
     ...txRows.map(r => ({
       xid: r.xid,
       pending: false,
-      amount: Number(r.amount) + Math.sign(Number(r.amount)) * Math.abs(Number(r.tip)),
+      amount: Number(r.amount) + (Number(r.amount) < 0 ? -1 : 1) * Math.abs(Number(r.tip)),
       ...(Number(r.tip) ? { tip: Math.abs(Number(r.tip)) } : {}),
       counterparty: names.get(r.other_uid) ?? `Member ${r.other_uid}`,
       description: r.description ?? '',
