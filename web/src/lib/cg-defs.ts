@@ -51,7 +51,7 @@ export const TASK_STEPS: Record<string, string[]> = { person: S_PERSON, card: S_
 export const taskSteps = (task: string) => TASK_STEPS[task] ?? []
 
 // Account fields and where they live
-export const DATA_FLDS = w('legalName shortName newAccount by calling wants giftPot giftCoupons notifyNowBy signupCo stepsDone stepsLeft task achMin pinThreshold lastiCode tenure moves mediaConx getAppData appData snap fundBy isSavings idVerifiedBy partnerInfo otherAssets otherLiabilities fyEnd iintent wentNeg lastBounce lastDup')
+export const DATA_FLDS = w('legalName shortName newAccount by calling wants giftPot giftCoupons notifyNowBy signupCo stepsDone stepsLeft task achMin pinThreshold lastiCode tenure moves mediaConx getAppData appData snap fundBy isSavings idVerifiedBy partnerInfo otherAssets otherLiabilities fyEnd iintent wentNeg lastBounce lastDup closing zapped')
 export const PSECURE_FLDS = w('phone email')
 export const VSECURE_FLDS = w('federalId dob bankAccount altId')
 export const SECURE_FLDS = w('pw2 vKeyPw ssnData address postalAddr faxetc emailCode cardCode cardCode2 pin question answer idProof oneTimePass last4bank yob')

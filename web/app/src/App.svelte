@@ -391,7 +391,7 @@
   {:else if screen === 'settings'}
     <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} onclose={signedIn && !register ? () => screen = 'close' : undefined} />
   {:else if screen === 'close'}
-    <CloseAccount oncancel={() => screen = 'settings'} />
+    <CloseAccount oncancel={() => screen = 'settings'} onleave={() => leave()} onlive={to => goLive(to)} />
   {:else if screen === 'tx-start' && device}
     <TxStart {device} {intent} onscan={() => screen = 'scan'} ontype={() => goLive(`tx/${intent}`)} />
   {:else if screen === 'scan'}
