@@ -7,8 +7,8 @@ android {
         applicationId "earth.commongood.pay"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 500
+        versionName String.format("%d.%02d", versionCode.intdiv(100), versionCode % 100)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // The legacy app's links to /moved open in this app (an App Link): the live site of the env the app starts at (START_ENV, as in capacitor.config.ts; main's is pay.members).
         def startEnv = System.getenv('START_ENV') ?: 'test'
@@ -19,8 +19,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The upload key is never in the repo: its path and a file holding its password come from the environment or ~/.gradle/gradle.properties.
+    def opt = { k -> System.getenv(k) ?: findProperty(k) }
+    def keystore = opt('CGPAY_UPLOAD_KEYSTORE'), passFile = opt('CGPAY_UPLOAD_PASSWORD_FILE')
+    signingConfigs {
+        upload {
+            if (keystore && passFile) {
+                storeFile file(keystore)
+                storePassword file(passFile).text.trim()
+                keyAlias 'upload'
+                keyPassword storePassword
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig = keystore && passFile ? signingConfigs.upload : null
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
