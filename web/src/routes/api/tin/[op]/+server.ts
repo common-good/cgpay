@@ -1,5 +1,5 @@
 // IRS TIN Matching for PHP (server to server, X-CG-Internal-Token; see tin-check.ts):
-// POST /api/tin/queue {how, items: [{uid, ssn, name}]}: queue checks (retype: the member typed the SSN again, sent at once; backfill: by the daily run)
+// POST /api/tin/queue {how, items: [{uid, ssn, name}]}: queue checks (retype: the member typed the SSN again, sent at once; backfill: by the daily run); {off: true} and nothing queued while TIN Matching is off
 // POST /api/tin/bulk {items}: queue them as in a bulk file and return the file's text ({file})
 // POST /api/tin/result {text}: record the IRS's bulk result file ({recorded, skipped})
 // POST /api/tin/daily {wait}: start the daily run (PHP's cron), or with wait run it and return what it did; POST /api/tin/status: how the queue stands
@@ -10,7 +10,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { env } from '$env/dynamic/private'
 import type { RequestHandler } from './$types'
 import { bulkFile, bulkResult, checkSoon, daily, queueCheck, queueStatus, type Item } from '$lib/server/tin-check'
-import { fake, fakeIrs, type SorMessage } from '$lib/server/irs'
+import { fake, fakeIrs, irsOn, type SorMessage } from '$lib/server/irs'
 
 const same = (a: string, b: string) => { const [x, y] = [Buffer.from(a), Buffer.from(b)]; return x.length === y.length && timingSafeEqual(x, y) }
 const SSN = /^\d{9}$/
@@ -29,6 +29,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
   const b = await request.json().catch(() => ({})) as Record<string, unknown>
   switch (params.op) {
     case 'queue': {
+      if (!irsOn()) return json({ off: true }) // nothing waits for an API we may not use yet; the bulk file still works
       const how = b.how === 'backfill' ? 'backfill' : 'retype'
       for (const it of items(b.items)) how === 'retype' ? await checkSoon(it.uid, it.ssn, it.name, how) : await queueCheck(it.uid, it.ssn, it.name, how)
       return json({ ok: true })
