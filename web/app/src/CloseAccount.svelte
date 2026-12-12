@@ -3,7 +3,7 @@
   import { call, token } from './lib/auth'
   import { current } from './lib/accounts'
   import { noCardCode } from './lib/qr'
-  import { closePlan, closeDone, canClose, needsBank, type CloseInfo } from '$lib/close-account'
+  import { closePlan, closeDone, canClose, needsBank, isDone, notDone, type CloseInfo } from '$lib/close-account'
 
   // Close my account (for the account in use, which may be a company the member manages): first what closing would do, then the password.
   // onleave: the account is gone or closed, so the app signs out; onlive: open a live page (to connect or change the bank account).
@@ -26,7 +26,8 @@
     err = ''; busy = true
     try {
       const { status, data } = await ask({ password, choice })
-      if (status === 200) done = data
+      if (status === 200 && isDone(data.outcome)) done = data
+      else if (status === 200) err = notDone(data.outcome)
       else err = data?.error === 'bad-password' ? 'That password is not right.' : data?.error === 'flooding' ? 'Too many tries. Try again later.' : 'Closing did not work just now. Try again later.'
     } catch { err = 'Closing your account needs a connection. Try again when you have a signal.' }
     busy = false

@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit'
 import type { Actions, PageServerLoad } from './$types'
 import { rateLimit } from '$lib/server/rate-limit'
 import { phpClose, phpCloseLink } from '$lib/server/php-close'
+import { isDone, notDone } from '$lib/close-account'
 
 // The public Close my account page (the store listings link it): signed in, the member closes with their password; signed out, they ask for an
 // emailed link, which opens this page again (?c=) to close without one. PHP decides what closing does (see $lib/close-account).
@@ -33,6 +34,7 @@ export const actions: Actions = {
   close: async ({ request, cookies, getClientAddress }) => {
     const f = await request.formData(), s = (k: string) => String(f.get(k) ?? '')
     const r = await phpClose(cookies, getClientAddress(), { code: s('code') || undefined, password: s('password'), choice: s('choice') })
-    return r.ok ? { done: r.info } : fail(r.error === 'bad-password' ? 401 : 400, { closeErr: MSGS[r.error] ?? 'Closing did not work just now. Try again later.' })
+    if (!r.ok) return fail(r.error === 'bad-password' ? 401 : 400, { closeErr: MSGS[r.error] ?? 'Closing did not work just now. Try again later.' })
+    return isDone(r.info.outcome) ? { done: r.info } : fail(400, { closeErr: notDone(r.info.outcome) })
   }
 }

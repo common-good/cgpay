@@ -36,6 +36,10 @@ export function closeDone(i: CloseInfo): string {
   }
 }
 
+/** Whether close finished; otherwise nothing changed, and notDone says why. */
+export const isDone = (outcome: string) => ['deleted', 'closed', 'drawing', 'onlymanager'].includes(outcome)
+export const notDone = (outcome: string) => outcome === 'failed' ? 'Closing did not work just now. Common Good staff have been told and will contact you.' : 'Choose what to do with the balance first.'
+
 /** The outcomes that let the member go on and close (with the choice to send, if any). */
 export const canClose = (outcome: string) => ['delete', 'close', 'refund', 'nobank', 'draw', 'onlymanager'].includes(outcome)
 export const needsBank = (outcome: string) => ['nobank', 'nobankneg', 'draw'].includes(outcome)
