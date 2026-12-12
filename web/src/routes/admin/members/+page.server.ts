@@ -1,12 +1,8 @@
 import type { PageServerLoad } from './$types'
-import { getMembersList } from '$lib/server/admin-lists'
+import { PAGE_SIZE, adminMembers, pageNum } from '$lib/server/php-admin'
 
-const PAGE_SIZE = 25
-
-export const load: PageServerLoad = async ({ url, cookies }) => {
-  const page = Math.max(1, Number(url.searchParams.get('page') ?? 1))
-  const q = (url.searchParams.get('q') ?? '').trim()
-  const offset = (page - 1) * PAGE_SIZE
-  const data = await getMembersList(cookies, { limit: PAGE_SIZE, offset, q })
-  return { ...data, page, q, pageSize: PAGE_SIZE }
+export const load: PageServerLoad = async ({ parent, url, cookies }) => {
+  await parent() // the layout's check comes first
+  const page = pageNum(url), q = (url.searchParams.get('q') ?? '').trim()
+  return { ...await adminMembers(cookies, page, q), page, q, pageSize: PAGE_SIZE }
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { phpUrl } from '$lib/utils'
+
   let { data } = $props()
 
   const totalPages = $derived(Math.max(1, Math.ceil(data.total / data.pageSize)))
@@ -14,12 +16,6 @@
     return new Date(unixSec * 1000).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
   }
 
-  // flags bit layout from cgmembers/rcredits/defs.inc: B_OK=1, B_CO=2
-  function statusLabel(flags: number): string {
-    if ((flags & 1) === 0) return 'inactive'
-    if ((flags & 2) !== 0) return 'company'
-    return 'active'
-  }
 
   function pageHref(page: number): string {
     const params = new URLSearchParams()
@@ -49,7 +45,7 @@
   <p class="empty">No members match this filter.</p>
 {:else}
   <div class="table-wrap">
-    <table>
+    <table data-testid="members-table">
       <thead>
         <tr>
           <th>Name</th>
@@ -62,11 +58,11 @@
       <tbody>
         {#each data.items as row (row.uid)}
           <tr>
-            <td>{row.name}</td>
+            <td><a href={phpUrl(`change-account/acct=${row.qid}`)} data-testid="member-name">{row.name}</a></td>
             <td class="mono">{row.qid}</td>
             <td>{fmtDate(row.created)}</td>
             <td class="num">{fmtMoney(row.balance)}</td>
-            <td><span class={'pill pill-' + statusLabel(row.flags)}>{statusLabel(row.flags)}</span></td>
+            <td><span class={'pill pill-' + (row.active ? 'active' : 'inactive')}>{row.active ? 'active' : 'inactive'}</span></td>
           </tr>
         {/each}
       </tbody>
@@ -191,7 +187,6 @@
   }
   .pill-active { background: rgba(30, 122, 58, 0.12); color: var(--cg-green); }
   .pill-inactive { background: rgba(0, 0, 0, 0.06); color: var(--cg-text-muted); }
-  .pill-company { background: rgba(9, 70, 166, 0.1); color: var(--cg-navy); }
 
   .pager {
     margin-top: 1.25rem;

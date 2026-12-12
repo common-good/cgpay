@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { phpUrl } from '$lib/utils'
+
   let { data } = $props()
 
   const totalPages = $derived(Math.max(1, Math.ceil(data.total / data.pageSize)))
@@ -26,11 +28,10 @@
   <p class="empty">No fiscally sponsored partners yet.</p>
 {:else}
   <div class="table-wrap">
-    <table>
+    <table data-testid="sponsees-table">
       <thead>
         <tr>
           <th>Sponsee</th>
-          <th>EIN</th>
           <th class="num">Balance</th>
           <th class="num">Expected</th>
           <th class="num">Received</th>
@@ -41,12 +42,11 @@
         {#each data.items as row (row.uid)}
           <tr>
             <td>
-              <div class="sponsee-name">{row.name}</div>
+              <div class="sponsee-name"><a href={phpUrl(`change-account/acct=${row.qid}`)} data-testid="sponsee-name">{row.name}</a></div>
               {#if row.legalName && row.legalName !== row.name}
                 <div class="sponsee-legal">{row.legalName}</div>
               {/if}
             </td>
-            <td class="mono">{row.federalId || '-'}</td>
             <td class="num">{fmtMoney(row.balance)}</td>
             <td class="num">{fmtMoney(row.expectedGrantsTotal)}</td>
             <td class="num">{fmtMoney(row.receivedGrantsTotal)}</td>
@@ -129,7 +129,6 @@
   tbody tr:last-child td { border-bottom: none; }
   tbody tr:hover { background: rgba(0, 0, 0, 0.015); }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; }
 
   .sponsee-name { font-weight: 500; }
   .sponsee-legal { font-size: 0.8rem; color: var(--cg-text-muted); margin-top: 0.15rem; }

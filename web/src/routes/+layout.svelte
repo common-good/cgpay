@@ -41,8 +41,9 @@
   const phpBase = env.PUBLIC_PHP_BASE_URL ?? ''
   const PHP_PATH: Record<string, string> = {
     Dashboard: '/dashboard', History: '/history', Community: '/community',
-    Settings: '/settings', Company: '/co', Admin: '/sadmin'
+    Settings: '/settings', Company: '/co'
   }
+  const NODE_PATH: Record<string, string> = { Admin: '/admin' }
   function menuHref(label: string): string {
     if (!phpBase) return ''
     return phpBase.replace(/\/$/, '') + (PHP_PATH[label] ?? `/${label.toLowerCase()}`)
@@ -52,6 +53,7 @@
     const p = page.url.pathname
     if (p === '/') return 'Dashboard'
     if (p.startsWith('/grants')) return 'Grants'
+    if (p.startsWith('/admin')) return 'Admin'
     return ''
   })
 
@@ -80,7 +82,7 @@
   afterNavigate(() => menuOpen = false)
 
   const navLinks = $derived<NavLink[]>(data.user ? [
-    ...data.user.menu.map(label => ({ label, href: label === 'Dashboard' && menuHref(label) ? '/' : menuHref(label), active: label === activeLabel })),
+    ...data.user.menu.map(label => ({ label, href: NODE_PATH[label] ?? (label === 'Dashboard' && menuHref(label) ? '/' : menuHref(label)), active: label === activeLabel, testid: `nav-${label.toLowerCase()}` })),
     ...(app ? [{ label: 'Scan', href: appUrl({ screen: 'home', acct: data.user.uid }, env.PUBLIC_APP_URL), testid: 'nav-app' }] : []),
     ...(data.user.sponsored ? [{ label: 'Grants', href: '/grants', active: activeLabel === 'Grants' }] : [])
   ] : [])

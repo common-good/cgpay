@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state'
+  import { phpUrl } from '$lib/utils'
 
   let { data, children } = $props()
 
@@ -27,6 +28,7 @@
             <a href={link.href} class:active={isActive(link.href)}>{link.label}</a>
           </li>
         {/each}
+        <li><a href={phpUrl('sadmin')}>All admin pages</a></li>
       </ul>
     </nav>
     <div class="admin-user">
