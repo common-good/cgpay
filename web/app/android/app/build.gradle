@@ -7,8 +7,8 @@ android {
         applicationId "earth.commongood.pay"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 500
+        versionName String.format("%d.%02d", versionCode.intdiv(100), versionCode % 100)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // The legacy app's links to /moved open in this app (an App Link): the live site of the env the app starts at (START_ENV, as in capacitor.config.ts; main's is pay.members).
         def startEnv = System.getenv('START_ENV') ?: 'test'
