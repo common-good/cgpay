@@ -124,7 +124,7 @@ describe('TIN Matching checks', () => {
     expect(file).toBe('2;111111111;Al ONeil;1\r\n2;222220003;Bo Two;2')
     expect(checks.map(r => r.status)).toEqual(['bulk', 'bulk'])
     expect(await daily()).toMatchObject({ sent: 0 })
-    const res = await bulkResult('2;111111111;Al ONeil;1;0\r\n2;222220003;Bo Two;2;3\r\n2;999999999;Bo Two;2;0\r\n2;333333333;Cy;3;0')
+    const res = await bulkResult('2;111111111;AL ONEIL;1;0\r\n2;222220003;Bo Two;2;3\r\n2;999999999;Bo Two;2;0\r\n2;333333333;Cy;3;0')
     expect(res).toEqual({ recorded: 2, skipped: 2 })
     expect(checks).toEqual([])
     expect(log.map(r => [r.uid, r.code])).toEqual([[1, 0], [2, 3]])

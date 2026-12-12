@@ -169,7 +169,7 @@ export async function bulkResult(text: string) {
     const f = line.split(';').map(s => s.trim()), uid = Number(f[3]), code = f.at(-1) ?? ''
     const [r] = uid && f.length >= 5 && /^[0-8]$/.test(code) ? await rows<Row>("SELECT * FROM tin_checks WHERE uid=? AND status='bulk'", [uid]) : []
     const p = r && unseal(r.pair)
-    if (!p || p.ssn !== f[1] || irsName(p.name) !== f[2]) { skipped++; continue }
+    if (!p || p.ssn !== f[1] || irsName(p.name).toUpperCase() !== f[2].toUpperCase()) { skipped++; continue }
     await insert('tin_log', { kind: 'sent', hash: pairHash(p.ssn, p.name), tinHash: tinHash(p.ssn), uid, code: Number(code), created: now() })
     await finish(r, Number(code), p.name)
     recorded++
