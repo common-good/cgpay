@@ -32,7 +32,7 @@ type TxRow = RowDataPacket & {
   created: number
   actorId: number
   reversesXid: number | null
-  tip: string
+  tip: string // signed like amount
   reversed: number
   refundAsked: number
   disputed: number
@@ -98,7 +98,7 @@ export async function dashInfo(uid: number, bank: BankInfo | undefined, limit: n
     `SELECT
        xid,
        CASE WHEN uid2 = ? THEN amt ELSE -amt END AS amount,
-       (SELECT COALESCE(SUM(a.amt), 0) FROM txs a WHERE a.xid = txs.xid AND a.type = ? AND a.uid1 = txs.uid1 AND a.uid2 = txs.uid2 AND a.for2 LIKE 'tip%') AS tip,
+       CASE WHEN uid2 = ? THEN 1 ELSE -1 END * (SELECT COALESCE(SUM(a.amt), 0) FROM txs a WHERE a.xid = txs.xid AND a.type = ? AND a.uid1 = txs.uid1 AND a.uid2 = txs.uid2 AND a.for2 LIKE 'tip%') AS tip,
        CASE WHEN uid2 = ? THEN uid1 ELSE uid2 END AS other_uid,
        CASE WHEN uid2 = ? THEN for2 ELSE for1 END AS description,
        created, actorId, reversesXid,
@@ -109,7 +109,7 @@ export async function dashInfo(uid: number, bank: BankInfo | undefined, limit: n
      WHERE (uid1 = ? OR uid2 = ?) AND type = ?
      ORDER BY created DESC
      LIMIT ?`,
-    [uid, E_AUX, uid, uid, TX_DENIED, uid, uid, E_PRIME, limit]
+    [uid, uid, E_AUX, uid, uid, TX_DENIED, uid, uid, E_PRIME, limit]
   )
 
   // 4) Look up counterparty names in one query
@@ -142,7 +142,7 @@ export async function dashInfo(uid: number, bank: BankInfo | undefined, limit: n
     ...txRows.map(r => ({
       xid: r.xid,
       pending: false,
-      amount: Number(r.amount) + (Number(r.amount) < 0 ? -1 : 1) * Math.abs(Number(r.tip)),
+      amount: Number(r.amount) + Number(r.tip),
       ...(Number(r.tip) ? { tip: Math.abs(Number(r.tip)) } : {}),
       counterparty: names.get(r.other_uid) ?? `Member ${r.other_uid}`,
       description: r.description ?? '',
