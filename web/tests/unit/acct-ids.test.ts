@@ -46,11 +46,13 @@ describe('shortName and friends against PHP', () => {
 describe('shortName keeps Unicode letters like PHP', () => {
   const { ranges, kept, changed, unassigned, pcre, icu } = fx.chars
   it(`gives shortName("0<char>b") as PHP does for every code point in planes 0 to 3 (PHP's PCRE ${pcre}, ICU ${icu})`, () => {
-    const within = (rs: number[][], c: number) => rs.some(([a, b]) => c >= a && c <= b)
-    const keep = (c: number) => within(kept, c)
+    // one lookup table per range list: scanning the lists for each code point made this sweep slow enough to time out
+    const table = (rs: number[][]) => { const t = new Uint8Array(0x110000); for (const [a, b] of rs) t.fill(1, a, b + 1); return t }
+    const [keptT, unassignedT] = [table(kept), table(unassigned)]
+    const keep = (c: number) => keptT[c] === 1
     const bad: string[] = []
     for (const [a, b] of ranges) for (let c = a; c <= b; c++) {
-      if (c >= 0xd800 && c <= 0xdfff || within(unassigned, c)) continue // PHP's tables do not know newer characters
+      if (c >= 0xd800 && c <= 0xdfff || unassignedT[c]) continue // PHP's tables do not know newer characters
       const ch = String.fromCodePoint(c)
       const mid = keep(c) ? (changed[c.toString(16)] !== undefined ? Buffer.from(changed[c.toString(16)], 'hex').toString() : ch) : ''
       const got = shortName('0' + ch + 'b')
