@@ -3,8 +3,10 @@ Feature: Identity verification
   I give my legal name and birth date, and have my social security number checked by Stripe, or give it or a photo of my ID
   So that Common Good can verify who I am, as the law requires of a money services business
 
+# The IRS's SSN check (TIN Matching) is in tin-check.feature: here the fake IRS does not answer, so these scenarios are about Stripe's check alone.
 Background:
-  Given signed in as "Dee"
+  Given the IRS is down
+  And signed in as "Dee"
   And these "users" rows:
   | uid | steps | task   | stepsLeft        | federalId | dob | legalName | ssnData |
   | Dee | 0     | person | verifyid contact |           |     |           |         |

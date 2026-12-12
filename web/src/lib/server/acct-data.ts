@@ -195,6 +195,15 @@ export function addStep(uid: number, step: string, c?: Conn) {
   })
 }
 
+// Undo a step: its done bit cleared and the step put back at the end of data.stepsLeft, so the member does it again
+export function reopenStep(uid: number, step: string, c?: Conn) {
+  return withConn(c, async c => {
+    const r = await lock(c, uid), bit = 1n << BigInt(stepNum(step))
+    const left = (Array.isArray(r.data.stepsLeft) ? r.data.stepsLeft : []).filter((k): k is string => typeof k === 'string')
+    await c.execute('UPDATE `users` SET steps = steps & ~CAST(? AS UNSIGNED), data = ? WHERE uid = ?', [String(bit), serialize({ ...r.data, stepsLeft: left.includes(step) ? left : [...left, step] }), uid])
+  })
+}
+
 /**
  * Put a step left to do at the end of data.stepsLeft, as PHP's skipStep does ("Skip for now"), or with drop take it out
  * without doing it, as skipStepLonger does. Never the last step left (AcctError): something must finish the task. Returns the step to do next.

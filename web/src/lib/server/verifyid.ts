@@ -13,6 +13,7 @@ import { addStep, stepDone, updateAcct, type Acct } from './acct-data'
 import { MAX_TRIES, currentCheck, pending, unchecked } from './ssn-check'
 import { NO_TRIES, checkNow, checkOn, startCheck } from './stripe-identity'
 import { tellAdmin } from './php-tell'
+import { checkSoon } from './tin-check'
 import { CGF_PHONE, onSanctionsList } from './contact'
 import { StepError, progress, stepsLeft } from './steps'
 import { cleanSsn, dobErr, nyMidnight, ssnErr } from '../verifyid-validation'
@@ -60,7 +61,9 @@ export async function startVerify(a: Acct, by: number, input: VerifyInput) {
   const err = ssnErr(input.federalId)
   if (err) throw new StepError(err)
   const ssn = cleanSsn(input.federalId)
-  return startCheck({ ...a, data: { ...a.data, legalName } }, { dob: input.dob.trim(), ssn4: ssn.slice(-4) }, { legalName, dob: nyMidnight(input.dob)!, federalId: ssn }, by)
+  const r = await startCheck({ ...a, data: { ...a.data, legalName } }, { dob: input.dob.trim(), ssn4: ssn.slice(-4) }, { legalName, dob: nyMidnight(input.dob)!, federalId: ssn }, by)
+  if (r.secret) await checkSoon(a.uid, ssn, legalName) // saved with the check just opened (none when Stripe already has the answers)
+  return r
 }
 
 export type CheckAnswer = { status: string, error?: string, retry?: boolean, done?: boolean }
@@ -100,6 +103,7 @@ export async function saveVerify(a: Acct, by: number, input: VerifyInput) {
   if (input.method === 'id') return
   if (next) await addStep(a.uid, 'ssn') // as PHP: the member confirms the SSN at the end
   await unchecked(a, checkOn())
+  await checkSoon(a.uid, ssn, legalName)
 }
 
 function fileErr({ file, fileType }: VerifyInput) {
