@@ -20,7 +20,7 @@ cgpay and cgmembers-frame are one application in two parts: this SvelteKit app (
 
 - **`web/`** - the current SvelteKit + adapter-node app. All active engineering happens here.
 - **top-level `src/`, `public/`, `dist/`, `vite.config.js`, `constants.js`, `utils0.js`** - legacy PWA (last touched Jan 2025 apart from one 2026-05 circular-import fix). Do not add new code here; do not delete without asking William - it still ships in some capacity.
-- **`config/deploy.rb`, `config/deploy/*.rb`, `Capfile`, `Gemfile`** - Capistrano deploy config for the SvelteKit app (see Deploy below).
+- **`config/deploy.rb`, `config/deploy/*.rb`, `Capfile`, `Gemfile`** - Capistrano deploy config for the SvelteKit app (see `docs/deploy.md`).
 - **`server/`** - scripts, nginx confs, lsyncd conf and systemd units for the production pair (members + standby); the production runbook installs them from here, and they mirror what runs on the servers (see `server/README.md`).
 
 ## Tech stack
@@ -32,82 +32,26 @@ cgpay and cgmembers-frame are one application in two parts: this SvelteKit app (
 - Vitest for unit tests, Playwright for E2E
 - Capistrano (Ruby) for deploys
 
-## Directory map (`web/src/`)
-
-```
-routes/
-  +layout.svelte           app-wide navigation, header
-  +layout.server.ts        SSR identity load - calls PHP /cgpay/whoami on every nav
-  +page.svelte             dashboard
-  login/                   sign-in page
-  grants/                  fiscal-sponsorship grant intake + list
-  api/                     server endpoints (JSON)
-    app/                   store app token sign-in: signin, mfa, device, account, enter, unlock, revoke (proxies to PHP /cgpay/*; CORS for the app's origins only)
-    login/                 POST /api/login - verifies password, hands off to PHP SSO
-    logout/                POST /api/logout - clears the PHP session cookie
-    me/                    /api/me/info, /api/me/balance
-    grants/                grants CRUD (proxies to PHP)
-    people-autocomplete/   grantor typeahead (proxies to PHP)
-  preview/                 design previews for review (isolated from real auth)
-  app-enter/               one-time link from the store app: PHP session cookie, then the page
-  app-signout/             store app sign-out: clears the live site's cookie, then back to the app
-  forgot/                  redirect to the password reset page (link on the store app's sign-in screen)
-lib/
-  server/                  server-only code
-    db.ts                  MySQL pool (`<DB_NAME>_cgpay` user: SELECT everywhere; writes only to allowlisted tables via data.ts, all other writes go via PHP)
-    data.ts                allowlisted insert/update/remove for tables node owns; read the comment above ALLOWLIST before adding a table
-    password.ts            verifies password hashes: argon2id (what PHP and node make) or the older Drupal kind
-    drupal-password.ts     the older Drupal 7 kind ($S$), for password.ts
-    auth.ts                cookie auth: reads the SSO cookie and asks PHP who owns it (currentUser, requireUser)
-    php-whoami.ts          server-to-server client for /cgpay/whoami
-    php-grants.ts          server-to-server client for /cgpay/grants
-    php-people.ts          server-to-server client for /cgpay/people-autocomplete
-    drive.ts               Google Drive upload for grant agreement PDFs
-    rate-limit.ts          in-memory rate limiter for auth endpoints
-    app-api.ts             the /api/app/* proxies (fields passed on, error codes, per-IP limit)
-    app-cors.ts            the store app's origins: CORS for /api/app/*, and where /app-signout may send it back
-    php-login.ts           server-to-server clients for /cgpay/lookup and /cgpay/sso (login, reset, /app-enter)
-  components/              shared Svelte components (Brand, etc.)
-    AcctMenu.svelte        the account picture and its menu (change account, settings, sign out); live header and the store app's screens
-  assets/                  static assets bundled at build time
-```
+Directory map, auth flow details and stale-cookie troubleshooting: `docs/architecture.md`.
 
 ## Auth model
 
-**PHP is the single source of truth for identity.** The two apps share a session via the `SSESS...` cookie scoped to the PHP host (e.g. `.test.commongood.earth`, derived from `PUBLIC_PHP_BASE_URL`; see `lib/server/env.ts`), so each environment is its own cookie scope. The pay host must be a subdomain of the PHP host (`pay.<env>` under `<env>`).
-
-- **Login flow:** `/api/login` verifies password against `users.pass` (via `password.ts`), calls PHP `/cgpay/sso` to create a session, sets the SSO cookie on the browser scoped to the PHP host.
-- **Identity on every request:** `+layout.server.ts` reads the SSO cookie and calls PHP `/cgpay/whoami` to get `{uid, name, sponsored, menu}`. This runs on every full page load (SSR), but client-side navigation reuses the cached layout data unless something invalidates it (see Common gotchas), so a PHP account switch shows up on the next full load.
-- **Sign out:** `/api/logout` clears the SSO cookie.
-- **Store app:** the bundled screens sign in with a revocable token through `/api/app/*` (PHP checks the password, MFA and flood control, and keeps only a hash of the token in `app_tokens`; the app keeps the token in Keychain/Keystore). No cookie between the app and the server. A live page opened from the app gets its cookie session from the token through a one-time link (`/app-enter`). This path does not have the known login gap below.
+**PHP is the single source of truth for identity.** The two apps share a session via the `SSESS...` cookie; the login, identity, sign-out and store app flows are in `docs/architecture.md`.
 
 **No JWT:** endpoints authenticate with the SSO cookie. Use `requireUser(cookies)` (401 when signed out) or `currentUser(cookies)` (null when signed out) from `lib/server/auth.ts`.
 
 **Password hashes:** `users.pass` holds argon2id (with the settings in `password.ts`, the same as PHP's `PASS_ARGON`) or the older Drupal `$S$` kind, which PHP rehashes at the member's next good sign-in there. node verifies both and makes only argon2id. For any other format `checkPassword` returns false - intentional, fail-closed. Do not add other Drupal hash formats.
 
-Known gap: `/api/login` verifies the password in node, then `/cgpay/sso` creates the PHP session after checking only that the account is `ok`. So PHP's MFA step and its DB-backed flood control are bypassed (node's rate limiter is in memory and resets on restart). The intended fix is a PHP endpoint that verifies the password and returns a session or "MFA required", leaving node a thin proxy.
-
 ## Working with the PHP side
 
 Server-to-server endpoints on cgmembers-frame are all POST with `X-CG-Internal-Token: <PHP_SSO_SECRET>`. Load the `cgpay-php-endpoint` skill to list them or add one.
-
-## Env vars
-
-Set per environment in `.env` on the deploy target (see [PR #155](https://github.com/common-good/cgpay/pull/155) - loaded via `node --env-file`):
-
-- `PORT` - pm2 port (per environment, e.g. 3001 for test)
-- `DB_HOST` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` - MySQL (the `<DB_NAME>_cgpay` user: SELECT on the whole DB, write grants only on the tables allowlisted in `data.ts`)
-- `PHP_SSO_SECRET` - shared secret with PHP (matches `cgpaySsoSecret` in cgmembers config.json)
-- `PHP_SSO_COOKIE_NAME` - the `SSESS...` cookie name PHP sets
-- `PUBLIC_PHP_BASE_URL` - PHP host base URL (exposed to browser). The `/cgpay/sso` and `/cgpay/grants` URLs and the cookie domain (the PHP host, e.g. `.test.commongood.earth`) are derived from it
 
 ## Branch / deploy flow
 
 - Feature branches -> PR into `develop` (default base)
 - `develop` -> deployed to `test` and other pre-prod stages via Capistrano
 - Never push directly to `develop`, never target `main` for feature work
-- Deploys happen from the top-level repo (not `web/`): `cap test deploy` (also `dev`, `staging`, `demo`, `beta`, `main`)
-- Ruby 4.0+ needed for Capistrano bundler (system Ruby 2.6 doesn't work - use `/usr/local/Cellar/ruby/4.0.3/bin/ruby`)
+- Deploys (Capistrano commands, Ruby version) and env vars: `docs/deploy.md`.
 
 ## Testing
 
@@ -137,9 +81,8 @@ See also Shared guidance above.
 ## Common gotchas
 
 - **PWA-era files at repo root** (`src/`, `constants.js`, `vite.config.js`) - do not confuse for the SvelteKit app. All new work goes in `web/`.
-- **Stale cookies from the old shared scope:** login used to set the SSO cookie on `.commongood.earth`. A browser holding one of those next to the new `.<env>.commongood.earth` cookie sends both, and PHP may pick the stale one (the user looks signed out). Clear the `SSESS...` cookies for `commongood.earth` and sign in again.
 - **`+layout.server.ts` load does NOT rerun when cookies change.** SvelteKit doesn't track `cookies.get()` as a dependency; a server load reruns only on URL/param changes it uses, `depends()` keys, or an explicit `invalidate`/`invalidateAll`. So anything that sets or clears the SSO cookie client-side must then navigate with `goto(path, { invalidateAll: true })` (login) or call `invalidateAll()` (sign out), or the header keeps showing the old user.
-- **Stale same-named SSO cookies shadow the right one.** A browser can hold `SSESS...` cookies at older scopes (`.commongood.earth`, host-only); it sends all of them and the server reads the wrong one, so sign-in looks broken until cookies are cleared. node expires stale copies of its own env's cookie in `hooks.server.ts`; PHP does the same for the host-only copy. Expire only this env's cookie name, since other `SSESS` names may belong to another site.
+- **Stale SSO cookies** (user looks signed out, sign-in looks broken): see `docs/architecture.md`.
 
 ## Cross-repo
 
@@ -149,21 +92,7 @@ Servers, sites, DNS, DB users and deploy layout are in the private infrastructur
 
 When you learn durable infra facts (not secret values), propose the edit to the private document and wait for approval. When you edit it, also re-check one or two existing claims against what you've seen, picked at random, so over time every claim gets rechecked.
 
-### Local setup (varies by developer; clone the repos wherever suits you)
-
-- **Windows:** work in WSL mode. Keep both repos in WSL (e.g. `~/cgpay` and `~/cg`) and open them in VS Code through the Remote - WSL extension (the lower left corner should read "WSL: Ubuntu-22.04"), so node, npm, git, PHP and Claude Code all run natively in Ubuntu and files keep LF line endings. Serve cgmembers-frame from WSL with nginx, PHP 8.2-FPM and MariaDB 10.11 (the test server's versions), so the PHP side is reachable at a local URL such as `http://localhost/cg/cgmembers`.
-- **Mac:** keep both repos side by side (e.g. `~/cg` and `~/cgpay`). PHP 8.5 from Homebrew works out of the box; the custom bootstrap in `rcredits/boot.inc` suppresses PHP 8.4+ deprecations. MariaDB 10.11+ from Homebrew with default unix-socket auth. Serve cgmembers-frame with PHP's built-in server from inside `cgmembers/` so `DRUPAL_ROOT = getcwd()` resolves correctly:
-  ```bash
-  cd /path/to/cgmembers-frame/cgmembers
-  php -S localhost:8000 -t . index.php
-  ```
-  First-time DB (matches `config/config.json`'s `cg_user:pass`): create the `cg` database + the user and grant, then from the cgmembers-frame root run `./importdb.sh startup` and `vendor/robmorgan/phinx/bin/phinx migrate -e development -c config/phinx.json`. Known gotcha: `cgmembers/gherkin/test.php` strips the port when it HTTP-fetches the compile endpoint, so a PHP server on port 8000 ends up hitting port 80 (where a Docker container or another dev server often lives) and the recompile step fails. Workaround: CLI-compile the module first, then hit the test endpoint with `compile=0`:
-  ```bash
-  cd cgmembers/gherkin
-  TZ=America/New_York php -d date.timezone=America/New_York compile.php PHP /path/to/cgmembers-frame/cgmembers/rcredits/<module>
-  # Then in a browser: http://localhost:8000/tests?module=rcredits/<module>&feature=<name>&restart=1&compile=0
-  ```
-- Run the dev server from `web/` (`cd web && npm run dev`). Running it from the repo root starts the legacy PWA.
+Local setup (Windows/WSL and Mac): `docs/local-setup.md`.
 
 ## People
 
