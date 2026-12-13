@@ -1,5 +1,4 @@
-import { db } from './raw-db'
-import { phpQ } from './test-reset'
+import { db, phpDb } from './raw-db'
 
 // The app_codes table (one-time codes that open a live page), straight from the database: the PHP test endpoint does not know it.
 type Rows = Record<string, unknown>[]
@@ -11,7 +10,7 @@ export default {
   async update(rows: Rows) {
     for (const { uid, ...set } of rows) {
       const ks = Object.keys(set)
-      await phpQ()(`UPDATE app_codes SET ${ks.map(k => `\`${k}\` = ?`).join(', ')} WHERE uid = ?`, [...Object.values(set), uid])
+      await phpDb().query(`UPDATE app_codes SET ${ks.map(k => `\`${k}\` = ?`).join(', ')} WHERE uid = ?`, [...Object.values(set), uid])
     }
   }
 }

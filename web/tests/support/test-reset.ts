@@ -1,9 +1,9 @@
 import mysql from 'mysql2/promise'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { uidOf } from './accounts'
 import { R_REGION_MAX, uidRegion } from '../../src/lib/server/acct-ids'
 import { accountRows } from './test-accounts'
+import { phpDb } from './raw-db'
+export { cgConfigPath } from './raw-db'
 
 // The "initialize" test op done from node: puts the standard test accounts back to their starting state before every scenario,
 // as resetTestAccts() in cgmembers rcredits/forms/api.inc does, from the rows makeTestAccounts() makes (test-accounts.ts).
@@ -16,21 +16,7 @@ const OURS = `uid ${IN} OR uid=${DEMO_CTTY}`
 export const OWN: Record<string, string> = { users: OURS, u_photo: OURS, u_company: OURS, admins: OURS, u_relations: `main ${IN} OR other ${IN}` }
 const MORE = 'r_boxes sessions r_ips grants reset_codes app_tokens app_codes tx_disputes app_migrations device_trust'.split(' ') // all keyed by uid
 
-let pool: mysql.Pool | undefined
 let copy: Record<string, Rows> | undefined
-
-/** cgmembers-frame's config.json: CG_CONFIG_PATH, or the checkout beside this one. */
-export const cgConfigPath = () => process.env.CG_CONFIG_PATH ?? resolve(process.cwd(), '../../cg/config/config.json')
-
-function phpDb() {
-  if (pool !== undefined) return pool
-  const path = cgConfigPath()
-  let c: Record<string, string>
-  try { c = JSON.parse(readFileSync(path, 'utf8')).db } catch (er) { throw new Error(`The tests need cgmembers-frame's config.json (${path}; set CG_CONFIG_PATH if it is elsewhere): ${er}`) }
-  if (process.env.DB_NAME && c.name !== process.env.DB_NAME) throw new Error(`${path} uses database ${c.name}, but DB_NAME is ${process.env.DB_NAME}`)
-  const host = c.host === 'localhost' ? '127.0.0.1' : c.host // node may take localhost as ::1, where MariaDB often does not listen
-  return pool = mysql.createPool({ host, port: Number(c.port ?? 3306), user: c.user, password: c.pass, database: c.name, dateStrings: true, supportBigNumbers: true, bigNumberStrings: true })
-}
 
 const query = (c: mysql.Pool | mysql.PoolConnection): Q => async (sql, args = []) => (await c.query(sql, args))[0] as Rows & mysql.ResultSetHeader
 
