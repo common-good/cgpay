@@ -67,6 +67,9 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
     if (t === 'u_relations' && (await q('SELECT 1 FROM u_relations WHERE reid = ?', [row.reid])).length) row.reid = await firstUnused(q, -uidRegion(Number(row.main))) // as PHP: keep the regional id unless another row took it
     await q(`INSERT INTO ${t} SET ?`, [row])
   }
+  // cgmembers-frame's feature tests leave accounts of their own (NEWZZB, ...) with the same addresses (b@example.com), and the contact page refuses an address another account has
+  const region = -uidRegion(uidOf('Abe')), emails = rows.users.map(r => r.email).filter(Boolean)
+  await q(`UPDATE users SET email = NULL WHERE email IN (?) AND uid BETWEEN ? AND ? AND NOT (uid ${IN})`, [emails, region, region + R_REGION_MAX - 1])
   await setVar(q, 'testDemo', 0)
 }
 
