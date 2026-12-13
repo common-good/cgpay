@@ -207,7 +207,9 @@ Scenario: A cashier charges the same member the same amount again, and goes ahea
   | 12.34        | food              |
   And click "btn-submit"
   And click "btn-done"
-  And scan "Dee" to "charge"
+  Then see "balance"
+
+  When scan "Dee" to "charge"
   And input:
   | input-amount | input-description |
   | 12.34        | food              |
@@ -227,7 +229,9 @@ Scenario: A cashier charges the same member the same amount again, and stops
   | 12.34        | food              |
   And click "btn-submit"
   And click "btn-done"
-  And scan "Dee" to "charge"
+  Then see "balance"
+
+  When scan "Dee" to "charge"
   And input:
   | input-amount | input-description |
   | 12.34        | food              |
@@ -246,7 +250,9 @@ Scenario: An undone transaction does not count as a repeat
   And click "btn-submit"
   And click "btn-undo"
   And click "btn1"
-  And scan "Dee" to "charge"
+  Then text "msg": "The transaction has been reversed."
+
+  When scan "Dee" to "charge"
   And input:
   | input-amount | input-description |
   | 12.34        | food              |

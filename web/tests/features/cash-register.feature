@@ -484,8 +484,10 @@ Scenario: The owner-operated setting survives a change of account
   And input "password": "k"
   And click "btn-unlock"
   And click "menu-settings"
-  And click "set-ownerOperated"
-  And click "btn-back"
+  When click "set-ownerOperated"
+  Then checked "set-ownerOperated"
+
+  When click "btn-back"
   And click "btn-acct-menu"
   And click "menu-accounts"
   And select "account": "Bea Two"
@@ -493,7 +495,7 @@ Scenario: The owner-operated setting survives a change of account
   And click "btn-acct-menu"
   And click "menu-accounts"
   And select "account": "Citre"
-  When click "btn-use"
+  And click "btn-use"
   Then on page ""
   And signed in as "Cit"
   And these "app_tokens" rows:
