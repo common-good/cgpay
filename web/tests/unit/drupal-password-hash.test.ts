@@ -1,8 +1,11 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { hashPassword, checkPassword } from '../../src/lib/server/drupal-password'
+
+// Each hash is 2^15 SHA-512 rounds (Drupal's cost, which the fixtures need), so a test takes up to 3 s alone: room for a busy machine running test files in parallel
+vi.setConfig({ testTimeout: 30_000 })
 
 // Fixtures: hashes made by cgmembers' includes/password.inc (tests/fixtures/php/gen-passhash.php).
 type Fixed = { password: string; setting: string; hash: string }
