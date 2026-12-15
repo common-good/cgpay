@@ -82,7 +82,8 @@ export async function sorMessages(): Promise<SorMessage[]> {
   if (fake()) return [...fakeIrs.sor]
   const r = await authed('/esrv/api/sor/messages', { method: 'GET' })
   const list = Array.isArray(r) ? r : Array.isArray(r.messages) ? r.messages : Array.isArray(r.items) ? r.items : []
-  return list.map((m: Record<string, unknown>) => ({ id: String(m.id ?? m.messageId ?? ''), subject: String(m.subject ?? m.title ?? m.name ?? '') })).filter(m => m.id)
+  const text = (m: Record<string, unknown>) => [m.text, m.content, m.body].find(v => typeof v === 'string') as string | undefined // a bulk result file, if the list carries it
+  return list.map((m: Record<string, unknown>) => ({ id: String(m.id ?? m.messageId ?? ''), subject: String(m.subject ?? m.title ?? m.name ?? ''), text: text(m) })).filter(m => m.id)
 }
 
 // The fake IRS: it answers by the SSN's last 4 digits (0003 no match, 0002 not issued, 0004 invalid; anything else a match),
