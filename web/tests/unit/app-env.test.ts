@@ -162,8 +162,8 @@ describe('the hosts a build lets its WebView open', () => {
     vi.stubEnv('START_ENV', start)
     try { return (await import('../../app/capacitor.config')).default.server?.allowNavigation } finally { vi.unstubAllEnvs() }
   }
-  it('lets a production build open the members hosts (main. and pay.main. only redirect there) and demo', async () => {
-    expect(await allowed('main')).toEqual(['members.commongood.earth', '*.members.commongood.earth', 'demo.commongood.earth', '*.demo.commongood.earth'])
+  it('lets a production build open the members hosts, main (old links redirect from there) and demo', async () => {
+    expect(await allowed('main')).toEqual(['main.commongood.earth', '*.main.commongood.earth', 'members.commongood.earth', '*.members.commongood.earth', 'demo.commongood.earth', '*.demo.commongood.earth'])
   })
   it('lets a test build open test and demo only', async () => {
     expect(await allowed('test')).toEqual(['test.commongood.earth', '*.test.commongood.earth', 'demo.commongood.earth', '*.demo.commongood.earth'])
