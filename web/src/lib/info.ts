@@ -4,7 +4,8 @@ import { fmtMoney } from './money'
 export type InfoTx = {
   xid: number              // 0 for pending invoices
   pending: boolean
-  amount: number           // signed: positive = received, negative = paid
+  amount: number           // signed: positive = received, negative = paid (a tip included)
+  tip?: number             // the tip included in amount, if any
   counterparty: string     // best name of the other party
   description: string
   created: number          // unix seconds

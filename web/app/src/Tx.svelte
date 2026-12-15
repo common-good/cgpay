@@ -3,12 +3,14 @@
   import type { Device } from '$lib/app-shell'
   import { identity, idPhoto, unreachable, type Identity } from './lib/api'
   import { mainId, parseQr, type Card } from './lib/qr'
-  import { balanceAfter, cachePhoto, cacheProfile, checkAmount, keepLast, enqueue, flush, makeTx, money, offlinePhoto, offlineProfile, refusals, twin, unqueue, type Tx } from './lib/tx'
+  import { balanceAfter, cachePhoto, cacheProfile, checkAmount, keepLast, enqueue, flush, makeTx, money, offlinePhoto, offlineProfile, refusals, requeue, twin, unqueue, type Tx } from './lib/tx'
   import { shrink } from './lib/photo'
   import AmountPad from './AmountPad.svelte'
+  import Tip from './Tip.svelte'
 
   // self: a self-serve cash register, where the customer scanned their own card and pays: no profile to check, no summary to undo from.
-  let { device, intent, qr, manager = null, self = false, onfail, onrescan, ondone }: { device: Device, intent: string, qr: string, manager?: Card | null, self?: boolean, onfail: (msg: string) => void, onrescan: () => void, ondone: (msg?: string, offline?: boolean) => void } = $props()
+  // tips: the company offers the customer a tip after each charge (its Tips setting), from a Tip button on the summary.
+  let { device, intent, qr, manager = null, self = false, tips = false, onfail, onrescan, ondone }: { device: Device, intent: string, qr: string, manager?: Card | null, self?: boolean, tips?: boolean, onfail: (msg: string) => void, onrescan: () => void, ondone: (msg?: string, offline?: boolean) => void } = $props()
   const paying = intent === 'pay'
   let who = $state<Identity | null>(null)
   let photo = $state('')
@@ -19,11 +21,14 @@
   let cash = $state(false), before = ''
   let dialog = $state<{ text: string, yes?: () => void, no?: () => void } | null>(null)
   let sent = $state<{ tx: Tx, key: string } | null>(null)
+  let tipping = $state(false)
   let timer: ReturnType<typeof setTimeout>
   const TIMEOUT_S = +(import.meta.env.VITE_TX_TIMEOUT_S || 10)
 
-  // With nobody doing anything, the summary finishes itself, so a payment is not undone by accident.
-  const arm = () => { clearTimeout(timer); timer = setTimeout(done, TIMEOUT_S * 1000) }
+  const tipOk = $derived(tips && !paying && !self && !!sent && !sent.tx.cash && !sent.tx.tip)
+
+  // With nobody doing anything, the summary finishes itself, so a payment is not undone by accident (later while a tip may still come: the customer needs the time).
+  const arm = () => { clearTimeout(timer); timer = setTimeout(done, TIMEOUT_S * (tipOk ? 6 : 1) * 1000) }
 
   const alert = (text: string) => dialog = { text, yes: () => dialog = null }
   const focus = (n: HTMLElement, on = true) => { if (on) n.focus() } // a message with only OK takes Enter; Yes/No needs a deliberate choice
@@ -53,8 +58,27 @@
     }
   }
 
-  /** The Back button: on the summary it means undo, before that it returns to the scanner. */
-  export function back() { if (sent) askUndo(); else onrescan() }
+  /** The Back button: on the tip screen it returns to the summary, on the summary it means undo, before that it returns to the scanner. */
+  export function back() { if (tipping) { tipping = false; arm() } else if (sent) askUndo(); else onrescan() }
+
+  const openTip = () => { clearTimeout(timer); tipping = true }
+
+  // The customer's tip: checked against what they may spend (charge and tip together), confirmed with the total, then kept with the queued charge.
+  function pickTip(t: number) {
+    if (!(t >= 0)) return alert('Type a percent, such as 18.')
+    if (!t) { tipping = false; return arm() }
+    const a = +sent!.tx.amount, err = checkAmount(a + t, who!.limit)
+    if (err) return alert(err)
+    dialog = {
+      text: `Total charge including tip is $${money(a + t)}. Okay?`,
+      yes: async () => {
+        const tx = { ...sent!.tx, tip: t.toFixed(2) }
+        try { await requeue(sent!.key, tx) } catch { return alert('This phone is out of space, so the tip could not be saved. Free some space on the phone and try again.') }
+        sent = { ...sent!, tx }; dialog = null; tipping = false; arm()
+      },
+      no: () => dialog = null
+    }
+  }
 
   // Sending waits for Done, so that Undo can still take the transaction back before the server has it.
   // A refusal is told right away, while the other member is still there (the server keeps it, so the phone then forgets it).
@@ -107,15 +131,22 @@
 </script>
 
 <section class="page">
-  {#if sent}
+  {#if tipping && sent}
+    <Tip amount={+sent.tx.amount} off={!!dialog} onpick={pickTip} />
+  {:else if sent}
     <h1 data-testid="tx-summary">Transaction Summary</h1>
     <p><span data-testid="action">{paying ? 'Paid' : 'Charged'}</span> to:</p>
     {#if who?.agent}<p data-testid="agent">{who.agent}</p>{/if}
     <p data-testid="other-name">{who?.name || 'Unidentified Member'}</p>
     <p>Description: <span data-testid="description">{sent.tx.description}</span></p>
     <p>Amount: $<span data-testid="amount">{money(Math.abs(+sent.tx.amount))}</span></p>
+    {#if sent.tx.tip}
+      <p>Tip: $<span data-testid="tip-added">{money(sent.tx.tip)}</span></p>
+      <p>Total: $<span data-testid="tip-total">{money(+sent.tx.amount + +sent.tx.tip)}</span></p>
+    {/if}
     <p class="note" data-testid="thank-you">Thank you for using CGPay for democracy and the common good!</p>
     <button class="plain" data-testid="btn-undo" onclick={askUndo}>Undo</button>
+    {#if tipOk}<button class="plain" data-testid="btn-tip" onclick={openTip}>Tip</button>{/if}
     <button data-testid="btn-done" onclick={done}>Done</button>
   {:else if who}
     <h1 data-testid="action">{self ? `Pay ${device.name}` : word}</h1>

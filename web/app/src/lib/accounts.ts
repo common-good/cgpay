@@ -3,7 +3,7 @@
 import type { Device } from '$lib/app-shell'
 import { store } from '../storage'
 
-export type Account = { uid: number, name: string, isCo: boolean, photo: string | null, device: Device | null }
+export type Account = { uid: number, name: string, isCo: boolean, tips?: boolean, photo: string | null, device: Device | null } // tips: a company whose charges offer the customer a tip
 export type Member = { uid: number, name?: string, admin: boolean, accounts: Account[], lockedTo?: number } // lockedTo: the company a locked cash register's token works for
 
 export const member = () => store.get<Member>('member')

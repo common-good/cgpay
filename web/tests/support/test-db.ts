@@ -14,8 +14,8 @@ export class TestDb {
   /** Reset the test accounts to the defaults. */
   initialize() { return reset() }
 
-  /** Update rows of the users table, or the app_tokens table (by uid: all that member's tokens). Each row must include uid. */
-  update(table: 'users' | 'app_tokens', rows: Record<string, unknown>[]) {
+  /** Update rows of the users, app_tokens (by uid: all that member's tokens) or u_company table (coFlags by name). Each row must include uid. */
+  update(table: 'users' | 'app_tokens' | 'u_company', rows: Record<string, unknown>[]) {
     return ops.update(table, rows)
   }
 

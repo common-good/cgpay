@@ -3,9 +3,9 @@
   import { fmtMoney } from '$lib/money'
 
   // One transaction in a list: its date, the other party and description, and the amount. signed: show + or - and say which way it went (Recent activity); else the bare amount (a pending list).
-  // mark: a word after the description (reversed, refund requested, waiting ...), in the warning color if warn. end: what goes after the amount (the undo button).
-  type Props = { created: number, counterparty: string, description: string, amount: number, signed?: boolean, mark?: string, warn?: boolean, end?: Snippet }
-  let { created, counterparty, description, amount, signed = true, mark = '', warn = false, end }: Props = $props()
+  // mark: a word after the description (reversed, refund requested, waiting ...), in the warning color if warn. tip: the tip included in the amount. end: what goes after the amount (the undo button).
+  type Props = { created: number, counterparty: string, description: string, amount: number, tip?: number, signed?: boolean, mark?: string, warn?: boolean, end?: Snippet }
+  let { created, counterparty, description, amount, tip = 0, signed = true, mark = '', warn = false, end }: Props = $props()
   const d = $derived(new Date(created * 1000))
   const old = $derived(created < Date.now() / 1000 - 365 * 86400)
 </script>
@@ -16,7 +16,7 @@
   </time>
   <span class="row-text">
     <span class="row-title">{#if signed}<span class="sr-only">{amount >= 0 ? 'Received from' : 'Paid to'}</span> {/if}{counterparty}</span>
-    {#if description || mark}<span class="row-sub">{description}{#if mark}<span class:warn data-testid="tx-{mark.replaceAll(' ', '-')}">{description ? ' \u00b7 ' : ''}{mark}</span>{/if}</span>{/if}
+    {#if description || mark || tip}<span class="row-sub">{description}{#if tip}<span data-testid="tx-tip">{description ? ' \u00b7 ' : ''}incl. {fmtMoney(tip)} tip</span>{/if}{#if mark}<span class:warn data-testid="tx-{mark.replaceAll(' ', '-')}">{description || tip ? ' \u00b7 ' : ''}{mark}</span>{/if}</span>{/if}
   </span>
   <span class="amt" class:in={amount >= 0}>{signed ? (amount >= 0 ? '+' : '-') : ''}{fmtMoney(Math.abs(amount))}</span>
   {@render end?.()}

@@ -12,6 +12,7 @@ const [MIN, MAX] = [uidOf('Abe'), uidOf('Ida')]
 const IN = `BETWEEN ${MIN} AND ${MAX}`
 const OURS = `BETWEEN ${-uidRegion(MIN)} AND ${MAX}` // the test accounts and the accounts scenarios sign up (the first free uids of their region)
 const B_MFA = 13, B_CO = 6 // defs.inc
+const CO_FLAGS = 'sellCG,flip,sponsored,ourOwn,,,,,,,,,ccOk,private,atm,,,,,,,,,,,,,,,fast,tip'.split(',') // defs.inc
 const PERMISSIONS = 'related read sell refund unused buy manage joint'.split(' ') // B_PERMISSIONS
 const TX_STATUSES: Record<string, number> = { canceled: -5, 'no such': -4, delayed: -3, denied: -2, open: -1, approved: 0, paid: 1 } // defs.inc
 const REQUEST_FLDS = 'nvid amount flags data payer payee purpose recursId reversesXid status goods created'.split(' ') // what doRequests() keeps
@@ -172,13 +173,14 @@ async function balChange(q: Q, uid: number, amount: number) {
 }
 
 /**
- * Change test accounts' users or app_tokens rows (by uid) as PHP's "update" op does: flag bits by name and the fields kept in data,
+ * Change test accounts' users, app_tokens or u_company rows (by uid) as PHP's "update" op does: flag bits by name (a company's coFlags too) and the fields kept in data,
  * secure and vsecure go through the account writer (acct-data's updateAcct, node's port of Acct::update1: encryption, hasBank, the change log);
  * the other columns are set directly, after those.
  */
 export async function update(table: string, rs: Rows) {
-  if (!['users', 'app_tokens'].includes(table)) throw new Error(`test op update: no table "${table}"`)
-  for (const r of rs) {
+  if (!['users', 'app_tokens', 'u_company'].includes(table)) throw new Error(`test op update: no table "${table}"`)
+  for (let r of rs) {
+    if (table === 'u_company' && typeof r.coFlags === 'string') r = { ...r, coFlags: r.coFlags.split(',').filter(Boolean).reduce((n, k) => n | 1 << CO_FLAGS.indexOf(k.trim()), 0) }
     const uid = Number(r.uid)
     if (!(uid >= MIN && uid <= MAX)) throw new Error(`test op update: ${r.uid} is not a test account`)
     const special = Object.entries(r).filter(([k]) => SPECIAL.includes(k)).map(([k, v]) => [k, BITS.includes(k) ? !no(v) : v] as const)
