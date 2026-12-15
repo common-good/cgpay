@@ -59,7 +59,7 @@ describe('shortName keeps Unicode letters like PHP', () => {
       if (got !== '0' + mid + 'b') bad.push(`U+${c.toString(16)} want ${JSON.stringify(mid)} got ${JSON.stringify(got)}`)
     }
     expect(bad.slice(0, 20)).toEqual([])
-  })
+  }, 30_000) // 262k calls of shortName, about 1 s alone: room for a busy machine running test files in parallel
   it('gives what PHP gives for input with invalid UTF-8 (the bad bytes are dropped)', () => {
     for (const { hex, out } of fx.shortNameBytes) expect(shortName(Buffer.from(hex, 'hex').toString('utf8'))).toBe(out)
   })
