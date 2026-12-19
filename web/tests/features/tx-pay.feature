@@ -1,0 +1,131 @@
+Feature: Pay and charge
+  As a member
+  I can pay or charge another member by typing who, the amount and what for
+  So I need not go to the member site's page
+
+Rule: A payment is confirmed, sent at once and reported on the dashboard
+
+Scenario: A member pays another member, picking a suggestion
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And input:
+  | input-amount | input-description |
+  | 10           | lunch             |
+  And click "btn-submit"
+  And click "btn-yes"
+  Then on page ""
+  And see "notice-info"
+  And these "txs" rows:
+  | uid1 | uid2 | amt | for2  |
+  | Bea  | Dee  | 10  | lunch |
+
+Scenario: A member pays a company, and For starts as the first thing it sells
+  Given signed in as "Dee"
+  And on page "tx/pay"
+  When input "input-who": "Citre"
+  And click "who-1"
+  Then text "input-description": "groceries"
+  And see "desc-choices"
+
+  When click "desc-2"
+  And input "input-amount": "12"
+  And click "btn-submit"
+  And click "btn-yes"
+  Then on page ""
+  And these "txs" rows:
+  | uid1 | uid2 | amt | for2  |
+  | Dee  | Cit  | 12  | gifts |
+
+Scenario: A name that matches several accounts asks which one
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input:
+  | input-who | input-amount | input-description |
+  | e o       | 10           | lunch             |
+  And click "btn-submit"
+  Then see "which"
+
+  When click "which-2"
+  And click "btn-yes"
+  Then on page ""
+  And these "txs" rows:
+  | uid1 | uid2 | amt |
+  | Bea  | Dee  | 10  |
+
+Scenario: A member says No at the confirmation
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And input:
+  | input-amount | input-description |
+  | 10           | lunch             |
+  And click "btn-submit"
+  And click "btn-no"
+  Then on page "tx/pay"
+  And count "txs" is 0
+
+Scenario: Nobody matches what the member typed
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input:
+  | input-who   | input-amount | input-description |
+  | Nobody Here | 10           | lunch             |
+  And click "btn-submit"
+  Then see "tx-error"
+  And count "txs" is 0
+
+Scenario: A payment cannot be both a donation and a loan
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And input:
+  | input-amount | input-description |
+  | 10           | lunch             |
+  And click "isGift"
+  And click "isLoan"
+  And click "btn-submit"
+  Then see "tx-error"
+  And see not "btn-yes"
+  And count "txs" is 0
+
+Rule: A charge is an invoice the other member is asked to pay
+
+Scenario: A company charges a member, and For starts as the first thing it sells
+  Given signed in as "Bea"
+  And acting as "Cit"
+  And on page "tx/charge"
+  Then text "input-description": "groceries"
+
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And input "input-amount": "25"
+  And click "btn-submit"
+  And click "btn-yes"
+  Then on page ""
+  And these "tx_requests" rows:
+  | payer | payee | amount | purpose   |
+  | Dee   | Cit   | 25     | groceries |
+  And count "txs" is 0
+
+Rule: The form is node's for members; an account whose payments need a category gets the member site's page
+
+Scenario: A sponsored account's payment goes to the member site's page
+  Given signed in as "Flo"
+  And acting as "Gis"
+  When on page "tx/pay"
+  Then on PHP page "tx/pay"
+
+Scenario: Signed out, the form asks to sign in
+  When on page "tx/pay"
+  Then on page "login"
+
+Rule: The dashboard's Pay and Receive open the form
+
+Scenario: Without a camera, the dashboard's Pay and Receive open the form
+  Given signed in as "Bea"
+  When camera "absent"
+  Then pay and charge go to "form"

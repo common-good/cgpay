@@ -379,19 +379,19 @@ export default {
     await expect(app.page, `on PHP page "${path}"`).toHaveURL(new RegExp(`/cgmembers/${escapeRegExp(path)}$`), { timeout: 15_000 })
   },
 
-  /** The Pay and Charge buttons lead to the legacy app ("legacy app"), the PHP pages ("PHP") or the store app's bundled screens ("bundled screens"). */
+  /** The Pay and Charge buttons lead to the legacy app ("legacy app"), node's Pay and Charge form ("form") or the store app's bundled screens ("bundled screens"). */
   async soPayAndChargeGoTo(app: App, where: string) {
     const link = (n: number) => app.page.locator('.actions .action-btn').nth(n)
     const at = `pay and charge go to "${where}"`
     if (where === 'legacy app') {
       await expect(link(0), at).toHaveAttribute('href', `${LEGACY_APP}/handoff#intent=pay`)
       await expect(link(1), at).toHaveAttribute('href', `${LEGACY_APP}/handoff#intent=charge`)
-    } else if (where === 'PHP') {
-      await expect(link(0), at).toHaveAttribute('href', /tx\/pay$/)
-      await expect(link(1), at).toHaveAttribute('href', /tx\/charge$/)
+    } else if (where === 'form') {
+      await expect(link(0), at).toHaveAttribute('href', '/tx/pay')
+      await expect(link(1), at).toHaveAttribute('href', '/tx/charge')
     } else if (where === 'bundled screens') {
       for (const [n, intent] of [[0, 'pay'], [1, 'charge']] as const) await expect(link(n), at).toHaveAttribute('href', new RegExp(`^${BUNDLED}/#intent=${intent}&acct=\\d+$`))
-    } else throw new Error(`${at}: say "legacy app", "PHP" or "bundled screens".`)
+    } else throw new Error(`${at}: say "legacy app", "form" or "bundled screens".`)
   },
 
   /** Something is visible: an element if the text looks like an element id, otherwise literal text. */

@@ -43,7 +43,7 @@
     const pwaBase = data.cgpayPwaUrl.replace(/\/+$/, '')
     return hasCamera && pwaBase
       ? `${pwaBase}/handoff#intent=${intent}`
-      : phpUrl(`tx/${intent}`)
+      : `/tx/${intent}`
   }
 
   /**
@@ -170,7 +170,7 @@
     </main>
   {:else if info}
     <Dashboard {info} top={data.setup ? setupCard : data.askPhoto ? photoCard : data.card ? cardLink : undefined} notice={message} ondismiss={() => message = null} {link}
-      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} txOff={!phpBase && !(hasCamera && data.cgpayPwaUrl)} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
+      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
   {/if}
 </div>
 
