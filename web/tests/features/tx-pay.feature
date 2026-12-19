@@ -77,6 +77,17 @@ Scenario: Nobody matches what the member typed
   Then see "tx-error"
   And count "txs" is 0
 
+Scenario: A non-member's email address is refused for now
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input:
+  | input-who            | input-amount | input-description |
+  | nobody@example.com   | 10           | lunch             |
+  And click "btn-submit"
+  Then see "tx-error"
+  And see not "btn-yes"
+  And count "txs" is 0
+
 Scenario: A payment cannot be both a donation and a loan
   Given signed in as "Bea"
   And on page "tx/pay"
