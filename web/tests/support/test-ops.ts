@@ -28,7 +28,7 @@ const WHERES: Record<string, string> = {
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
   txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,jid,city,state,zip,latitude,longitude,risks,email,phone,secure,vsecure', // decrypted below
   u_relations: 'main,other,permission,otherNum,flags', u_photo: "uid, (photo IS NOT NULL AND photo<>'') AS hasPhoto, (thumb IS NOT NULL AND thumb<>'') AS hasThumb",
-  tx_timed: 'action,`from`,`to`,amount,period,purpose,flags', r_honors: 'uid,honor,honored'
+  tx_timed: 'action,`from`,`to`,amount,period,periods,purpose,flags,start,end', r_honors: 'uid,honor,honored'
 }
 
 const names = (bits: unknown, list: readonly string[], num = (k: string) => list.indexOf(k)) => list.filter(k => (BigInt(String(bits ?? 0)) >> BigInt(num(k)) & 1n) === 1n)
