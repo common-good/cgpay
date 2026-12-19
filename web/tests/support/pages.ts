@@ -421,7 +421,7 @@ export default {
   async soSeeNot(app: App, what: string) {
     const v = text(app, what)
     if (looksLikeId(v)) await expect(app.page.getByTestId(v).filter({ visible: true }), `see not "${v}" (as an element id)`).toHaveCount(0)
-    else await expect(app.page.getByText(v), `see not "${v}" (as text)`).toHaveCount(0)
+    else await expect(app.page.getByText(v).filter({ visible: true }), `see not "${v}" (as text)`).toHaveCount(0)
   },
 
   async soSignedIn(app: App, who: string) { await checkSignedIn(app, who) },
