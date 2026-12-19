@@ -122,7 +122,7 @@ Scenario: A company's offline charge to an account closed since is told on the h
   Then see not "refusals"
   And app keeps 0 refused
 
-Rule: Typing a payment opens the member site's page, signed in from the app's own sign-in (not whatever the WebView's cookie holds)
+Rule: Typing a payment opens the Pay form, signed in from the app's own sign-in (not whatever the WebView's cookie holds)
 
 Scenario: A member types a payment from the app, as the account the app acts for
   Given signed in as "Bea"
@@ -132,7 +132,7 @@ Scenario: A member types a payment from the app, as the account the app acts for
   When click "btn-pay"
   And click "btn-acct-proceed"
   And click "btn-type"
-  Then on PHP page "tx/pay"
+  Then on page "tx/pay"
 
   When on page ""
   Then signed in as "Bea"
