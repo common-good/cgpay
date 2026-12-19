@@ -103,6 +103,61 @@ Scenario: A payment cannot be both a donation and a loan
   And see not "btn-yes"
   And count "txs" is 0
 
+Rule: A payment can wait for a date, or repeat; PHP keeps the schedule and makes each one when it is due
+
+Scenario: A member schedules a payment for later
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And click "btn-delay"
+  And input:
+  | input-amount | input-description | input-start |
+  | 10           | rent              | %ymd+3d     |
+  And click "btn-submit"
+  And click "btn-yes"
+  Then on page ""
+  And see "notice-info"
+  And these "tx_timed" rows:
+  | from | to  | amount | period | periods | purpose | start    |
+  | Bea  | Dee | 10     | once   | 1       | rent    | %now0+3d |
+  And count "txs" is 0
+
+Scenario: A member sets up a weekly payment, and the first one goes now
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And click "btn-repeat"
+  And select "input-period": "weeks"
+  And input:
+  | input-amount | input-description |
+  | 5            | lessons           |
+  And click "btn-submit"
+  And click "btn-yes"
+  Then on page ""
+  And these "tx_timed" rows:
+  | from | to  | amount | period | periods | purpose |
+  | Bea  | Dee | 5      | week   | 1       | lessons |
+  And these "txs" rows:
+  | uid1 | uid2 | amt | for2    |
+  | Bea  | Dee  | 5   | lessons |
+
+Scenario: A loan cannot be repeated
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And click "isLoan"
+  And click "btn-repeat"
+  And input:
+  | input-amount | input-description |
+  | 10           | until Friday      |
+  And click "btn-submit"
+  Then see "tx-error"
+  And see not "btn-yes"
+  And count "tx_timed" is 0
+
 Rule: A charge is an invoice the other member is asked to pay
 
 Scenario: A company charges a member, and For starts as the first thing it sells
