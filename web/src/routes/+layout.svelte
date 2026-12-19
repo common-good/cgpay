@@ -58,13 +58,12 @@
   // In the store app, changing account, settings and signing out belong to the app's own screens (they work offline and keep the app's token in step).
   const acctItems = $derived<Item[]>(app ? [
     { id: 'accounts', label: 'Change account', href: appUrl({ screen: 'accounts' }, env.PUBLIC_APP_URL) },
-    { id: 'settings', label: 'Settings', href: appUrl({ screen: 'settings' }, env.PUBLIC_APP_URL) },
+    { id: 'settings', label: 'Device Settings', href: appUrl({ screen: 'settings' }, env.PUBLIC_APP_URL) },
     { id: 'feedback', label: 'Feedback', href: '/feedback' },
     { id: 'signout', label: 'Sign out', href: appUrl({ screen: 'signout' }, env.PUBLIC_APP_URL) }
   ] : [
-    { id: 'accounts', label: 'Change account', href: menuHref('Dashboard') }, // the member site's dashboard has its account switcher
-    { id: 'settings', label: 'Settings', href: menuHref('Settings') },
-    { id: 'card', label: 'Print your card', href: '/card' },
+    ...(data.user?.register ? [] : [{ id: 'accounts', label: 'Change account', href: '/change-account' }]),
+    { id: 'card', label: 'Print your card', href: '/card', newTab: true },
     { id: 'feedback', label: 'Feedback', href: '/feedback' },
     { id: 'signout', label: 'Sign out', onclick: signOut }
   ])

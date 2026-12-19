@@ -3,8 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { fade } from 'svelte/transition'
-  import { ms, lockScroll } from '$lib/motion'
+  import { lockScroll } from '$lib/motion'
   import Brand from './Brand.svelte'
   import Icon from './Icon.svelte'
   import AcctMenu, { type Item } from './AcctMenu.svelte'
@@ -33,7 +32,7 @@
       </ul>
       <div class="account"><span class="hi">Hi, {name}</span></div>
     </div>
-    <button type="button" class="menu-btn" aria-label="Menu" aria-controls="main-menu" aria-expanded={open} onclick={() => open = !open}>
+    <button type="button" class="menu-btn" data-testid="btn-menu" aria-label="Menu" aria-controls="main-menu" aria-expanded={open} onclick={() => open = !open}>
       <Icon name={open ? 'x' : 'menu'} size={24} />
     </button>
     <AcctMenu {name} {photo} {items} {gate} />
@@ -41,7 +40,7 @@
     <div class="spacer"></div>
   {/if}
 </nav>
-{#if open}<button type="button" class="menu-backdrop" aria-label="Close menu" onclick={() => open = false} transition:fade={{ duration: ms(200) }}></button>{/if}
+{#if open}<button type="button" class="menu-backdrop" aria-label="Close menu" onclick={() => open = false}></button>{/if}
 
 <style>
   .topnav {
@@ -72,7 +71,8 @@
   .hi { font-size: var(--fs-sm); }
   .menu-btn, .menu-backdrop { display: none; }
 
-  /* Phones: brand on the left; the menu button and the profile picture on the right; the menu opens as a panel under the bar. */
+  /* Phones: brand on the left; the menu button and the profile picture on the right. The menu opens under its button,
+     looking like the profile picture's menu (AcctMenu): a white card of plain rows with the name on top. */
   @media (max-width: 799px) {
     .topnav { grid-template-columns: 1fr auto auto; column-gap: var(--sp-2); padding-right: var(--sp-3); }
     .menu-btn {
@@ -81,22 +81,20 @@
     }
     .open .menu-btn { background: var(--cg-navy-soft); }
     .menu {
-      display: none; position: absolute; top: 100%; left: 0; right: 0;
+      display: none; position: absolute; top: 56px; right: calc(var(--sp-3) + 40px + var(--sp-2)); z-index: 10;
       flex-direction: column; align-items: stretch; gap: 0;
-      max-height: calc(100dvh - 60px); overflow-y: auto;
-      padding: var(--sp-2) 0 var(--sp-3); background: var(--cg-surface); color: var(--cg-text);
-      border-radius: 0 0 var(--r-lg) var(--r-lg); box-shadow: var(--shadow-2);
-      animation: cg-drop var(--dur) var(--ease-out);
+      min-width: 200px; max-width: calc(100vw - 2 * var(--sp-3)); max-height: calc(100dvh - 64px); overflow-y: auto;
+      padding: 6px 0; background: #fff; color: #1a1f1c; border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
     }
     .open .menu { display: flex; }
     .nav-links { flex-direction: column; gap: 0; }
-    .nav-links a, .nav-disabled { min-height: 52px; padding: 0 var(--gutter); color: var(--cg-text); font-size: var(--fs-base); border-radius: 0; }
-    .nav-links a.active { color: var(--cg-green); font-weight: 600; }
-    .nav-links a.active::after { left: 0; right: auto; top: 12px; bottom: 12px; width: 3px; height: auto; }
-    .account { justify-content: space-between; padding: var(--sp-3) var(--gutter) 0; margin-top: var(--sp-2); border-top: 1px solid var(--cg-border); }
-    .hi { color: var(--cg-text-muted); }
-    .menu-backdrop { display: block; position: fixed; inset: 0; z-index: 40; border: 0; padding: 0; background: rgba(16, 24, 20, 0.45); cursor: pointer; }
+    .nav-links a, .nav-disabled { display: block; width: 100%; min-height: 0; padding: 10px 16px; color: #1a1f1c; font-size: inherit; font-weight: inherit; text-align: left; border-radius: 0; }
+    @media (hover: hover) { .nav-links a:hover { color: #1a1f1c; background: #f0f3f0; } }
+    .nav-links a.active { font-weight: 600; }
+    .nav-links a.active::after { display: none; }
+    .account { order: -1; padding: 8px 16px; border-bottom: 1px solid #e4e8e4; }
+    .hi { font-size: 0.85rem; color: #5a615e; }
+    .menu-backdrop { display: block; position: fixed; inset: 0; z-index: 40; border: 0; padding: 0; background: none; cursor: default; }
   }
   .spacer { flex: 1; }
-  @keyframes cg-drop { from { opacity: 0; transform: translateY(-8px); } }
 </style>

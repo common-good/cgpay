@@ -61,6 +61,16 @@ export default {
     expect(app.lastFetch.headers()['location'], `location "${url}"`).toBe(url.replace(/^php:/, phpBase() + '/'))
   },
 
+  /** The link with this id leads to this address ("php:x" is page x of the PHP site, "x" is page x of this site; a full URL as it is), in a new tab or not. */
+  async soLinkGoesTo(app: App, id: string, url: string, newTab = false) {
+    const el = app.page.getByTestId(id), at = `link "${id}" ${newTab ? 'opens' : 'goes to'} "${url}"`
+    await expect(el, at).toHaveAttribute('href', url.startsWith('php:') ? url.replace(/^php:/, phpBase() + '/') : /^(https?|mailto):/.test(url) ? url : '/' + url)
+    await (newTab ? expect(el, at).toHaveAttribute('target', '_blank') : expect(el, at).not.toHaveAttribute('target', '_blank'))
+  },
+
+  /** A phone-sized window, where the header's menu folds behind its button. */
+  async narrowScreen(app: App) { await app.page.setViewportSize({ width: 390, height: 800 }) },
+
   /** The browser holds this cookie with this value ("" means it holds none). */
   async soCookie(app: App, name: string, value: string) {
     const hit = (await app.page.context().cookies()).find(c => c.name === name)
