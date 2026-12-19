@@ -40,7 +40,7 @@ Directory map, auth flow details and stale-cookie troubleshooting: `docs/archite
 
 **No JWT:** endpoints authenticate with the SSO cookie. Use `requireUser(cookies)` (401 when signed out) or `currentUser(cookies)` (null when signed out) from `lib/server/auth.ts`.
 
-**Password hashes:** `users.pass` holds argon2id (with the settings in `password.ts`, the same as PHP's `PASS_ARGON`) or the older Drupal `$S$` kind, which PHP rehashes at the member's next good sign-in there. node verifies both and makes only argon2id. For any other format `checkPassword` returns false - intentional, fail-closed. Do not add other Drupal hash formats.
+**Password hashes:** `users.pass` holds argon2id (with the settings in `password.ts`, the same as PHP's `PASS_ARGON`) or the older Drupal `$S$` kind, which is rehashed at the member's next good sign-in (by PHP on its own pages, through PHP's `/cgpay/rehash` after a node sign-in, since node may not write `users`). node verifies both and makes only argon2id. For any other format `checkPassword` returns false - intentional, fail-closed. Do not add other Drupal hash formats.
 
 ## Working with the PHP side
 
