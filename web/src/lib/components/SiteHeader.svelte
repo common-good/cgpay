@@ -90,7 +90,7 @@
     .nav-links { flex-direction: column; gap: 0; }
     .nav-links a, .nav-disabled { display: block; width: 100%; min-height: 0; padding: 10px 16px; color: #1a1f1c; font-size: inherit; font-weight: inherit; text-align: left; border-radius: 0; }
     @media (hover: hover) { .nav-links a:hover { color: #1a1f1c; background: #f0f3f0; } }
-    .nav-links a.active { font-weight: 600; }
+    .nav-links a.active { color: #1a1f1c; font-weight: 600; }
     .nav-links a.active::after { display: none; }
     .account { order: -1; padding: 8px 16px; border-bottom: 1px solid #e4e8e4; }
     .hi { font-size: 0.85rem; color: #5a615e; }
