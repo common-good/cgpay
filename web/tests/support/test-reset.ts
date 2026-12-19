@@ -14,7 +14,7 @@ const IN = `BETWEEN ${uidOf('Abe')} AND ${uidOf('Ida')}`
 const DEMO_CTTY = -2 // the community the test accounts belong to (defs.inc)
 const OURS = `uid ${IN} OR uid=${DEMO_CTTY}`
 export const OWN: Record<string, string> = { users: OURS, u_photo: OURS, u_company: OURS, admins: OURS, u_relations: `main ${IN} OR other ${IN}` }
-const MORE = 'r_boxes sessions r_ips grants reset_codes app_tokens app_codes tx_disputes app_migrations device_trust'.split(' ') // all keyed by uid
+const MORE = 'r_boxes sessions r_ips grants reset_codes app_tokens app_codes tx_disputes app_migrations device_trust signin_codes'.split(' ') // all keyed by uid
 
 let copy: Record<string, Rows> | undefined
 
@@ -61,6 +61,7 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
   await q(`DELETE FROM changes WHERE \`table\`='users' AND rid ${IN}`) // what the accounts' updates logged
   await q(`DELETE FROM tx_timed WHERE \`from\` ${IN} OR \`to\` ${IN}`) // recurring gifts and payments a scenario set up (not in PHP's reset)
   await q(`DELETE FROM r_honors WHERE uid ${IN}`)
+  await q(`DELETE FROM flood WHERE event LIKE 'failed_login_attempt_%'`) // the test database only: failed sign-ins (by address, and by account from an address) would otherwise pile up across scenarios
 
   for (const [t, ts] of Object.entries(rows)) for (const { ...row } of ts) {
     if (t === 'admins') delete row.id // a counter only, and a row outside the test accounts may hold it by now
