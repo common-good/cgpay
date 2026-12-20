@@ -91,7 +91,7 @@ Scenario: Change account in the store app's profile menu opens the app's account
   And click "menu-accounts"
   Then on page "accounts"
 
-Rule: The header's menu goes to the member site's pages, behind a button on narrow screens
+Rule: The header's menu goes to the member site's pages, behind a button on narrow screens; only one of it and the profile menu is open at a time
 
 Scenario: A member sees the header's links
   Given signed in as "Bea"
@@ -119,6 +119,24 @@ Scenario: On a narrow screen the menu button opens the menu
   When click "btn-menu"
   And click "nav-history"
   Then on PHP page "history"
+
+Scenario: On a narrow screen opening the profile menu closes the menu
+  Given signed in as "Bea"
+  And narrow screen
+  And on page ""
+  When click "btn-menu"
+  And click "btn-acct-menu"
+  Then see "menu-feedback"
+  And see not "nav-history"
+
+Scenario: On a narrow screen opening the menu closes the profile menu
+  Given signed in as "Bea"
+  And narrow screen
+  And on page ""
+  When click "btn-acct-menu"
+  And click "btn-menu"
+  Then see "nav-history"
+  And see not "menu-feedback"
 
 Rule: The dashboard's quick actions and footer go to their pages; on narrow screens the profile menu holds the quick actions instead
 
