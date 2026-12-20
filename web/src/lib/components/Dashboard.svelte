@@ -16,15 +16,16 @@
   // link: the address of a member-site page ('' when there is none, which shows the link as unavailable).
   // onundo: undo a transaction the member confirmed (the page calls the server and shows the outcome); without it no undo icon shows.
   // clock: the time now in unix seconds, as the server counts it (default: the browser's clock corrected by the info answer's asOf).
+  // cardHref: where Print your card goes (in a new tab), when the account has a card to print.
   // ontransfer, oncancel: what the Transfer sheet does (see TransferSheet); without ontransfer, or without the bank info, the Transfer tile goes to transferHref.
   // offline, asOf: the data is as of asOf (a time of day), not now.
   type Props = {
     info: InfoResponse, notice?: Notice | null, ondismiss?: () => void, top?: Snippet,
-    payHref: string, receiveHref: string, transferHref: string, txOff?: boolean, link: (path: string) => string,
+    payHref: string, receiveHref: string, transferHref: string, txOff?: boolean, link: (path: string) => string, cardHref?: string,
     onundo?: (t: InfoTx) => Promise<void>, clock?: () => number,
     ontransfer?: (amount: number) => Promise<string>, oncancel?: (way: 'in' | 'out') => Promise<void>, offline?: boolean, asOf?: string
   }
-  let { info, notice = null, ondismiss, top, payHref, receiveHref, transferHref, txOff = false, link, onundo, clock, ontransfer, oncancel, offline = false, asOf = '' }: Props = $props()
+  let { info, notice = null, ondismiss, top, payHref, receiveHref, transferHref, txOff = false, link, cardHref, onundo, clock, ontransfer, oncancel, offline = false, asOf = '' }: Props = $props()
 
   let modal = $state<'pay' | 'receive' | 'transfer' | null>(null)
   let undoing = $state<InfoTx | null>(null), busy = $state(false)
@@ -122,20 +123,26 @@
       {/if}
     </section>
 
-    <aside class="card quick">
+    <aside class="card quick" data-testid="quick-actions">
       <h2 class="card-title">Quick Actions</h2>
       <ul class="list-rows">
+        {#if cardHref}
+          <li><a class="row-link" href={cardHref} target="_blank" rel="noopener" data-testid="quick-card">
+            <span class="icon-dot"><Icon name="download" size={18} /></span>
+            <span class="row-text"><span class="row-title">Print your card</span><span class="row-sub">Your Common Good card, to pay with</span></span>{@render chevron()}
+          </a></li>
+        {/if}
         {#if info.sponsored}
-          <li><a class="row-link" href="/grants">
+          <li><a class="row-link" href="/grants" data-testid="quick-grants">
             <span class="icon-dot"><Icon name="plus" size={18} /></span>
             <span class="row-text"><span class="row-title">Expected Grants</span><span class="row-sub">View reported grants or tell us about incoming funding</span></span>{@render chevron()}
           </a></li>
         {/if}
-        <li><a class="row-link" href={link('settings') || '#'} aria-disabled={!link('settings') || undefined}>
+        <li><a class="row-link" href={link('settings') || '#'} aria-disabled={!link('settings') || undefined} data-testid="quick-settings">
           <span class="icon-dot info"><Icon name="user" size={18} /></span>
           <span class="row-text"><span class="row-title">Profile & Settings</span><span class="row-sub">Update your account details</span></span>{@render chevron()}
         </a></li>
-        <li><a class="row-link" href={help}>
+        <li><a class="row-link" href={help} data-testid="quick-support">
           <span class="icon-dot info"><Icon name="help" size={18} /></span>
           <span class="row-text"><span class="row-title">Contact Support</span><span class="row-sub">Our team is here for you</span></span>{@render chevron()}
         </a></li>
@@ -146,14 +153,14 @@
 
 <footer class="footer">
   <ul class="footer-links">
-    <li><a href={link('community/donate') || '#'}>Donate</a></li>
-    <li><a href={link('community/invite') || '#'}>Invite Someone</a></li>
-    <li><a href={link('signup-co/relate=1') || '#'}>Open a Company Account</a></li>
-    <li><a href={link('prejoin') || '#'}>Make Joint Account</a></li>
-    <li><a href="https://commongood.earth/about-us" target="_blank" rel="noopener">About Us</a></li>
-    <li><a href={link('community/agreement') || '#'}>The Agreement</a></li>
-    <li><a href="https://commongood.earth/about-us/privacy-and-security" target="_blank" rel="noopener">Security</a></li>
-    <li><a href={help}>Help</a></li>
+    <li><a data-testid="foot-donate" href={link('community/donate') || '#'}>Donate</a></li>
+    <li><a data-testid="foot-invite" href={link('community/invite') || '#'}>Invite Someone</a></li>
+    <li><a data-testid="foot-company" href={link('signup-co/relate=1') || '#'}>Open a Company Account</a></li>
+    <li><a data-testid="foot-joint" href={link('prejoin') || '#'}>Make Joint Account</a></li>
+    <li><a data-testid="foot-about" href="https://commongood.earth/about-us" target="_blank" rel="noopener">About Us</a></li>
+    <li><a data-testid="foot-agreement" href={link('community/agreement') || '#'}>The Agreement</a></li>
+    <li><a data-testid="foot-security" href="https://commongood.earth/about-us/privacy-and-security" target="_blank" rel="noopener">Security</a></li>
+    <li><a data-testid="foot-help" href={help}>Help</a></li>
   </ul>
   <p class="copyright">copyright &copy; {new Date().getFullYear()} Common Good&reg;, a nonprofit organization</p>
 </footer>
@@ -199,6 +206,7 @@
   .notice-close { border: 0; background: none; color: inherit; cursor: pointer; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin: -12px -12px -12px 0; }
 
   .layout { display: grid; gap: var(--sp-4); align-items: start; }
+  @media (max-width: 799px) { .quick { display: none; } } /* where the header's menu button shows, the account menu holds the quick actions */
   @media (min-width: 960px) {
     .layout { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); grid-template-areas: "bal quick" "recent recent"; gap: var(--sp-5); }
     .balance { grid-area: bal; }
