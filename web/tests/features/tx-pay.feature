@@ -177,15 +177,41 @@ Scenario: A company charges a member, and For starts as the first thing it sells
   | Dee   | Cit   | 25     | groceries |
   And count "txs" is 0
 
-Rule: The form is node's for members; an account whose payments need a category gets the member site's page
+Rule: An account whose transactions get a category chooses one; a sponsored account chooses when it pays
 
-Scenario: A sponsored account's payment goes to the member site's page
+Scenario: A sponsored account pays with a category
   Given signed in as "Flo"
   And acting as "Gis"
-  When on page "tx/pay"
-  Then on PHP page "tx/pay"
+  And on page "tx/pay"
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And select "input-cat": "Payroll"
+  And input:
+  | input-amount | input-description |
+  | 30           | wages             |
+  And click "btn-submit"
+  And click "btn-yes"
+  Then on page ""
+  And these "txs" rows:
+  | uid1 | uid2 | amt | for1  | cat1 |
+  | Gis  | Dee  | 30  | wages | 9100 |
 
-Scenario: Signed out, the form asks to sign in
+Scenario: A sponsored account's payment waits for a category
+  Given signed in as "Flo"
+  And acting as "Gis"
+  And on page "tx/pay"
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And input:
+  | input-amount | input-description |
+  | 30           | wages             |
+  And click "btn-submit"
+  Then see not "btn-yes"
+  And count "txs" is 0
+
+Rule: Signed out, the form asks to sign in
+
+Scenario: A member who is signed out opens the form
   When on page "tx/pay"
   Then on page "login"
 

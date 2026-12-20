@@ -4,4 +4,4 @@
   let { data } = $props()
 </script>
 
-{#key data.intent}<PayForm intent={data.intent} isell={data.isell} nonmemberOk={data.nonmemberOk} />{/key}
+{#key data.intent}<PayForm intent={data.intent} isell={data.isell} nonmemberOk={data.nonmemberOk} cats={data.cats} />{/key}
