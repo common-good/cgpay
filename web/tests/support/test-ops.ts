@@ -1,7 +1,7 @@
 import { uidOf } from './accounts'
 import { uidRegion, mainQid, R_REGION_MAX } from '../../src/lib/server/acct-ids'
 import { BITS, RISKS, STEPS, REL_FLAGS, DATA_FLDS, SECURE_FLDS, VSECURE_FLDS, stepNum } from '../../src/lib/cg-defs'
-import { decry, CRYPT_FLAG } from '../../src/lib/server/cry'
+import { cry, decry, CRYPT_FLAG } from '../../src/lib/server/cry'
 import { serialize, unserialize, type PhpVal } from '../../src/lib/server/phpser'
 import { setVar, phpTx, firstUnused, type Q } from './test-reset'
 import { updateAcct } from '../../src/lib/server/acct-data'
@@ -23,12 +23,12 @@ const WHERES: Record<string, string> = {
   app_tokens: `uid ${IN} ORDER BY id`, app_migrations: `uid ${IN} ORDER BY id`, users: `uid ${IN} ORDER BY uid`, txs2: `payee ${IN} ORDER BY txid`, tx_disputes: `uid ${IN} ORDER BY id`,
   changes: `\`table\`='users' AND rid ${IN} ORDER BY id`,
   u_company: `uid ${OURS} ORDER BY uid`, u_relations: `(main ${OURS} OR other ${OURS}) ORDER BY reid`, u_photo: `uid ${OURS} ORDER BY uid`,
-  tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`
+  tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`, r_invites: `inviter ${IN} ORDER BY id`
 }
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
   txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,jid,city,state,zip,latitude,longitude,risks,email,phone,secure,vsecure', // decrypted below
   u_relations: 'main,other,permission,otherNum,flags', u_photo: "uid, (photo IS NOT NULL AND photo<>'') AS hasPhoto, (thumb IS NOT NULL AND thumb<>'') AS hasThumb",
-  tx_timed: 'action,`from`,`to`,amount,period,purpose,flags', r_honors: 'uid,honor,honored'
+  tx_timed: 'action,`from`,`to`,amount,period,purpose,flags', r_honors: 'uid,honor,honored', r_invites: 'inviter,invitee,code,invited'
 }
 
 const names = (bits: unknown, list: readonly string[], num = (k: string) => list.indexOf(k)) => list.filter(k => (BigInt(String(bits ?? 0)) >> BigInt(num(k)) & 1n) === 1n)
@@ -85,6 +85,14 @@ export async function signups(q: Q): Promise<Rows> {
 }
 const php = (v: unknown) => { try { return (v ? unserialize(v as string) : {}) as Record<string, unknown> } catch { return {} } }
 const hasCo = (flags: unknown) => names(flags, BITS).includes('co')
+
+/** Invitations by test accounts as PHP's invite form makes them: inviter, email, code, and invited (default now). */
+export async function insertInvites(q: Q, rs: Rows) {
+  for (const r of rs) {
+    if (!inRange(r.inviter) || !r.email || !r.code) throw new Error(`test op insert r_invites: bad row ${JSON.stringify(r)}`)
+    await q('INSERT INTO r_invites SET ?', [{ inviter: r.inviter, code: r.code, email: cry('P', String(r.email).toLowerCase()), invited: r.invited ?? Math.floor(Date.now() / 1000), zip: r.zip ?? '' }])
+  }
+}
 
 /** The passcode PHP emailed for a store app sign-in, from the sign-in's MFA handle (PHP's u\cryRay: P-encrypted JSON without its flag). */
 export function passcode(handle: string): string {

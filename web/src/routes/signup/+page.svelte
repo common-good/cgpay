@@ -21,6 +21,8 @@
   let email = $state('')
   let phone = $state('')
   let zip = $state('')
+  let source = $state('')
+  let invitationCode = '' // from an invitation's link (?code=): PHP links the account to its inviter
   let outsideUS = $state(false)
   // Country stub: 1228 is PHP's US_COUNTRY_ID. Non-US gets expanded later; for
   // now the "Not in the US?" link just reveals a message that non-US isn't
@@ -34,6 +36,7 @@
   let coName = $state('')
 
   onMount(() => {
+    invitationCode = new URLSearchParams(location.search).get('code') ?? ''
     const h = new URLSearchParams(location.hash.slice(1))
     let kept = { co: h.get('co') ?? '', coName: h.get('coName') ?? '' }
     try { // blocked storage throws; the answers in the address still count for this visit
@@ -93,7 +96,7 @@
       const res = await fetch('/api/signup', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...input, captchaToken, ...(co ? { co } : {}) })
+        body: JSON.stringify({ ...input, captchaToken, ...(co ? { co } : {}), ...(source.trim() ? { source: source.trim() } : {}), ...(invitationCode ? { invitationCode } : {}) })
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -207,6 +210,10 @@
         {/if}
       </div>
 
+      <div class="field">
+        <label for="source">Referred by <span class="muted">(optional)</span></label>
+        <input id="source" data-testid="source" type="text" bind:value={source} maxlength="255" placeholder="A person, company, website, flyer..." />
+      </div>
 
       <div class="turnstile" bind:this={turnstileEl}>
         <div class="cf-turnstile" data-sitekey={turnstileSitekey} data-size="flexible"></div>

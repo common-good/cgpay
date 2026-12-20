@@ -61,6 +61,7 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
   await q(`DELETE FROM changes WHERE \`table\`='users' AND rid ${IN}`) // what the accounts' updates logged
   await q(`DELETE FROM tx_timed WHERE \`from\` ${IN} OR \`to\` ${IN}`) // recurring gifts and payments a scenario set up (not in PHP's reset)
   await q(`DELETE FROM r_honors WHERE uid ${IN}`)
+  await q(`DELETE FROM r_invites WHERE inviter ${IN}`)
 
   for (const [t, ts] of Object.entries(rows)) for (const { ...row } of ts) {
     if (t === 'admins') delete row.id // a counter only, and a row outside the test accounts may hold it by now
