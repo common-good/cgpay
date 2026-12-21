@@ -52,6 +52,7 @@
   // In the store app, changing account, settings and signing out belong to the app's own screens (they work offline and keep the app's token in step).
   const acctItems = $derived<Item[]>(app ? [
     { id: 'accounts', label: 'Change account', href: appUrl({ screen: 'accounts' }, env.PUBLIC_APP_URL) },
+    { id: 'card', label: 'Print your card', href: '/card' }, // in this page, not a new tab: the app's WebView would open that outside the app, signed out
     { id: 'settings', label: 'Device Settings', href: appUrl({ screen: 'settings' }, env.PUBLIC_APP_URL) },
     { id: 'feedback', label: 'Feedback', href: '/feedback' },
     { id: 'signout', label: 'Sign out', href: appUrl({ screen: 'signout' }, env.PUBLIC_APP_URL) }
@@ -74,7 +75,6 @@
 
   const navLinks = $derived<NavLink[]>(data.user ? [
     ...data.user.menu.map(label => ({ label, href: label === 'Dashboard' && menuHref(label) ? '/' : menuHref(label), active: label === activeLabel })),
-    ...(app ? [{ label: 'Scan', href: appUrl({ screen: 'home', acct: data.user.uid }, env.PUBLIC_APP_URL), testid: 'nav-app' }] : []),
     ...(data.user.sponsored ? [{ label: 'Grants', href: '/grants', active: activeLabel === 'Grants' }] : [])
   ] : [])
 

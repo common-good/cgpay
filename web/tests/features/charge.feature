@@ -319,7 +319,7 @@ Scenario: A company charges an individual, then undoes the charge after it was s
   And click "btn-done"
   Then count "txs" is 1
 
-  When click "nav-app"
+  When store app opens its home
   And click "btn-undo"
   And click "btn-undo-go"
   Then see "notice-info"
@@ -336,7 +336,7 @@ Scenario: After 15 minutes the app no longer offers to undo
   | 12.34        | food!             |
   And click "btn-submit"
   And click "btn-done"
-  And click "nav-app"
+  And store app opens its home
   Then see "btn-undo"
 
   When wait 960 seconds

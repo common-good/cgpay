@@ -264,7 +264,7 @@ Scenario: A member cancels signing out
   And acting as "Cit"
   And in the store app
   And camera shows "Dee"
-  When click "nav-app"
+  When store app opens its home
   Then text "hi": "Hi, Citre"
 
   When network off
@@ -290,7 +290,7 @@ Scenario: A member signs out anyway and the waiting transactions are dropped
   And acting as "Cit"
   And in the store app
   And camera shows "Dee"
-  When click "nav-app"
+  When store app opens its home
   Then text "hi": "Hi, Citre"
 
   When network off
@@ -321,7 +321,7 @@ Scenario: The home's Dashboard menu item opens the live site as the member
   And click "btn-signin"
   Then on page ""
 
-  When click "nav-app"
+  When store app opens its home
   Then on page "home"
 
   When click "nav-dashboard"

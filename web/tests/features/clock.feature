@@ -11,12 +11,12 @@ Scenario: A phone whose clock is 2 hours slow
   Given signed in as "Bea"
   And in the store app
   And phone clock is 2 hours slow
-  When click "nav-app"
+  When store app opens its home
   Then see "clock-notice"
 
 Scenario: A phone whose clock is right
   Given signed in as "Bea"
   And in the store app
-  When click "nav-app"
+  When store app opens its home
   Then on page "home"
   And see not "clock-notice"

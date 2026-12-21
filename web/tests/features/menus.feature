@@ -83,6 +83,18 @@ Scenario: Device Settings in the store app's profile menu opens the app's settin
   And click "menu-settings"
   Then on page "settings"
 
+Scenario: The store app's profile menu has the website's items, with Device Settings, and the header has no Scan item
+  Given signed in as "Bea"
+  And on page ""
+  And in the store app
+  When click "btn-acct-menu"
+  Then link "menu-card" goes to "card"
+  And link "menu-feedback" goes to "feedback"
+  And see "menu-accounts"
+  And see "menu-settings"
+  And see "menu-signout"
+  And see not "nav-app"
+
 Scenario: Change account in the store app's profile menu opens the app's accounts screen
   Given signed in as "Bea"
   And on page ""
