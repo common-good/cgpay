@@ -218,6 +218,10 @@ Scenario: An admin who may record transactions with non-members has a link to pa
   When on page "tx/pay"
   Then link "php-tx" goes to "php:tx/pay/nonmember=1"
 
+  When click "php-tx"
+  Then see not "Who:"
+  And see "Full Name:"
+
 Scenario: An admin who may record transactions with non-members has a link to charge one
   Given these "admins" rows:
   | uid | can         |
