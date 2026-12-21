@@ -4,13 +4,13 @@
   import Sheet from '$lib/components/Sheet.svelte'
   import DescPicker, { descChoices } from '$lib/components/DescPicker.svelte'
   import { phpUrl } from '$lib/utils'
-  import type { Intent, PayResult, WhoChoice, WhoResult } from '$lib/pay'
+  import type { Cat, Found, Intent, PayResult, WhoChoice, WhoResult } from '$lib/pay'
 
   // The Pay or Charge form; the page makes a new one when the intent changes.
-  let { intent, isell, nonmemberOk }: { intent: Intent, isell: string[], nonmemberOk: boolean } = $props()
+  let { intent, isell, nonmemberOk, cats }: { intent: Intent, isell: string[], nonmemberOk: boolean, cats: Cat[] } = $props()
   const paying = untrack(() => intent) === 'pay', word = paying ? 'Pay' : 'Charge'
   let q = $state(''), who = $state<{ uid: number, name: string } | null>(null), selling = $state<string[]>([])
-  let amount = $state(''), isGift = $state(false), isLoan = $state(false)
+  let amount = $state(''), isGift = $state(false), isLoan = $state(false), cat = $state('')
   let later = $state(false), repeat = $state(false), start = $state(''), periods = $state(1), period = $state('month'), end = $state('')
   let suggestions = $state<WhoChoice[]>([]), which = $state<WhoChoice[] | null>(null), asking = $state(false)
   let err = $state(''), busy = $state(false)
@@ -44,15 +44,18 @@
     }, 200)
   }
 
-  // Take the account PHP found: its name, and (paying) its list of descriptions, the first filling For unless the member typed one.
-  function take(r: { uid: number, name: string, selling: string[] }) {
+  // Take the account PHP found: its name, and (paying) its list of descriptions, the first filling For unless the member typed one;
+  // where a category is needed, PHP's suggested description and category fill whatever is still empty.
+  function take(r: Found) {
     who = { uid: r.uid, name: r.name }; q = r.name; suggestions = []; which = null; selling = r.selling
     if (paying && (!purpose || purpose === auto)) purpose = auto = choices[0] ?? ''
+    if (r.purpose && !purpose) purpose = r.purpose
+    if (r.cat && !cat && cats.some(c => c.id === r.cat)) cat = String(r.cat)
   }
 
   // Find the account by what was typed or picked; false (and the reason shown, or the choice offered) when it is not settled yet.
   async function find(body: object): Promise<boolean> {
-    const r = await post<WhoResult>('who', { intent: intent, ...body })
+    const r = await post<WhoResult>('who', { intent: intent, purpose, ...body })
     if (!r.ok) { err = r.message; return false }
     if ('which' in r) { which = r.which; return false }
     take(r); return true
@@ -63,6 +66,7 @@
   function ask() {
     if (!(amt() > 0)) { err = 'The amount must be a positive number.'; return }
     if (isGift && isLoan) { err = 'A payment cannot be both a gift and a loan.'; return }
+    if (cats.length && !cat) { err = 'Choose a category.'; return }
     if (isLoan && when) { err = 'A loan cannot be delayed or repeated.'; return }
     if (later && !start) { err = 'Choose a date, or today for now.'; return }
     if (repeat && !(periods >= 1)) { err = 'Repeat every 1 or more.'; return }
@@ -78,7 +82,7 @@
   async function send() {
     asking = false; busy = true
     const r = await post<PayResult>('pay', { intent: intent, uid: who!.uid, amount: String(amt()), purpose, isGift: paying && isGift, isLoan: paying && isLoan,
-      start: later ? start : '', ...(repeat ? { periods, period, end } : {}) })
+      cat: cat ? Number(cat) : 0, start: later ? start : '', ...(repeat ? { periods, period, end } : {}) })
     busy = false
     if (!r.ok) { err = r.message; return }
     const text = [...('notes' in r ? r.notes ?? [] : []), r.message].join(' ')
@@ -109,6 +113,15 @@
       <label for="description">For</label>
       <DescPicker {choices} bind:value={purpose} />
     </div>
+    {#if cats.length}
+      <div class="field">
+        <label for="cat">Category</label>
+        <select id="cat" data-testid="input-cat" bind:value={cat} required>
+          <option value="">--- What budget category? ---</option>
+          {#each cats as c (c.id)}<option value={String(c.id)}>{c.name}</option>{/each}
+        </select>
+      </div>
+    {/if}
     {#if paying}
       <label class="check"><input type="checkbox" data-testid="isGift" bind:checked={isGift} /> This is a donation</label>
       <label class="check"><input type="checkbox" data-testid="isLoan" bind:checked={isLoan} /> This is a short-term loan</label>
