@@ -23,6 +23,7 @@
   let zip = $state('')
   let source = $state('')
   let invitationCode = '' // from an invitation's link (?code=): PHP links the account to its inviter
+  let joint = $state(false) // ?joint=1: a signed-in member opens an account for a partner, joined to theirs
   let outsideUS = $state(false)
   // Country stub: 1228 is PHP's US_COUNTRY_ID. Non-US gets expanded later; for
   // now the "Not in the US?" link just reveals a message that non-US isn't
@@ -36,7 +37,9 @@
   let coName = $state('')
 
   onMount(() => {
-    invitationCode = new URLSearchParams(location.search).get('code') ?? ''
+    const q = new URLSearchParams(location.search)
+    invitationCode = q.get('code') ?? ''
+    joint = q.get('joint') === '1'
     const h = new URLSearchParams(location.hash.slice(1))
     let kept = { co: h.get('co') ?? '', coName: h.get('coName') ?? '' }
     try { // blocked storage throws; the answers in the address still count for this visit
@@ -96,15 +99,16 @@
       const res = await fetch('/api/signup', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...input, captchaToken, ...(co ? { co } : {}), ...(source.trim() ? { source: source.trim() } : {}), ...(invitationCode ? { invitationCode } : {}) })
+        body: JSON.stringify({ ...input, captchaToken, ...(co ? { co } : {}), ...(source.trim() ? { source: source.trim() } : {}), ...(invitationCode ? { invitationCode } : {}), ...(joint ? { joint } : {}) })
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
         const phpErrors = (body?.errors && typeof body.errors === 'object') ? body.errors as Record<string, string> : {}
-        // Captcha errors aren't a field in the form - surface them as the submit error.
-        if (phpErrors.captcha) {
-          submitError = phpErrors.captcha
+        // Captcha and form errors aren't a field in the form - surface them as the submit error.
+        if (phpErrors.captcha || phpErrors.form) {
+          submitError = phpErrors.captcha ?? phpErrors.form
           delete phpErrors.captcha
+          delete phpErrors.form
         } else {
           submitError = body?.message ?? `Sign up failed (${res.status}). Try again.`
         }
@@ -132,8 +136,13 @@
   <div class="auth-card" role="region" aria-labelledby="signup-h1">
     <div class="auth-head">
     <p class="auth-eyebrow">Join Common Good - it takes about 2 minutes</p>
-    <h1 id="signup-h1">Create your account</h1>
-    <p>Already have an account? <a class="link" href="/login">Sign in</a></p>
+    {#if joint}
+      <h1 id="signup-h1">Create a joint account</h1>
+      <p data-testid="joint-notice">From here on, "you" means the person for whom you are creating a new account, which will be joined to yours.</p>
+    {:else}
+      <h1 id="signup-h1">Create your account</h1>
+      <p>Already have an account? <a class="link" href="/login">Sign in</a></p>
+    {/if}
     </div>
 
     {#if coName}
