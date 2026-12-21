@@ -189,7 +189,7 @@
       <div class="field">
         <div class="label-row">
           <label for="zip">ZIP code</label>
-          <button type="button" class="link-button" onclick={() => (outsideUS = !outsideUS)} aria-expanded={outsideUS} aria-controls="non-us">
+          <button type="button" class="link-button" data-testid="not-us" onclick={() => (outsideUS = !outsideUS)} aria-expanded={outsideUS} aria-controls="non-us">
             {outsideUS ? 'I am in the US' : 'Not in the US?'}
           </button>
         </div>
@@ -206,7 +206,7 @@
         />
         {#if fieldErrors.zip}<span class="field-err" role="alert">{fieldErrors.zip}</span>{/if}
         {#if outsideUS}
-          <p class="alert alert-warn" id="non-us">Non-US sign-up isn't supported in this flow yet. Please use the <a class="link" href="/login">classic sign-up on the member site</a>.</p>
+          <p class="alert alert-warn" id="non-us">Accounts outside the US are not supported yet. Please write to <a class="link" href="mailto:support@commongood.earth">support@commongood.earth</a> and we will let you know when they are.</p>
         {/if}
       </div>
 

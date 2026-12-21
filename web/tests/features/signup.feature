@@ -17,6 +17,12 @@ Scenario: A visitor sees the sign-up fields
   And see "source"
   And see "btn-signup"
 
+Scenario: A visitor outside the US is sent to support
+  When on page "signup"
+  And click "not-us"
+  Then see "Accounts outside the US are not supported yet."
+  And see "support@commongood.earth"
+
 Rule: Validation stops a submit with missing or malformed fields
 
 Scenario: Empty submit shows a field error on every required field
