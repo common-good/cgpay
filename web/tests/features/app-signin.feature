@@ -651,7 +651,36 @@ Scenario: The dashboard's Pay and Charge open the app's screens with the intent 
   When in the store app
   Then pay and charge go to "bundled screens"
 
-Rule: When the live site acts for another account than the app does, the app says so and asks: go on with its own account, change account, or cancel
+Rule: When the live site acts for another account than the app does, the app changes to it
+
+Scenario: A member acting for herself on the live site taps Pay while the app acts for Citre
+  Given signed in as "Bea"
+  And in the store app
+  And store app acts as "Cit"
+  When click "btn-pay"
+  Then on page "tx-start"
+  And see not "acct-warning"
+
+  When click "btn-back"
+  Then on page "home"
+  And text "hi": "Hi, Bea Two"
+
+Rule: When a lock stands in the way (the account lock, or a cash register's), the app does not change by itself but asks: go on with its own account, change account, or cancel
+
+Scenario: A member acting for herself on the live site taps Pay while the app acts for Citre, with the account lock on
+  Given signed in as "Bea"
+  And in the store app
+  And store app acts as "Cit"
+  And store app opens its home
+  And click "btn-acct-menu"
+  And click "menu-settings"
+  And click "set-lockAccount"
+  And on page ""
+  When click "btn-pay"
+  Then see "acct-warning"
+
+  When click "btn-acct-switch"
+  Then on page "unlock"
 
 Scenario: A member acting for Citre on the live site taps Pay while the app acts for the member, and goes on
   Given signed in as "Bea"

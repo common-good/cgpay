@@ -37,7 +37,7 @@
 
   // The bundled screens of the store app. The live dashboard opens them with #intent=pay|charge, or with #screen=accounts, settings or signout
   // (its account menu); #screen=home opens the app's own home. Never with credentials, which come only from the app's store (fetched with its token).
-  // With intent it adds &acct=uid, the account the live site acts for, so the app can warn when it would act for another.
+  // With intent it adds &acct=uid, the account the live site acts for, so the app can act for it too (see follow).
   // Opened with nothing (the app starting), they go on to the live dashboard when it can be reached.
   const cold = !location.hash
   const hash = new URLSearchParams(location.hash.slice(1))
@@ -147,7 +147,7 @@
     if (hasToken) { if (!device) await check(); else if (cold) check() }
     if (screen === 'signin') return
     acct = await current()
-    if (sent && acct && acct.uid !== sent) { otherA = (await member())?.accounts.find(a => a.uid === sent); otherAcct = otherA?.name || 'another account' }
+    if (sent && acct && acct.uid !== sent && !await follow(sent)) otherAcct = otherA?.name || 'another account'
     const want = hash.get('screen')
     queued = await waiting()
     if (await settle()) { // a cash register opens to Charge, locked again (unless a manager's unlock is still on, coming back from the live site)
@@ -161,6 +161,17 @@
     await sending // a refusal is shown here before the app goes on to the live site
     if (refused.length || !(cold && hasToken && await goLive())) screen = 'home'
   })
+
+  /**
+   * Act for the account the live site acts for (uid), so the member pays from the account they saw there. False (then the app asks, see acctWarning)
+   * when this phone does not have it, the account lock is on, or either account is a cash register here: a switch would leave its lock, or lock the phone to it.
+   */
+  async function follow(uid: number) {
+    otherA = (await member())?.accounts.find(a => a.uid === uid)
+    if (!otherA?.device || (await settings()).lockAccount || await isRegister(acct) || await isRegister(otherA)) return false
+    await choose(otherA); acct = await current(); device = acct?.device ?? null
+    return true
+  }
 
   /** Open a live page (the dashboard, by default) signed in as the chosen account, if it can be reached; false if not. */
   async function goLive(to?: string) {
