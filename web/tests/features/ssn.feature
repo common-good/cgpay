@@ -34,14 +34,17 @@ Scenario: A member corrects the name and SSN the IRS could not match
   | uid | legalName   | step_ssn | stepsLeft | irsCode | ssnOff |
   | Eli | Eli Five Jr | 1        | contact   | 0       | 0      |
 
-Rule: Typing the same SSN again marks it as possibly wrong, as on the PHP page
+Rule: Typing the same SSN again marks it as possibly wrong, as on the PHP page (node can compare only before activation: then the SSN is V-encrypted)
 
 Scenario: A member confirms the SSN by typing the same one again
   Given the IRS is down
   And signed in as "Dee"
   And these "users" rows:
-  | uid | steps | task   | stepsLeft | federalId | activated | ssnData |
-  | Dee | 0     | person | ssn       | 123456789 | 0         |         |
+  | uid | activated |
+  | Dee | 0         |
+  And these "users" rows:
+  | uid | steps | task   | stepsLeft | federalId | ssnData |
+  | Dee | 0     | person | ssn       | 123456789 |         |
   When on page "settings/ssn"
   Then see "Confirm your SSN"
 
@@ -56,8 +59,11 @@ Scenario: A member types a different SSN when asked to confirm it
   Given the IRS is down
   And signed in as "Dee"
   And these "users" rows:
-  | uid | steps | task   | stepsLeft | federalId | activated | ssnData |
-  | Dee | 0     | person | ssn       | 123456789 | 0         |         |
+  | uid | activated |
+  | Dee | 0         |
+  And these "users" rows:
+  | uid | steps | task   | stepsLeft | federalId | ssnData |
+  | Dee | 0     | person | ssn       | 123456789 |         |
   When on page "settings/ssn"
   And input "federalId": "123-45-6780"
   And click "btn-save"
@@ -71,8 +77,11 @@ Scenario: A member confirms the birth date by typing the same one again
   Given the IRS is down
   And signed in as "Dee"
   And these "users" rows:
-  | uid | steps | task   | stepsLeft | dob       | activated | ssnError      |
-  | Dee | 0     | person | ssn       | 636526800 | 0         | bad birthdate |
+  | uid | activated |
+  | Dee | 0         |
+  And these "users" rows:
+  | uid | steps | task   | stepsLeft | dob       | ssnError      |
+  | Dee | 0     | person | ssn       | 636526800 | bad birthdate |
   When on page "settings/ssn"
   Then see "Confirm your birth date"
 
