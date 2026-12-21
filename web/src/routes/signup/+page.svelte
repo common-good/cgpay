@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { goto, replaceState } from '$app/navigation'
+  import { page } from '$app/state'
   import { env } from '$env/dynamic/public'
   import {
     validateFullName, validateEmail, validatePhone, validateZip,
@@ -23,7 +24,7 @@
   let zip = $state('')
   let source = $state('')
   let invitationCode = '' // from an invitation's link (?code=): PHP links the account to its inviter
-  let joint = $state(false) // ?joint=1: a signed-in member opens an account for a partner, joined to theirs
+  const joint = $derived(page.url.searchParams.get('joint') === '1') // a signed-in member opens an account for a partner, joined to theirs
   let outsideUS = $state(false)
   // Country stub: 1228 is PHP's US_COUNTRY_ID. Non-US gets expanded later; for
   // now the "Not in the US?" link just reveals a message that non-US isn't
@@ -37,9 +38,7 @@
   let coName = $state('')
 
   onMount(() => {
-    const q = new URLSearchParams(location.search)
-    invitationCode = q.get('code') ?? ''
-    joint = q.get('joint') === '1'
+    invitationCode = page.url.searchParams.get('code') ?? ''
     const h = new URLSearchParams(location.hash.slice(1))
     let kept = { co: h.get('co') ?? '', coName: h.get('coName') ?? '' }
     try { // blocked storage throws; the answers in the address still count for this visit
