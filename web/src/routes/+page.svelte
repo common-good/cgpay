@@ -43,7 +43,7 @@
     const pwaBase = data.cgpayPwaUrl.replace(/\/+$/, '')
     return hasCamera && pwaBase
       ? `${pwaBase}/handoff#intent=${intent}`
-      : phpUrl(`tx/${intent}`)
+      : `/tx/${intent}`
   }
 
   /**
@@ -125,8 +125,8 @@
   }
 
   // The Transfer sheet: a request that is in shows a notice and the new pending amount; a refusal stays in the sheet.
-  async function transfer(amount: number) {
-    const r = await post('transfer', { amount })
+  async function transfer(amount: number, cat?: number) {
+    const r = await post('transfer', { amount, cat })
     if (!r.ok) return r.message || 'That transfer is not possible.'
     message = { kind: 'info', text: transferNotice(amount) }
     await loadInfo(true)
@@ -167,7 +167,7 @@
     </main>
   {:else if info}
     <Dashboard {info} top={data.setup ? setupCard : data.askPhoto ? photoCard : undefined} cardHref={data.card ? '/card' : undefined} notice={message} ondismiss={() => message = null} {link}
-      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} txOff={!phpBase && !(hasCamera && data.cgpayPwaUrl)} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
+      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
   {/if}
 </div>
 

@@ -72,6 +72,21 @@ Scenario: A member changes name and email with the password
   | rid | field    | oldValue | newValue    | changedBy |
   | Bea | fullName | Bea Two  | Bea Twofold | Bea       |
 
+Scenario: A member whose password is argon2id changes the email address with it
+  Given these "users" rows:
+  | uid | argonPass |
+  | Bea | k         |
+  And signed in as "Bea"
+  When on page "settings/contact"
+  And input:
+  | email               | pass |
+  | bea.new@example.com | k    |
+  And click "btn-save"
+  Then on page ""
+  And these "users" rows:
+  | uid | email               |
+  | Bea | bea.new@example.com |
+
 Scenario: A company manager changes the company's city
   Given signed in as "Bea"
   And acting as "Cit"

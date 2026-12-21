@@ -7,6 +7,7 @@
   import { shrink } from './lib/photo'
   import AmountPad from './AmountPad.svelte'
   import Tip from './Tip.svelte'
+  import DescPicker, { descChoices } from '$lib/components/DescPicker.svelte'
 
   // self: a self-serve cash register, where the customer scanned their own card and pays: no profile to check, no summary to undo from.
   // tips: the company offers the customer a tip after each charge (its Tips setting), from a Tip button on the summary.
@@ -114,7 +115,7 @@
         return
       }
       if (!paying && who.limit <= 0) throw new Error('This account has no remaining funds, so a transaction is not possible at this time.')
-      choices = (who[paying ? 'selling' : 'isell'] ?? []).filter(Boolean)
+      choices = descChoices(paying, who.selling, who.isell)
       description = choices[0] ?? ''
       if (!paying) {
         const b = await idPhoto(device, card)
@@ -163,13 +164,9 @@
     <form onsubmit={submit}>
       <AmountPad bind:cents off={!!dialog} />
       <label for="description">Description</label>
-      <input id="description" data-testid="input-description" type="text" placeholder="e.g. lunch, rent, supplies, loan, etc." bind:value={description} required />
-      {#if !self}<label class="check"><input type="checkbox" data-testid="cash" bind:checked={cash} onchange={() => [before, description] = cash ? [description, 'cash'] : ['', before]} /> {paying ? 'Pay the customer for cash they give you' : 'Charge the customer for cash you give them'}</label>{/if}
-      {#if choices.length > 1}
-        <div class="choices" data-testid="desc-choices">
-          {#each choices as d, i}<button type="button" class="plain" class:on={d === description} data-testid="desc-{i + 1}" onclick={() => description = d}>{d}</button>{/each}
-        </div>
-      {/if}
+      <DescPicker {choices} bind:value={description}>
+        {#if !self}<label class="check"><input type="checkbox" data-testid="cash" bind:checked={cash} onchange={() => [before, description] = cash ? [description, 'cash'] : ['', before]} /> {paying ? 'Pay the customer for cash they give you' : 'Charge the customer for cash you give them'}</label>{/if}
+      </DescPicker>
       <button data-testid="btn-submit" type="submit">{word}</button>
     </form>
   {/if}
@@ -188,12 +185,9 @@
   h1, h2, p, section[data-testid] { text-align: center; }
   img { width: 120px; }
   form { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
-  input { font: inherit; padding: 12px; border: 1px solid #9aa39d; border-radius: 8px; }
+  input, form :global(#description) { font: inherit; padding: 12px; border: 1px solid #9aa39d; border-radius: 8px; }
   button.plain { background: none; border: 1px solid #1e7a3a; color: #1e7a3a; }
-  .choices { display: flex; flex-wrap: wrap; gap: 8px; }
   .check { display: flex; align-items: center; gap: 8px; }
-  .choices button { padding: 8px 12px; }
-  .choices button.on { background: #1e7a3a; color: #fff; }
   .note { font-size: 0.8rem; border-top: 1px dashed; padding-top: 8px; }
   .back { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.3); }
   .dialog { position: fixed; left: 16px; right: 16px; top: 30%; max-width: 440px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
