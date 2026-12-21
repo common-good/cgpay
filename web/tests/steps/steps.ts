@@ -68,6 +68,7 @@ Then('app keeps {int} refused', async ({ app }, n: number) => t.soAppKeepsRefuse
 Then('checked {string}', async ({ app }, id: string) => t.soChecked(app, id))
 Then('cookie {string} is {string}', async ({ app }, name: string, value: string) => t.soCookie(app, name, value))
 Then('count {string} is {int}', async ({ app }, name: string, n: number) => t.soCount(app, name, n))
+Then('disabled {string}', async ({ app }, id: string) => t.soDisabled(app, id))
 Then('error {string}', async ({ app }, message: string) => t.soError(app, message))
 Then('focus on {string}', async ({ app }, id: string) => t.soFocusOn(app, id))
 Then('link {string} goes to {string}', async ({ app }, id: string, url: string) => t.soLinkGoesTo(app, id, url))
