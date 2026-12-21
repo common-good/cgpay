@@ -46,7 +46,8 @@ export const S_CO = w('signup fund contact backing photo donate company crumbs v
 export const S_COAPP = w('signup contact photo company verifyemail')
 export const S_SELL = [...S_CARD, 'ssn', 'crumbs']
 export const S_VOTE = [...S_CARD, 'backing', 'work', 'invite', 'proxies']
-export const S_PARTNER = w('signup fund partnersteptwo partnerend')
+export const S_PARTNER = w('signup fund') // partner signup is gone; an account begun that way finishes with these
+export const S_DROPPED = w('partnersteptwo partnerend') // steps no page offers any more (stepsLeft skips them)
 export const TASK_STEPS: Record<string, string[]> = { person: S_PERSON, card: S_CARD, app: S_APP, co: S_CO, coapp: S_COAPP, sell: S_SELL, vote: S_VOTE, partner: S_PARTNER }
 export const taskSteps = (task: string) => TASK_STEPS[task] ?? []
 
