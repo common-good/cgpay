@@ -30,6 +30,16 @@ export const ALLOWLIST: Record<string, { ops: Op[]; columns: string[]; keys?: st
   reset_codes: {
     ops: ['insert', 'update', 'remove'],
     columns: ['id', 'uid', 'codeHash', 'expires', 'tries', 'channel', 'created', 'usedAt']
+  },
+  // Same review. IRS TIN Matching (tin-check.ts): node makes, retries and removes the checks waiting for the IRS, and logs what it sent.
+  tin_checks: {
+    ops: ['insert', 'update', 'remove'],
+    columns: ['uid', 'pair', 'how', 'status', 'tries', 'nextAt', 'created']
+  },
+  tin_log: {
+    ops: ['insert', 'update'],
+    columns: ['kind', 'hash', 'tinHash', 'uid', 'code', 'created'],
+    keys: ['id']
   }
 }
 
