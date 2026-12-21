@@ -68,6 +68,7 @@
     if (isGift && isLoan) { err = 'A payment cannot be both a gift and a loan.'; return }
     if (cats.length && !cat) { err = 'Choose a category.'; return }
     if (isLoan && when) { err = 'A loan cannot be delayed or repeated.'; return }
+    if (later && !start) { err = 'Choose a date, or today for now.'; return }
     if (repeat && !(periods >= 1)) { err = 'Repeat every 1 or more.'; return }
     asking = true
   }
