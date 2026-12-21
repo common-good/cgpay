@@ -6,16 +6,17 @@
   import { transferErr, type BankInfo } from '$lib/info'
 
   // The Transfer sheet: ask for a transfer from or to the account's bank, and see (and cancel) the transfers on the way. Web app and store app.
-  // onsend: send the request (amount positive from the bank, negative to it); returns '' when it is in, else why not, shown in the sheet.
+  // onsend: send the request (amount positive from the bank, negative to it; cat: the category, where the account chooses one); returns '' when it is in, else why not, shown in the sheet.
   // oncancel: cancel the waiting transfers one way; absent when that cannot be done now (offline). asOf: when the balance was last known, if not now.
   type Props = {
     bank: BankInfo, balance: number, connectHref: string, offline?: boolean, asOf?: string,
-    onsend: (amount: number) => Promise<string>, oncancel?: (way: 'in' | 'out') => Promise<void>, onclose: () => void
+    onsend: (amount: number, cat?: number) => Promise<string>, oncancel?: (way: 'in' | 'out') => Promise<void>, onclose: () => void
   }
   let { bank, balance, connectHref, offline = false, asOf = '', onsend, oncancel, onclose }: Props = $props()
 
   let into = $state(untrack(() => bank.sponsored)) // to the bank
-  let amt = $state(''), err = $state(''), busy = $state(false)
+  let amt = $state(''), err = $state(''), busy = $state(false), cat = $state('')
+  const cats = $derived(bank.cats ?? [])
   const amount = $derived(Math.round(Number(amt.replace(/[$,\s]/g, '')) * 100) / 100 || 0)
   const going = $derived([
     ['in', bank.pendingIn, 'from your bank'], ['out', bank.pendingOut, 'to your bank'], ['other', bank.pendingOther, 'on its way in (not cancelable)']
@@ -25,9 +26,9 @@
     e.preventDefault()
     if (busy) return
     const signed = into ? -amount : amount
-    if ((err = transferErr(bank, signed))) return
+    if ((err = transferErr(bank, signed) || (cats.length && !cat ? 'Choose a category.' : ''))) return
     busy = true
-    try { err = await onsend(signed) } finally { busy = false }
+    try { err = await onsend(signed, cat ? Number(cat) : undefined) } finally { busy = false }
     if (!err) onclose()
   }
 
@@ -57,6 +58,15 @@
           <label data-testid="dir-to"><input type="radio" name="dir" value={true} bind:group={into}> To my bank</label>
         </div>
       </fieldset>
+      {#if cats.length}
+        <div class="field">
+          <label for="transfer-cat">Category</label>
+          <select id="transfer-cat" data-testid="transfer-cat" bind:value={cat} onchange={() => err = ''}>
+            <option value="">--- What budget category? ---</option>
+            {#each cats as c (c.id)}<option value={String(c.id)}>{c.name}</option>{/each}
+          </select>
+        </div>
+      {/if}
       <div class="field">
         <label for="transfer-amount">Amount</label>
         <input id="transfer-amount" data-testid="amount" inputmode="decimal" autocomplete="off" bind:value={amt} oninput={() => err = ''}>

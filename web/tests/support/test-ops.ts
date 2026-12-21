@@ -5,6 +5,7 @@ import { decry, CRYPT_FLAG } from '../../src/lib/server/cry'
 import { serialize, unserialize, type PhpVal } from '../../src/lib/server/phpser'
 import { setVar, phpTx, firstUnused, type Q } from './test-reset'
 import { updateAcct } from '../../src/lib/server/acct-data'
+import { hashPassword } from '../../src/lib/server/password'
 
 // Test ops done from node instead of PHP's test endpoint (testops() in cgmembers rcredits/forms/api.inc), as PHP does them.
 type Rows = Record<string, unknown>[]
@@ -23,12 +24,13 @@ const WHERES: Record<string, string> = {
   app_tokens: `uid ${IN} ORDER BY id`, app_migrations: `uid ${IN} ORDER BY id`, users: `uid ${IN} ORDER BY uid`, txs2: `payee ${IN} ORDER BY txid`, tx_disputes: `uid ${IN} ORDER BY id`,
   changes: `\`table\`='users' AND rid ${IN} ORDER BY id`,
   u_company: `uid ${OURS} ORDER BY uid`, u_relations: `(main ${OURS} OR other ${OURS}) ORDER BY reid`, u_photo: `uid ${OURS} ORDER BY uid`,
-  tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`, device_trust: `uid ${IN} ORDER BY id`
+  tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`,
+  signin_codes: `uid ${IN} ORDER BY id`, device_trust: `uid ${IN} ORDER BY id`, tin_checks: `uid ${IN} ORDER BY uid`
 }
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
   txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,jid,city,state,zip,latitude,longitude,risks,email,phone,secure,vsecure', // decrypted below
   u_relations: 'main,other,permission,otherNum,flags', u_photo: "uid, (photo IS NOT NULL AND photo<>'') AS hasPhoto, (thumb IS NOT NULL AND thumb<>'') AS hasThumb",
-  tx_timed: 'action,`from`,`to`,amount,period,purpose,flags', r_honors: 'uid,honor,honored'
+  tx_timed: 'action,`from`,`to`,amount,period,periods,purpose,flags,start,end', r_honors: 'uid,honor,honored', tin_checks: 'uid,how,status,tries' // never pair (the SSN)
 }
 
 const names = (bits: unknown, list: readonly string[], num = (k: string) => list.indexOf(k)) => list.filter(k => (BigInt(String(bits ?? 0)) >> BigInt(num(k)) & 1n) === 1n)
@@ -42,7 +44,7 @@ const cgUid = async (q: Q) => { const [r] = await q("SELECT value FROM variable 
 /**
  * The test accounts' records in a table, as PHP's "rows" op gives them (txs calls actorId actorUid), plus relations with their permission
  * and flags by name, and users' email, phone, address, postalAddr and yob decrypted, hasFederalId and hasDob (their values may be V-encrypted),
- * and from ssnData the status of the Stripe check (ssnCheck) and the error for the staff (ssnError).
+ * and from ssnData the status of the Stripe check (ssnCheck), the error for the staff (ssnError) and the IRS's TIN Matching answer code (irsCode).
  */
 export async function rows(q: Q, table: string): Promise<Rows> {
   if (!WHERES[table]) throw new Error(`test op rows: no table "${table}". Can read: ${Object.keys(WHERES).join(', ')}.`)
@@ -50,10 +52,10 @@ export async function rows(q: Q, table: string): Promise<Rows> {
   const rs = map(await q(`SELECT ${FIELDS[table] ?? '*'} FROM ${table} WHERE ${WHERES[table].replace(':CG', cg)}`), r => Object.fromEntries(CG_FLDS.filter(k => String(r[k]) === cg).map(k => [k, 'CG'])))
   if (table === 'users') return rs.map(({ secure, vsecure, ...r }) => {
     const v = vsecure ? php(decry('S', vsecure as Buffer)) : {}, has = (k: string) => v[k] != null && String(v[k]) !== '' ? 1 : 0
-    const sec = secure ? php(decry('S', secure as Buffer)) : {}, ssn = (sec.ssnData ?? {}) as Record<string, { status?: string } | string>
+    const sec = secure ? php(decry('S', secure as Buffer)) : {}, ssn = (sec.ssnData ?? {}) as Record<string, { status?: string, code?: number } | string>
     return { ...r, email: r.email ? decry('P', String(r.email)) : '', phone: r.phone ? decry('P', String(r.phone)) : '',
       ...just(sec, 'address', 'postalAddr', 'yob'), hasFederalId: has('federalId'), hasDob: has('dob'),
-      ssnCheck: (ssn.stripe as { status?: string } | undefined)?.status ?? '', ssnError: ssn.CGerror ?? '' }
+      ssnCheck: (ssn.stripe as { status?: string } | undefined)?.status ?? '', ssnError: ssn.CGerror ?? '', irsCode: (ssn.irs as { code?: number } | undefined)?.code ?? '' }
   })
   if (table === 'txs') return rs.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k === 'actorId' ? 'actorUid' : k, v])))
   return table === 'u_relations' ? map(rs, r => ({ permission: PERMISSIONS[Number(r.permission)] ?? r.permission, flags: names(r.flags, REL_FLAGS).join(',') })) : rs
@@ -180,6 +182,7 @@ async function balChange(q: Q, uid: number, amount: number) {
 export async function update(table: string, rs: Rows) {
   if (!['users', 'app_tokens', 'u_company'].includes(table)) throw new Error(`test op update: no table "${table}"`)
   for (let r of rs) {
+    if (table === 'users' && 'argonPass' in r) { const { argonPass, ...more } = r; r = { ...more, pass: argonPass ? await hashPassword(String(argonPass)) : '' } }
     if (table === 'u_company' && typeof r.coFlags === 'string') r = { ...r, coFlags: r.coFlags.split(',').filter(Boolean).reduce((n, k) => n | 1 << CO_FLAGS.indexOf(k.trim()), 0) }
     const uid = Number(r.uid)
     if (!(uid >= MIN && uid <= MAX)) throw new Error(`test op update: ${r.uid} is not a test account`)

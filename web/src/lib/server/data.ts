@@ -30,6 +30,33 @@ export const ALLOWLIST: Record<string, { ops: Op[]; columns: string[]; keys?: st
   reset_codes: {
     ops: ['insert', 'update', 'remove'],
     columns: ['id', 'uid', 'codeHash', 'expires', 'tries', 'channel', 'created', 'usedAt']
+  },
+  // Drupal's flood control, shared with PHP's password checks (signin.ts). No triggers; expired rows are purged by Drupal's cron.
+  flood: {
+    ops: ['insert', 'remove'],
+    columns: ['event', 'identifier', 'timestamp', 'expiration']
+  },
+  // Same review as app_tokens. Node makes and spends the sign-in passcodes (only hashes); PHP never reads them.
+  signin_codes: {
+    ops: ['insert', 'update'],
+    columns: ['uid', 'handleHash', 'codeHash', 'expires', 'tries', 'ctx', 'created', 'usedAt'],
+    keys: ['id']
+  },
+  // Same review. Node trusts a browser and marks the trust used; PHP's security page and a new password remove rows.
+  device_trust: {
+    ops: ['insert', 'update'],
+    columns: ['uid', 'deviceHash', 'created', 'lastUsed'],
+    keys: ['id']
+  },
+  // Same review. IRS TIN Matching (tin-check.ts): node makes, retries and removes the checks waiting for the IRS, and logs what it sent.
+  tin_checks: {
+    ops: ['insert', 'update', 'remove'],
+    columns: ['uid', 'pair', 'how', 'status', 'tries', 'nextAt', 'created']
+  },
+  tin_log: {
+    ops: ['insert', 'update'],
+    columns: ['kind', 'hash', 'tinHash', 'uid', 'code', 'created'],
+    keys: ['id']
   }
 }
 

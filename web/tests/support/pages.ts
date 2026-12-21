@@ -4,6 +4,7 @@ import { acct, isNickname } from './accounts'
 import { resolve } from './magic'
 import { writeCameraVideo } from './camera'
 import { qrOf, uidOf } from './accounts'
+import { setPasscode } from './signin-codes'
 
 // What the steps do in the browser. The only place that knows element ids (data-testid) and URLs.
 // Checks are named so... and say what they were looking for when they fail.
@@ -197,10 +198,13 @@ export default {
   /** Turn multi-factor authentication on for this account, so signing in asks for the emailed passcode. */
   async mfaOn(app: App, who: string) { await app.testDb.mfaOn(uidOf(who)) },
 
-  /** Read the passcode PHP emailed for the sign-in that asked for one into the variable "passcode" (the email itself is out of reach of a test). */
+  /**
+   * Put the passcode emailed for the sign-in that asked for one into the variable "passcode" (the email itself is out of reach of a test):
+   * set by the test when node made it (node keeps only its hash; its handle is 64 hex digits), else read from PHP's handle.
+   */
   async passcodeEmailed(app: App) {
     await expect.poll(() => app.mfa, 'passcode emailed: the sign-in asked for one').toBeTruthy()
-    app.vars.set('passcode', await app.testDb.passcode(app.mfa!))
+    app.vars.set('passcode', /^[0-9a-f]{64}$/.test(app.mfa!) ? await setPasscode(app.mfa!) : await app.testDb.passcode(app.mfa!))
   },
 
   /** Read the code PHP emailed to this new account for finishing its signup into the variables "qid" and "code" (the email itself is out of reach of a test). */
@@ -334,6 +338,10 @@ export default {
     await expect(page, `signed in as "${who}" (the dashboard)`).toHaveURL(/^[^/]+\/\/[^/]+\/$/, { timeout: 15_000 })
   },
 
+  async browserCookie(app: App, name: string, value: string) {
+    await app.page.context().addCookies([{ name, value, domain: 'localhost', path: '/', secure: true, httpOnly: true }])
+  },
+
   /**
    * Leave a session cookie PHP does not know in the browser, which sends it ahead of the good one on API calls
    * (a longer path goes first). Online it is an older scope of the same name; locally a host has only one scope, so the path stands in.
@@ -395,19 +403,19 @@ export default {
     await expect(app.page, `on PHP page "${path}"`).toHaveURL(new RegExp(`/cgmembers/${escapeRegExp(path)}$`), { timeout: 15_000 })
   },
 
-  /** The Pay and Charge buttons lead to the legacy app ("legacy app"), the PHP pages ("PHP") or the store app's bundled screens ("bundled screens"). */
+  /** The Pay and Charge buttons lead to the legacy app ("legacy app"), node's Pay and Charge form ("form") or the store app's bundled screens ("bundled screens"). */
   async soPayAndChargeGoTo(app: App, where: string) {
     const link = (n: number) => app.page.locator('.actions .action-btn').nth(n)
     const at = `pay and charge go to "${where}"`
     if (where === 'legacy app') {
       await expect(link(0), at).toHaveAttribute('href', `${LEGACY_APP}/handoff#intent=pay`)
       await expect(link(1), at).toHaveAttribute('href', `${LEGACY_APP}/handoff#intent=charge`)
-    } else if (where === 'PHP') {
-      await expect(link(0), at).toHaveAttribute('href', /tx\/pay$/)
-      await expect(link(1), at).toHaveAttribute('href', /tx\/charge$/)
+    } else if (where === 'form') {
+      await expect(link(0), at).toHaveAttribute('href', '/tx/pay')
+      await expect(link(1), at).toHaveAttribute('href', '/tx/charge')
     } else if (where === 'bundled screens') {
       for (const [n, intent] of [[0, 'pay'], [1, 'charge']] as const) await expect(link(n), at).toHaveAttribute('href', new RegExp(`^${BUNDLED}/#intent=${intent}&acct=\\d+$`))
-    } else throw new Error(`${at}: say "legacy app", "PHP" or "bundled screens".`)
+    } else throw new Error(`${at}: say "legacy app", "form" or "bundled screens".`)
   },
 
   /** Something is visible: an element if the text looks like an element id, otherwise literal text. */
