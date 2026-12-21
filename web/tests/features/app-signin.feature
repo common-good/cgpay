@@ -653,7 +653,7 @@ Scenario: The dashboard's Pay and Charge open the app's screens with the intent 
 
 Rule: When the live site acts for another account than the app does, the app changes to it
 
-Scenario: A member acting for herself on the live site taps Pay while the app acts for Citre
+Scenario: A member acting for their own account on the live site taps Pay while the app acts for Citre
   Given signed in as "Bea"
   And in the store app
   And store app acts as "Cit"
@@ -667,7 +667,7 @@ Scenario: A member acting for herself on the live site taps Pay while the app ac
 
 Rule: When a lock stands in the way (the account lock, or a cash register's), the app does not change by itself but asks: go on with its own account, change account, or cancel
 
-Scenario: A member acting for herself on the live site taps Pay while the app acts for Citre, with the account lock on
+Scenario: A member acting for their own account on the live site taps Pay while the app acts for Citre, with the account lock on
   Given signed in as "Bea"
   And in the store app
   And store app acts as "Cit"
