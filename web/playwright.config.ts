@@ -70,6 +70,7 @@ export default defineConfig({
       E2E_FAKE_USER: '1',
       E2E_FAKE_STRIPE: '1', // Stripe Identity in memory; scenarios send its answers as signed webhook calls (E2E_STRIPE_SECRET in tests/support/api.ts)
       STRIPE_IDENTITY_WEBHOOK_SECRET: 'whsec_e2e',
+      E2E_FAKE_IRS: '1', // IRS TIN Matching in memory (irs.ts): it answers by the SSN's last 4 digits
       CGPAY_PWA_URL: `http://localhost:${PWA}`,
       PUBLIC_APP_URL: `http://localhost:${APP}`
     },

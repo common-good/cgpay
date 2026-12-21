@@ -1,14 +1,14 @@
 Feature: Print your card
   As a member or company manager
-  I print my Common Good card from the dashboard or the account menu
+  I print my Common Good card from the dashboard's quick actions or the account menu
   So that I can pay with it, and sellers can see it is me
 
 Rule: An active account with a photo gets the card from the member site
 
-Scenario: An active member sees the card link on the dashboard
+Scenario: An active member sees the card link among the quick actions
   Given signed in as "Dee"
   When on page ""
-  Then see "card-link"
+  Then link "quick-card" opens "card" in a new tab
 
 Scenario: An active member with a photo gets the card
   Given signed in as "Dee"

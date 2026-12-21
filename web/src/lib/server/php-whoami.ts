@@ -9,11 +9,14 @@ export type WhoamiUser = {
   uid: number // the account being acted on
   agent: number // the signed-in user (same as uid unless managing another account)
   manage: boolean // the agent may change this account's settings
+  qid: string
   name: string
   sponsored: boolean
   admin: boolean
   menu: string[]
   register: boolean // a store app cash register's session: it ends when the register locks again
+  accounts: { qid: string, name: string }[] // the accounts the agent may switch to, the agent's own first (empty for search and a cash register)
+  search: boolean // an admin who switches by typing an account instead of choosing from a list
 }
 
 export type PhpMessage = { type: string; text: string } // type is status, error or warning; text is plain text
@@ -29,9 +32,10 @@ export type WhoamiResult =
   | { ok: true; user: WhoamiUser; messages: PhpMessage[] }
   | { ok: false; reason: 'no_session' | 'php_error' }
 
-type WhoamiRaw = { uid: unknown; agent?: unknown; manage?: unknown; name: unknown; sponsored?: unknown; admin?: unknown; menu?: unknown; register?: unknown; messages?: unknown }
+type WhoamiRaw = { uid: unknown; agent?: unknown; manage?: unknown; qid?: unknown; name: unknown; sponsored?: unknown; admin?: unknown; menu?: unknown; register?: unknown; accounts?: unknown; search?: unknown; messages?: unknown }
 
 const isMsg = (m: any): m is PhpMessage => typeof m?.type === 'string' && typeof m?.text === 'string'
+const isAcct = (a: any): a is WhoamiUser['accounts'][number] => typeof a?.qid === 'string' && typeof a?.name === 'string'
 
 /**
  * Ask PHP who owns the session. With messages true, PHP also hands over (and forgets) the messages
@@ -63,11 +67,14 @@ export async function phpWhoami(ssid: string | undefined | null, messages = fals
         uid: data.uid,
         agent: typeof data.agent === 'number' ? data.agent : data.uid,
         manage: !!data.manage,
+        qid: typeof data.qid === 'string' ? data.qid : '',
         name: data.name,
         sponsored: !!data.sponsored,
         admin: !!data.admin,
         menu: Array.isArray(data.menu) ? data.menu.filter((s: unknown): s is string => typeof s === 'string') : [],
-        register: !!data.register
+        register: !!data.register,
+        accounts: Array.isArray(data.accounts) ? data.accounts.filter(isAcct).map(({ qid, name }) => ({ qid, name })) : [],
+        search: !!data.search
       },
       messages: Array.isArray(data.messages) ? data.messages.filter(isMsg) : []
     }
