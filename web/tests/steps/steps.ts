@@ -53,6 +53,7 @@ GWhen('these {string} rows:', async ({ app }, name: string, table: DataTable) =>
 GWhen('type {string}', async ({ app }, text: string) => t.type(app, text))
 GWhen('var {string} is {value}', async ({ app }, name: string, value: unknown) => t.setVar(app, name, value))
 GWhen('var {string} is reply {string}', async ({ app }, name: string, field: string) => t.setVarFromReply(app, name, field))
+GWhen('var {string} is the hash of {value}', async ({ app }, name: string, value: unknown) => t.setVarHash(app, name, value))
 GWhen('var {string} row:', async ({ app }, name: string, table: DataTable) => t.setVarTable(app, name, table, 'row'))
 GWhen('var {string} row pivoted:', async ({ app }, name: string, table: DataTable) => t.setVarTable(app, name, table, 'row pivoted'))
 GWhen('var {string} rows:', async ({ app }, name: string, table: DataTable) => t.setVarTable(app, name, table, 'rows'))
