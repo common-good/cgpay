@@ -25,6 +25,7 @@ Scenario: A member corrects the name and SSN the IRS could not match
 
   When on page "settings/ssn"
   Then see "irs-notice"
+
   When input:
   | legalName   | federalId   |
   | Eli Five Jr | 123-45-6789 |
@@ -43,6 +44,7 @@ Scenario: A member confirms the SSN by typing the same one again
   | Dee | 0     | person | ssn       | 123456789 | 0         |         |
   When on page "settings/ssn"
   Then see "Confirm your SSN"
+
   When input "federalId": "123-45-6789"
   And click "btn-save"
   Then on page ""
