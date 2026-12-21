@@ -65,6 +65,24 @@ Scenario: A member types a different SSN when asked to confirm it
   | uid | step_ssn | ssnOff |
   | Dee | 1        | 0      |
 
+Rule: When the birth date is what failed, the member types it again
+
+Scenario: A member confirms the birth date by typing the same one again
+  Given the IRS is down
+  And signed in as "Dee"
+  And these "users" rows:
+  | uid | steps | task   | stepsLeft | dob       | activated | ssnError      |
+  | Dee | 0     | person | ssn       | 636526800 | 0         | bad birthdate |
+  When on page "settings/ssn"
+  Then see "Confirm your birth date"
+
+  When input "dob": "1990-03-04"
+  And click "btn-save"
+  Then on page ""
+  And these "users" rows:
+  | uid | step_ssn | dobOff |
+  | Dee | 1        | 1      |
+
 Rule: Once the SSN is verified, the member cannot redo it here
 
 Scenario: A member whose SSN is verified goes to the dashboard instead

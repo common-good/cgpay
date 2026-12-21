@@ -16,11 +16,10 @@ export type SsnInput = { legalName: string, federalId: string, dob: string }
 const irsNoMatch = (d: Data) => WRONG.includes(Number((d.irs as Data | undefined)?.code ?? -1))
 
 async function mode(a: Acct): Promise<SsnMode | null> {
-  const d = (await secureField(a.uid, 'ssnData') ?? {}) as Data
-  if (irsNoMatch(d)) return 'irs'
   const fid = await vsecureField(a.uid, 'federalId')
   if ((a.steps >> BigInt(stepNum('ssn')) & 1n) && fid != null && String(fid) !== '') return null // no redo once the SSN is verified, as PHP
-  return d[SSN_ERR_INDEX] === 'bad birthdate' ? 'dob' : 'ssn'
+  const d = (await secureField(a.uid, 'ssnData') ?? {}) as Data
+  return irsNoMatch(d) ? 'irs' : d[SSN_ERR_INDEX] === 'bad birthdate' ? 'dob' : 'ssn'
 }
 
 export async function ssnView(a: Acct) {
@@ -41,12 +40,12 @@ export async function saveSsn(a: Acct, by: number, input: SsnInput) {
   if (!m) throw new StepError('Your SSN has already been verified.')
   const err = m === 'dob' ? dobErr(input.dob) : ssnErr(input.federalId) ?? (m === 'irs' ? validateFullName(input.legalName) : null)
   if (err) throw new StepError(err)
-  const [k, v] = m === 'dob' ? ['dob', nyMidnight(input.dob)!] as const : ['federalId', cleanSsn(input.federalId)] as const
+  const ssn = cleanSsn(input.federalId), k = m === 'dob' ? 'dob' : 'federalId', v = m === 'dob' ? nyMidnight(input.dob) : ssn
   await inTx(async c => {
     const old = await vsecureField(a.uid, k, c)
     if (m !== 'irs' && old != null && !isCrypted(old) && String(old) === String(v)) await setRisk(c, a.uid, k === 'dob' ? 'dobOff' : 'ssnOff', true)
     await updateAcct(a.uid, { [k]: v, ...m === 'irs' ? { legalName: input.legalName } : {} }, by, c)
     await stepDone(a.uid, 'ssn', c)
   })
-  if (k === 'federalId') await checkSoon(a.uid, v as string, m === 'irs' ? input.legalName : String(a.data.legalName ?? '') || a.fullName, 'retype')
+  if (m !== 'dob') await checkSoon(a.uid, ssn, m === 'irs' ? input.legalName : String(a.data.legalName ?? '') || a.fullName, 'retype')
 }

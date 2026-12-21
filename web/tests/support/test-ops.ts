@@ -180,6 +180,7 @@ async function balChange(q: Q, uid: number, amount: number) {
 export async function update(table: string, rs: Rows) {
   if (!['users', 'app_tokens', 'u_company'].includes(table)) throw new Error(`test op update: no table "${table}"`)
   for (let r of rs) {
+    if (table === 'users' && 'ssnError' in r) { const { ssnError, ...more } = r; r = { ...more, ssnData: ssnError ? { CGerror: String(ssnError) } : '' } }
     if (table === 'u_company' && typeof r.coFlags === 'string') r = { ...r, coFlags: r.coFlags.split(',').filter(Boolean).reduce((n, k) => n | 1 << CO_FLAGS.indexOf(k.trim()), 0) }
     const uid = Number(r.uid)
     if (!(uid >= MIN && uid <= MAX)) throw new Error(`test op update: ${r.uid} is not a test account`)
