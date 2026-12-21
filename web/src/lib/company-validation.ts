@@ -6,7 +6,7 @@ export const SELLING_MAXLEN = 25
 export const SHORT_DESC_MAX = 35
 
 const plusMonths = (n: number, now: Date) => { const d = new Date(now); d.setMonth(d.getMonth() + n); return d.getTime() / 1000 }
-const RESERVED = ['', 'refund', 'USD out', 'cash'] // S_REFUND, S_USD_OUT and cash (PHP compares them exactly)
+const RESERVED = ['', 'refund', 'usd out', 'cash'] // S_REFUND, S_USD_OUT and cash, in any case (they would be saved lowercased)
 const nonish = (s: string) => ['n/a', 'nothing', 'na', 'none', '0.00'].includes(s.toLowerCase())
 
 /** The selling lines PHP keeps (lowercased, without empty, reserved or "USD in..." ones), or an error. As zBadSelling. */
@@ -15,7 +15,8 @@ export function cleanSelling(v: string): { lines: string[] } | { error: string }
   for (const raw of v.split('\n')) {
     const one = raw.trim()
     if (one.length > SELLING_MAXLEN) return { error: `Each short description of something you are selling is limited to ${SELLING_MAXLEN} characters.` }
-    if (!nonish(one) && !RESERVED.includes(one) && !one.toLowerCase().startsWith('usd in')) lines.push(one.toLowerCase())
+    const low = one.toLowerCase()
+    if (!nonish(low) && !RESERVED.includes(low) && !low.startsWith('usd in')) lines.push(low)
   }
   return lines.length ? { lines } : { error: 'Please say what you sell.' }
 }

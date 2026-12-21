@@ -79,9 +79,7 @@ export async function saveCompany(a: Acct, input: CompanyInput) {
     shortDesc: input.shortDesc.trim(), selling: selling.lines.join('\n'), website, description: input.description, giftThanks: input.giftThanks,
     employees: Number(input.employees), gross: Number(input.gross), staleNudge: Number(input.staleNudge), founded: nyMidnight(input.founded), coFlags: flags.toString()
   }, { uid: a.uid })
-  if (input.cats.length) {
-    await remove('r_user_industries', { uid: a.uid })
-    for (const iid of input.cats) await insert('r_user_industries', { uid: a.uid, iid })
-  }
+  await remove('r_user_industries', { uid: a.uid }) // replaced whole, so choosing none clears them (PHP's form cannot)
+  for (const iid of input.cats) await insert('r_user_industries', { uid: a.uid, iid })
   await stepDone(a.uid, 'company')
 }

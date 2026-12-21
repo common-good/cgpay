@@ -1,7 +1,10 @@
 // Fetch something a member names by URL (a company's website or logo) from the open internet only: http(s), a host whose
-// addresses are all public, a time limit and a size limit, and no redirects that leave those rules.
+// addresses are all public (checked in the lookup the connection itself uses, so the answer cannot change in between),
+// a time limit, a size limit, and at most 3 redirects, each under the same rules.
 
-import { lookup } from 'node:dns/promises'
+import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
+import { request as httpGet, type IncomingMessage } from 'node:http'
+import { request as httpsGet } from 'node:https'
 import { BlockList, isIP } from 'node:net'
 
 const [V4, V6] = [new BlockList(), new BlockList()]
@@ -16,43 +19,54 @@ export function isPublicIp(ip: string): boolean {
   return v === 4 ? !V4.check(ip, 'ipv4') : v === 6 && !V6.check(ip, 'ipv6')
 }
 
-async function publicUrl(s: string): Promise<URL | null> {
-  let u: URL
-  try { u = new URL(s) } catch { return null }
-  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) return null
-  const host = u.hostname.replace(/^\[|\]$/g, '')
-  const ips = isIP(host) ? [host] : await lookup(host, { all: true }).then(r => r.map(x => x.address), () => [])
-  return ips.length && ips.every(isPublicIp) ? u : null
+// The connection's own address lookup: every address must be public, or there is no connection
+function publicLookup(host: string, opts: { all?: boolean }, cb: (e: Error | null, a: string | LookupAddress[], f?: number) => void) {
+  dnsLookup(host, { ...opts, all: true }, (e, all: LookupAddress[]) => {
+    if (e) return cb(e, '')
+    if (!all.length || !all.every(x => isPublicIp(x.address))) return cb(new Error(`not a public address: ${host}`), '')
+    if (opts.all) cb(null, all)
+    else cb(null, all[0].address, all[0].family)
+  })
 }
 
-async function capped(r: Response, max: number): Promise<Buffer | null> {
-  const parts: Uint8Array[] = []
+const bare = (h: string) => h.replace(/^\[|\]$/g, '')
+
+function get(u: URL, ms: number): Promise<IncomingMessage | null> {
+  if (isIP(bare(u.hostname)) && !isPublicIp(bare(u.hostname))) return Promise.resolve(null) // an address needs no lookup, so check it here
+  return new Promise(done => {
+    const req = (u.protocol === 'https:' ? httpsGet : httpGet)(u, { lookup: publicLookup as never, timeout: ms }, done)
+    req.on('timeout', () => req.destroy())
+    req.on('error', () => done(null))
+    req.end()
+  })
+}
+
+async function capped(r: IncomingMessage, max: number): Promise<Buffer | null> {
+  const parts: Buffer[] = []
   let n = 0
   try {
-    for await (const part of (r.body ?? []) as AsyncIterable<Uint8Array>) {
-      if ((n += part.length) > max) return null
+    for await (const part of r as AsyncIterable<Buffer>) {
+      if ((n += part.length) > max) { r.destroy(); return null }
       parts.push(part)
     }
   } catch { return null }
   return Buffer.concat(parts)
 }
 
-/**
- * GET the URL (following up to 3 redirects, each checked), and return its status, type and body (at most maxBytes), or null
- * when it is not allowed, cannot be reached, or is too big.
- */
+/** GET the URL and return its status, type and body (at most maxBytes), or null when it is not allowed, unreachable or too big. */
 export async function fetchPublic(url: string, maxBytes = 2_000_000, ms = 8000) {
   const end = Date.now() + ms
   for (let hops = 0, at = url; hops < 4; hops++) {
-    const u = await publicUrl(at)
-    if (!u) return null
-    const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(Math.max(1, end - Date.now())) }).catch(() => null)
+    let u: URL
+    try { u = new URL(at) } catch { return null }
+    if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) return null
+    const r = await get(u, Math.max(1, end - Date.now()))
     if (!r) return null
-    const next = r.headers.get('location')
-    if (r.status >= 300 && r.status < 400 && next) { at = new URL(next, u).href; continue }
-    if (Number(r.headers.get('content-length') ?? 0) > maxBytes) return null
+    const status = r.statusCode ?? 0, next = r.headers.location
+    if (status >= 300 && status < 400 && next) { r.resume(); at = new URL(next, u).href; continue }
+    if (Number(r.headers['content-length'] ?? 0) > maxBytes) { r.destroy(); return null }
     const body = await capped(r, maxBytes)
-    return body && { status: r.status, type: r.headers.get('content-type') ?? '', body }
+    return body && { status, type: String(r.headers['content-type'] ?? ''), body }
   }
   return null
 }
