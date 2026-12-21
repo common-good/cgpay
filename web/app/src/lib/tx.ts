@@ -10,7 +10,7 @@ import { now } from './clock'
 export const ONLINE_LIMIT = 10000 // the most any account can be charged on the app
 export const money = (n: number | string) => (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export type Tx = { actorId: string, otherId: string, amount: string, description: string, created: number, proof: string, offline: boolean, pending: boolean, manager?: string, managerProof?: string, dupOk?: boolean, cash?: boolean, tip?: string, undo?: boolean, error?: string }
+export type Tx = { actorId: string, otherId: string, amount: string, description: string, created: number, proof: string, offline: boolean, pending: boolean, manager?: string, managerProof?: string, dupOk?: boolean, cash?: boolean, tip?: string, undo?: boolean, error?: string, cat?: number }
 
 export const OFFLINE_LIMIT = 250 // how much an account not seen before can be charged without the server's word on what it has
 
@@ -31,6 +31,15 @@ export async function makeTx(d: Device, card: Card, paying: boolean, amount: num
   const proofWith = (code: string) => sha256(actorId + amt + card.acct + code + created)
   const tx: Tx = { actorId, otherId: card.acct, amount: amt, description, created, proof: await proofWith(card.code), offline: true, pending: !(paying || d.isCo) }
   return paying && manager ? { ...tx, manager: manager.acct, managerProof: await proofWith(manager.code) } : tx
+}
+
+/**
+ * A transfer between the account and its bank, sent like a transaction with the bank's account (see PHP's bankTx), so it waits in the queue offline.
+ * amount: positive from the bank, negative to it; cat: the category a sponsored account must give. The bank has no card code, so the proof has none.
+ */
+export async function makeTransfer(d: Device, bankId: string, amount: number, cat?: number): Promise<Tx> {
+  const actorId = noCardCode(d.accountId), amt = amount.toFixed(2), created = Math.floor(now() / 1000)
+  return { actorId, otherId: bankId, amount: amt, description: 'bank transfer', created, proof: await sha256(actorId + amt + bankId + created), offline: true, pending: false, ...(cat ? { cat } : {}) }
 }
 
 const key = (t: Tx) => `tx:${t.created}:${t.proof.slice(0, 8)}${t.undo ? ':u' : ''}`
