@@ -5,6 +5,7 @@ import t from '../support/t'
 GWhen('acting as {string}', async ({ app }, who: string) => t.actingAs(app, who))
 GWhen('all devices signed out for {string}', async ({ app }, who: string) => t.allSignedOut(app, who))
 GWhen('battery at {int}%', async ({ app }, pct: number) => t.battery(app, pct))
+GWhen('browser cookie {string} is {string}', async ({ app }, name: string, value: string) => t.browserCookie(app, name, value))
 GWhen('camera {string}', async ({ app }, state: string) => t.camera(app, state))
 GWhen('camera shows {string}', async ({ app }, who: string) => t.cameraShows(app, who))
 GWhen('choose {string} for {string}', async ({ app }, file: string, id: string) => t.choose(app, file, id))
