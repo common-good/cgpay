@@ -70,8 +70,8 @@
   let told = $state<Notice | null>(null) // what the dashboard says about the last thing done on it (an undo, a transfer)
   const homeItems = $derived([
     ...(scope === 'company' ? [] : [{ id: 'accounts', label: 'Change account', onclick: () => open('accounts') }]), // another manager's unlock opens only the company
+    { id: 'settings', label: 'This device', onclick: () => open('settings') },
     { id: 'card', label: 'Print your card', onclick: () => liveTo('card') },
-    { id: 'settings', label: 'Device Settings', onclick: () => open('settings') },
     { id: 'feedback', label: 'Feedback', onclick: () => screen = 'feedback' },
     { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
   ])

@@ -1,13 +1,20 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import Icon from '$lib/components/Icon.svelte'
+  import PassGate from '$lib/components/PassGate.svelte'
+  import { deviceSets } from '$lib/device'
   let { data, form } = $props()
+  let locked = $state(true) // until the browser's lock (This device) is known to be off, or the password is in
+  onMount(() => locked = deviceSets().lockAccount)
 </script>
 
 <svelte:head><title>Change account</title></svelte:head>
 
 <main class="container page" data-testid="accounts">
   <h1>Change account</h1>
-  {#if data.search}
+  {#if locked}
+    <PassGate why="Type your password to change account on this device." onunlock={() => locked = false} />
+  {:else if data.search}
     <form method="POST" class="search">
       <label for="who">Account</label>
       <input id="who" name="who" data-testid="input-who" value={form?.who ?? ''} placeholder="Name, phone, email or account ID" autocapitalize="off" required />
