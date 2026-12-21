@@ -11,6 +11,7 @@
   const paying = untrack(() => intent) === 'pay', word = paying ? 'Pay' : 'Charge'
   let q = $state(''), who = $state<{ uid: number, name: string } | null>(null), selling = $state<string[]>([])
   let amount = $state(''), isGift = $state(false), isLoan = $state(false)
+  let later = $state(false), repeat = $state(false), start = $state(''), periods = $state(1), period = $state('month'), end = $state('')
   let suggestions = $state<WhoChoice[]>([]), which = $state<WhoChoice[] | null>(null), asking = $state(false)
   let err = $state(''), busy = $state(false)
   const choices = $derived(descChoices(paying, selling, isell))
@@ -19,6 +20,9 @@
 
   const amt = () => Number(amount.replace(/[$,\s]/g, ''))
   const usd = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const today = new Date().toLocaleDateString('en-CA') // yyyy-mm-dd, local
+  const day = (ymd: string) => new Date(ymd + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  const when = $derived([later && start > today ? `on ${day(start)}` : '', repeat ? `every ${periods > 1 ? periods + ' ' + period + 's' : period}${end ? ' until ' + day(end) : ''}` : ''].filter(Boolean).join(', '))
 
   // POST to one of this member's /api/me endpoints: the answer, or {ok: false, message} when it fails (signed out: to the sign-in page).
   async function post<T>(path: string, body: object): Promise<T | { ok: false, message: string }> {
@@ -59,6 +63,9 @@
   function ask() {
     if (!(amt() > 0)) { err = 'The amount must be a positive number.'; return }
     if (isGift && isLoan) { err = 'A payment cannot be both a gift and a loan.'; return }
+    if (isLoan && when) { err = 'A loan cannot be delayed or repeated.'; return }
+    if (later && !start) { err = 'Choose a date, or today for now.'; return }
+    if (repeat && !(periods >= 1)) { err = 'Repeat every 1 or more.'; return }
     asking = true
   }
 
@@ -70,7 +77,8 @@
   // Send it at once; PHP's answer goes to the dashboard as its notice (a refusal stays here).
   async function send() {
     asking = false; busy = true
-    const r = await post<PayResult>('pay', { intent: intent, uid: who!.uid, amount: String(amt()), purpose, isGift: paying && isGift, isLoan: paying && isLoan })
+    const r = await post<PayResult>('pay', { intent: intent, uid: who!.uid, amount: String(amt()), purpose, isGift: paying && isGift, isLoan: paying && isLoan,
+      start: later ? start : '', ...(repeat ? { periods, period, end } : {}) })
     busy = false
     if (!r.ok) { err = r.message; return }
     const text = [...('notes' in r ? r.notes ?? [] : []), r.message].join(' ')
@@ -105,6 +113,34 @@
       <label class="check"><input type="checkbox" data-testid="isGift" bind:checked={isGift} /> This is a donation</label>
       <label class="check"><input type="checkbox" data-testid="isLoan" bind:checked={isLoan} /> This is a short-term loan</label>
     {/if}
+    {#if later}
+      <div class="field">
+        <label for="start">Date</label>
+        <input id="start" type="date" data-testid="input-start" min={today} bind:value={start} />
+      </div>
+    {/if}
+    {#if repeat}
+      <div class="field">
+        <label for="periods">Every</label>
+        <div class="every">
+          <input id="periods" type="number" min="1" data-testid="input-periods" bind:value={periods} />
+          <select data-testid="input-period" aria-label="Period" bind:value={period}>
+            {#each ['day', 'week', 'month', 'year'] as p}<option value={p}>{p}s</option>{/each}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="end">Ending</label>
+        <input id="end" type="date" data-testid="input-end" min={today} bind:value={end} />
+        <small class="muted">Leave blank for "never". You can end it at any time at <a href={phpUrl('history/recurring')}>History / Automated Payments</a>.</small>
+      </div>
+    {/if}
+    {#if !later || !repeat}
+      <div class="more">
+        {#if !later}<button type="button" class="link" data-testid="btn-delay" onclick={() => { later = true; start = start || today }}>Schedule</button>{/if}
+        {#if !repeat}<button type="button" class="link" data-testid="btn-repeat" onclick={() => repeat = true}>Repeat</button>{/if}
+      </div>
+    {/if}
     <button class="btn btn-primary btn-block" data-testid="btn-submit" type="submit" disabled={busy}>{word}</button>
     {#if nonmemberOk}<a class="link" href={phpUrl(`tx/${intent}`)} data-testid="php-tx">A non-member, or an earlier date: use the member site's page</a>{/if}
   </form>
@@ -119,7 +155,7 @@
 {/if}
 
 {#if asking && who}
-  <Sheet title={`${word} ${usd(amt())} to ${who.name}?`} onclose={() => asking = false}>
+  <Sheet title={`${word} ${usd(amt())} to ${who.name}${when ? ' ' + when : ''}?`} onclose={() => asking = false}>
     <div class="btns">
       <button class="btn btn-primary" data-testid="btn-yes" onclick={send}>Yes</button>
       <button class="btn btn-secondary" data-testid="btn-no" onclick={() => asking = false}>No</button>
@@ -133,4 +169,7 @@
   .suggest { position: absolute; top: 100%; left: 0; right: 0; z-index: 10; margin-top: 4px; }
   .btns { display: flex; gap: var(--sp-3); }
   .btns .btn { flex: 1; }
+  .every { display: flex; gap: var(--sp-2); }
+  .every input { width: 6em; }
+  .more { display: flex; gap: var(--sp-4); }
 </style>
