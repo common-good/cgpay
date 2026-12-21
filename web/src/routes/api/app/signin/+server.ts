@@ -1,4 +1,5 @@
-import { appProxy } from '$lib/server/app-api'
+import { appHandler } from '$lib/server/app-api'
+import { signinByPassword } from '$lib/server/app-signin'
 
-// Step 1 of the store app's sign-in: the app sends the identifier and password; PHP answers with a token or an MFA handle.
-export const POST = appProxy('signin', ['identifier', 'password', 'label', 'deviceKey'], true)
+// Step 1 of the store app's sign-in: what the member typed and the password; a token, or a handle for the emailed passcode (see app-signin.ts).
+export const POST = appHandler(['identifier', 'password', 'label', 'deviceKey'], signinByPassword, 'signin')
