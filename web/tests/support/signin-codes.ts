@@ -17,3 +17,12 @@ export async function setPasscode(handle: string, code = '12345678') {
   await db().execute('UPDATE signin_codes SET codeHash = ? WHERE handleHash = ?', [hash(rows[0].uid, code), handleHash])
   return code
 }
+
+/** Trust browsers as PHP does: each row has the uid and the browser's `key` (its cgDevice cookie); only the key's sha256 is kept. */
+export async function trustDevices(rows: Record<string, unknown>[], now: number) {
+  for (const { key, ...r } of rows) {
+    const row = { created: now, ...r, deviceHash: createHash('sha256').update(String(key)).digest('hex') }
+    const ks = Object.keys(row)
+    await db().execute(`INSERT INTO device_trust (${ks.join(',')}) VALUES (${ks.map(() => '?').join(',')})`, Object.values(row) as never[])
+  }
+}

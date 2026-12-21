@@ -110,8 +110,8 @@ Scenario: A trusted browser skips the passcode the next time
 Scenario: A browser trusted on the member site skips the passcode here too
   Given MFA on for "Bea"
   And these "device_trust" rows:
-  | uid | deviceHash                                                       | created |
-  | Bea | a8ae6e6ee929abea3afcfc5258c8ccd6f85273e0d4626d26c7279f3250f77c8e | %now-1d |
+  | uid | key                                                              |
+  | Bea | 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef |
   And browser cookie "cgDevice" is "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   When input:
   | identifier | password |
