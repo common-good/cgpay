@@ -125,8 +125,8 @@
   }
 
   // The Transfer sheet: a request that is in shows a notice and the new pending amount; a refusal stays in the sheet.
-  async function transfer(amount: number) {
-    const r = await post('transfer', { amount })
+  async function transfer(amount: number, cat?: number) {
+    const r = await post('transfer', { amount, cat })
     if (!r.ok) return r.message || 'That transfer is not possible.'
     message = { kind: 'info', text: transferNotice(amount) }
     await loadInfo(true)

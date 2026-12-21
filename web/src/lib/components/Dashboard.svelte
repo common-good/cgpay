@@ -23,7 +23,7 @@
     info: InfoResponse, notice?: Notice | null, ondismiss?: () => void, top?: Snippet,
     payHref: string, receiveHref: string, transferHref: string, txOff?: boolean, link: (path: string) => string, cardHref?: string,
     onundo?: (t: InfoTx) => Promise<void>, clock?: () => number,
-    ontransfer?: (amount: number) => Promise<string>, oncancel?: (way: 'in' | 'out') => Promise<void>, offline?: boolean, asOf?: string
+    ontransfer?: (amount: number, cat?: number) => Promise<string>, oncancel?: (way: 'in' | 'out') => Promise<void>, offline?: boolean, asOf?: string
   }
   let { info, notice = null, ondismiss, top, payHref, receiveHref, transferHref, txOff = false, link, cardHref, onundo, clock, ontransfer, oncancel, offline = false, asOf = '' }: Props = $props()
 
