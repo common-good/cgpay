@@ -19,9 +19,9 @@ export class TestDb {
     return ops.update(table, rows)
   }
 
-  /** Add transactions or invoices between test accounts, made the way the PHP features make them (txs: uid1, uid2, amt, for1, for2; tx_requests: payer, payee, amount, purpose). */
-  insert(table: 'txs' | 'tx_requests', rows: Record<string, unknown>[]) {
-    return (table === 'txs' ? ops.insertTxs : ops.insertRequests)(phpQ(), rows)
+  /** Add transactions or invoices between test accounts, made the way the PHP features make them (txs: uid1, uid2, amt, for1, for2; tx_requests: payer, payee, amount, purpose), or invitations (r_invites: inviter, email, code). */
+  insert(table: 'txs' | 'tx_requests' | 'r_invites', rows: Record<string, unknown>[]) {
+    return ({ txs: ops.insertTxs, tx_requests: ops.insertRequests, r_invites: ops.insertInvites })[table](phpQ(), rows)
   }
 
   /** Relate test accounts: each row has main, other and permission (a name like "manage"). Initialize removes them again. */

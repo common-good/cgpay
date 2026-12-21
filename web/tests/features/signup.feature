@@ -14,7 +14,19 @@ Scenario: A visitor sees the sign-up fields
   And see "email"
   And see "phone"
   And see "zip"
+  And see "source"
   And see "btn-signup"
+
+Scenario: A visitor outside the US is sent to support
+  When on page "signup"
+  And click "not-us"
+  Then see "Accounts outside the US are not supported yet."
+  And see "support@commongood.earth"
+  And disabled "btn-signup"
+
+  When click "not-us"
+  And click "btn-signup"
+  Then error "Please enter your full name."
 
 Rule: Validation stops a submit with missing or malformed fields
 
@@ -111,6 +123,25 @@ Scenario: A visitor describes a company, opens a personal account, and goes on t
   | fullName        | email                | flags        | steps                    | stepsLeft                                                    | signedBy        | manager         |
   | Zelda Phasezero | zelda.p0@example.com |              | signup verifyemail agree | verifyid contact preferences donate fund                     | Zelda Phasezero |                 |
   | Jan's Bakery    | jb@example.com       | confirmed,co | signup agree             | fund contact backing photo donate company crumbs verifyemail | Zelda Phasezero | Zelda Phasezero |
+
+Rule: A visitor who came by an invitation's link is linked to the member who invited them
+
+Scenario: A visitor signs up from an invitation and says who referred them
+  Given these "r_invites" rows:
+  | inviter | email                | code   |
+  | Bea     | zelda.p0@example.com | codeZ1 |
+  When on page "signup?code=codeZ1"
+  And input:
+  | fullName        | email                | phone        | zip   | source  |
+  | Zelda Phasezero | zelda.p0@example.com | 413-555-0199 | 01301 | a flyer |
+  And click "btn-signup"
+  Then on page "signup/check-email"
+  And these "signups" rows:
+  | fullName        | helper | flags     | source  |
+  | Zelda Phasezero | Bea    | confirmed | a flyer |
+  And these "r_invites" rows:
+  | inviter | code   | invitee |
+  | Bea     | codeZ1 | !0      |
 
 Rule: An email already in use cannot open another account
 
