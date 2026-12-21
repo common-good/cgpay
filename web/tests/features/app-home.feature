@@ -46,7 +46,9 @@ Scenario: A member opens History with no connection
   Given signed in as "Bea"
   And in the store app
   When click "nav-app"
-  And network off
+  Then see "balance"
+
+  When network off
   And click "nav-history"
   Then text "msg": "Not available: the internet cannot be reached right now."
   And on page "home"
@@ -76,7 +78,9 @@ Scenario: A member asks for a transfer to their bank with no connection
   And signed in as "Bea"
   And in the store app
   When click "nav-app"
-  And network off
+  Then see "balance"
+
+  When network off
   And click "btn-transfer"
   And click "dir-to"
   And input "amount": "40"
@@ -99,7 +103,9 @@ Scenario: A fiscally sponsored account chooses a category for a transfer with no
   And acting as "Gis"
   And in the store app
   When click "nav-app"
-  And network off
+  Then see "balance"
+
+  When network off
   And click "btn-transfer"
   And select "transfer-cat": "Payroll"
   And input "amount": "50"
@@ -120,7 +126,9 @@ Scenario: A company undoes a charge it made with no connection, before it was se
   And in the store app
   And camera shows "Dee"
   When click "nav-app"
-  And network off
+  Then see "balance"
+
+  When network off
   And scan "Dee" to "charge"
   And click "btn1"
   And input:
