@@ -9,14 +9,14 @@
 
   // The app's home: the website's own header and dashboard, from the data the server gave last (kept on the phone), so it looks and works as the website does.
   // Its links are app addresses, caught here: #scan:pay or #scan:charge opens the card scanner (offline too); #live:<path> opens that page of the website
-  // (php/<path>: of the member site) through onlive, which says when the internet cannot be reached. top: the app's own notices, above the dashboard.
+  // (php/<path>: of the member site) through onlive, which says when the internet cannot be reached. top: the app's own notices, above the dashboard; banner: above the header, as on the website (Manager Mode).
   // acctOpen: the account menu is open (the app opens it after a manager's unlock).
   type Props = {
-    kept: Kept & { live: boolean }, name: string, photo: string | null, items: Item[], acctOpen?: boolean, notice: Notice | null, ondismiss: () => void, top?: Snippet,
+    kept: Kept & { live: boolean }, name: string, photo: string | null, items: Item[], acctOpen?: boolean, notice: Notice | null, ondismiss: () => void, top?: Snippet, banner?: Snippet,
     onscan: (intent: 'pay' | 'charge') => void, onlive: (path: string) => void,
     onundo?: (t: InfoTx) => Promise<void>, ontransfer: (amount: number, cat?: number) => Promise<string>, oncancel?: (way: 'in' | 'out') => Promise<void>
   }
-  let { kept, name, photo, items, acctOpen = $bindable(false), notice, ondismiss, top, onscan, onlive, onundo, ontransfer, oncancel }: Props = $props()
+  let { kept, name, photo, items, acctOpen = $bindable(false), notice, ondismiss, top, banner, onscan, onlive, onundo, ontransfer, oncancel }: Props = $props()
 
   let open = $state(false)
   const live = (path: string) => `#live:${path}`
@@ -37,6 +37,7 @@
 </script>
 
 <div class="home" data-screen="home" onclickcapture={caught} role="presentation">
+  {@render banner?.()}
   <SiteHeader {name} {links} {items} {photo} bind:open bind:acctOpen />
   <Dashboard info={kept.info} {notice} {ondismiss} {top} payHref="#scan:pay" receiveHref="#scan:charge" transferHref={live('php/get')} link={p => live('php/' + p)}
     {onundo} {ontransfer} {oncancel} offline={!kept.live} asOf={kept.live ? '' : asOf} />

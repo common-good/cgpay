@@ -12,7 +12,7 @@ vi.mock('../../app/src/storage', () => ({
   }
 }))
 
-const { cachePhoto, cacheProfile, dropUnused, enqueue, flush, keepLast, lastTx, makeTransfer, offlinePhoto, refusals, twin, undoLast, unqueue, waiting } = await import('../../app/src/lib/tx')
+const { cachePhoto, cacheProfile, dropUnused, enqueue, flush, keepLast, lastTx, makeTransfer, offlinePhoto, refusals, sendTransfer, twin, undoLast, unqueue, waiting } = await import('../../app/src/lib/tx')
 const { dashData } = await import('../../app/src/lib/info')
 const { identity, unreachable } = await import('../../app/src/lib/api')
 const { parseQr } = await import('../../app/src/lib/qr')
@@ -247,6 +247,30 @@ describe('makeTransfer', () => {
     const f = answer('{"ok":true}')
     await flush()
     expect(JSON.parse(f.mock.calls[0][1].body as string)).toMatchObject({ otherId: 'AAAAJV', amount: '-50.00', cat: 9100 })
+  })
+})
+
+describe('sendTransfer', () => {
+  it('sends at once with a connection', async () => {
+    answer('{"ok":true}')
+    expect(await sendTransfer(await makeTransfer(d, 'AAAAJV', 100))).toEqual({ error: '', queued: false })
+    expect(await waiting()).toBe(0)
+  })
+  it('keeps it to send later without one', async () => {
+    vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch') })
+    expect(await sendTransfer(await makeTransfer(d, 'AAAAJV', -40))).toEqual({ error: '', queued: true })
+    expect(await waiting()).toBe(1)
+  })
+  it('gives the server\'s reason for a refusal and forgets the transfer', async () => {
+    answer('{"ok":false,"message":"Choose a category."}')
+    expect(await sendTransfer(await makeTransfer(d, 'AAAAJV', -40))).toEqual({ error: 'Choose a category.', queued: false })
+    expect(await refusals()).toEqual([])
+  })
+  it('names a refused transfer as one in the refusals', async () => {
+    await enqueue(await makeTransfer(d, 'AAAAJV', -40))
+    answer('{"ok":false,"message":"Too much."}')
+    await flush()
+    expect((await refusals())[0][1]).toMatch(/^Transfer of \$40\.00 to your bank on .*: Too much\.$/)
   })
 })
 

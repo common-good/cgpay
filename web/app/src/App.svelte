@@ -415,7 +415,6 @@
 
 {#snippet homeTop()}
   {#if demo}<p class="demo" data-testid="demo-mark">DEMO</p>{/if}
-  {#if scope}<ManagerBanner {until} onexit={relock} />{/if}
   {@render appNotices()}
   {#if otherAcct}{@render acctWarning()}{/if}
   {@render refusalBox()}
@@ -423,6 +422,8 @@
   {#if last && !dash?.live}<button type="button" class="out" data-testid="btn-undo-last" onclick={() => undoing = true}>Undo: ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}</button>{/if}
   {@render dialogs()}
 {/snippet}
+
+{#snippet managerBanner()}{#if scope}<ManagerBanner {until} onexit={relock} />{/if}{/snippet}
 
 {#snippet appNotices()}
   {#if stale}<p class="notice warn-old" data-testid="stale-warning">Some transactions have waited more than a day to send. Connect to the internet soon: Common Good refuses transactions more than 90 days old.</p>{/if}
@@ -459,7 +460,7 @@
 
 {#if dashHome && device && dash}
   <Home kept={dash} name={acct?.name ?? device.name} photo={acct?.photo ?? null} items={homeItems} bind:acctOpen={menuOpen}
-    notice={told ?? (notice ? { kind: 'info', text: notice } : null)} ondismiss={() => { told = null; notice = '' }} top={homeTop}
+    notice={told ?? (notice ? { kind: 'info', text: notice } : null)} ondismiss={() => { told = null; notice = '' }} top={homeTop} banner={managerBanner}
     onscan={start} onlive={liveTo} onundo={dash.live ? undoTx : undefined} ontransfer={transfer} oncancel={dash.live ? cancelTransfers : undefined} />
 {:else}
 <main data-screen={screen}>
