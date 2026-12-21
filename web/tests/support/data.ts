@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { expect } from '@playwright/test'
 import type { App } from '../steps/fixtures'
 import { rowProblems } from './compare'
@@ -42,6 +43,11 @@ export default {
    */
   setVar(app: App, name: string, value: unknown) {
     app.vars.set(name, resolve(value, undefined, app, { nicknames: false }))
+  },
+
+  /** Define a variable as the SHA-256 (hex) of a text, as the store app makes a transaction's proof (see app/src/lib/tx.ts). */
+  setVarHash(app: App, name: string, value: unknown) {
+    app.vars.set(name, createHash('sha256').update(String(resolve(value, undefined, app, { nicknames: false }))).digest('hex'))
   },
 
   /** Define a variable from a table, read in the given shape (see table.ts). Nicknames wait until the variable is used. */
