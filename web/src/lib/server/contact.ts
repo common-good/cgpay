@@ -7,7 +7,7 @@ import { hasBit, hasRisk, stepNum } from '../cg-defs'
 import { inTx, parseData, setRisk, stepDone, updateAcct, type Acct } from './acct-data'
 import { cryEmail, decry, fmtPhone } from './cry'
 import { shortName as baseName } from './acct-ids'
-import { checkPassword } from './drupal-password'
+import { checkPassword } from './password'
 import { rateLimit } from './rate-limit'
 import { tellAdmin } from './php-tell'
 import { StepError, progress } from './steps'
@@ -131,7 +131,7 @@ async function checkPass(agent: number, pass: string) {
   if (!rateLimit(`contact-pass:${agent}`).ok) throw new StepError('Too many tries. Wait a while, then try again.')
   const r = await one('SELECT pass FROM upeople WHERE id = ?', [agent])
   if (!pass) throw new StepError('Type your password to change your email address.')
-  if (!r?.pass || !checkPassword(pass, r.pass)) throw new StepError('That password is not right. Try again, or ask for a new password.')
+  if (!r?.pass || !(await checkPassword(pass, r.pass))) throw new StepError('That password is not right. Try again, or ask for a new password.')
 }
 
 /** The contact fields from a request body (missing ones empty; the mailing address is the same unless said otherwise). */

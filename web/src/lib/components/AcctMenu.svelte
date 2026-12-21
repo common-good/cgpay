@@ -1,5 +1,5 @@
 <script module lang="ts">
-  export type Item = { id: string, label: string, href?: string, onclick?: () => void }
+  export type Item = { id: string, label: string, href?: string, onclick?: () => void, newTab?: boolean }
 </script>
 
 <script lang="ts">
@@ -24,7 +24,7 @@
       <li class="who" data-testid="acct-menu-name">{name}</li>
       {#each items as it}
         <li role="none">
-          {#if it.href}<a role="menuitem" data-testid="menu-{it.id}" href={it.href}>{it.label}</a>
+          {#if it.href}<a role="menuitem" data-testid="menu-{it.id}" href={it.href} target={it.newTab ? '_blank' : undefined} rel={it.newTab ? 'noopener' : undefined}>{it.label}</a>
           {:else}<button role="menuitem" data-testid="menu-{it.id}" onclick={() => { open = false; it.onclick?.() }}>{it.label}</button>{/if}
         </li>
       {/each}

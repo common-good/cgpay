@@ -62,6 +62,16 @@ export default {
     expect(app.lastFetch.headers()['location'], `location "${url}"`).toBe(url.replace(/^php:/, phpBase() + '/'))
   },
 
+  /** The link with this id leads to this address ("php:x" is page x of the PHP site, "x" is page x of this site; a full URL as it is), in a new tab or not. */
+  async soLinkGoesTo(app: App, id: string, url: string, newTab = false) {
+    const el = app.page.getByTestId(id), at = `link "${id}" ${newTab ? 'opens' : 'goes to'} "${url}"`
+    await expect(el, at).toHaveAttribute('href', url.startsWith('php:') ? url.replace(/^php:/, phpBase() + '/') : /^(https?|mailto):/.test(url) ? url : '/' + url)
+    await (newTab ? expect(el, at).toHaveAttribute('target', '_blank') : expect(el, at).not.toHaveAttribute('target', '_blank'))
+  },
+
+  /** A phone-sized window, where the header's menu folds behind its button. */
+  async narrowScreen(app: App) { await app.page.setViewportSize({ width: 390, height: 800 }) },
+
   /** The browser holds this cookie with this value ("" means it holds none). */
   async soCookie(app: App, name: string, value: string) {
     const hit = (await app.page.context().cookies()).find(c => c.name === name)
@@ -377,9 +387,15 @@ export default {
   async soFocusOn(app: App, id: string) { await expect(app.page.getByTestId(id), `focus on "${id}"`).toBeFocused() },
 
   async soOnPage(app: App, path: string) {
-    if ((BUNDLED_MODE || app.storeApp) && ['signin', 'home', 'tx-start', 'scan', 'switch', 'tx', 'accounts', 'settings', 'unlock', 'feedback', 'close'].includes(path)) return await expect(app.page.locator(`[data-screen="${path}"]`), `on page "${path}" (bundled screen)`).toBeVisible({ timeout: 15_000 })
+    const here = new RegExp(`^[^/]+//[^/]+/${escapeRegExp(path)}$`), screen = app.page.locator(`[data-screen="${path}"]`)
+    if ((BUNDLED_MODE || app.storeApp) && ['signin', 'home', 'tx-start', 'scan', 'switch', 'tx', 'accounts', 'settings', 'unlock', 'feedback', 'close'].includes(path)) {
+      if (app.storeApp) return await expect(screen, `on page "${path}" (bundled screen)`).toBeVisible({ timeout: 15_000 })
+      return await expect(async () => { // outside the store app the live site has a page of that name too (feedback)
+        if (!here.test(app.page.url()) || app.page.url().startsWith(BUNDLED)) await expect(screen).toBeVisible({ timeout: 500 })
+      }, `on page "${path}" (bundled screen or this site's page)`).toPass({ timeout: 15_000 })
+    }
     if (app.storeApp && !path) await expect(app.page, 'on page "" (left the bundled screens)').not.toHaveURL(new RegExp(`^${escapeRegExp(BUNDLED)}`), { timeout: 15_000 })
-    await expect(app.page, `on page "${path}"`).toHaveURL(new RegExp(`^[^/]+//[^/]+/${escapeRegExp(path)}$`), { timeout: 15_000 })
+    await expect(app.page, `on page "${path}"`).toHaveURL(here, { timeout: 15_000 })
   },
 
   // A page on the PHP member site, by its path below PUBLIC_PHP_BASE_URL.
@@ -387,19 +403,19 @@ export default {
     await expect(app.page, `on PHP page "${path}"`).toHaveURL(new RegExp(`/cgmembers/${escapeRegExp(path)}$`), { timeout: 15_000 })
   },
 
-  /** The Pay and Charge buttons lead to the legacy app ("legacy app"), the PHP pages ("PHP") or the store app's bundled screens ("bundled screens"). */
+  /** The Pay and Charge buttons lead to the legacy app ("legacy app"), node's Pay and Charge form ("form") or the store app's bundled screens ("bundled screens"). */
   async soPayAndChargeGoTo(app: App, where: string) {
     const link = (n: number) => app.page.locator('.actions .action-btn').nth(n)
     const at = `pay and charge go to "${where}"`
     if (where === 'legacy app') {
       await expect(link(0), at).toHaveAttribute('href', `${LEGACY_APP}/handoff#intent=pay`)
       await expect(link(1), at).toHaveAttribute('href', `${LEGACY_APP}/handoff#intent=charge`)
-    } else if (where === 'PHP') {
-      await expect(link(0), at).toHaveAttribute('href', /tx\/pay$/)
-      await expect(link(1), at).toHaveAttribute('href', /tx\/charge$/)
+    } else if (where === 'form') {
+      await expect(link(0), at).toHaveAttribute('href', '/tx/pay')
+      await expect(link(1), at).toHaveAttribute('href', '/tx/charge')
     } else if (where === 'bundled screens') {
       for (const [n, intent] of [[0, 'pay'], [1, 'charge']] as const) await expect(link(n), at).toHaveAttribute('href', new RegExp(`^${BUNDLED}/#intent=${intent}&acct=\\d+$`))
-    } else throw new Error(`${at}: say "legacy app", "PHP" or "bundled screens".`)
+    } else throw new Error(`${at}: say "legacy app", "form" or "bundled screens".`)
   },
 
   /** Something is visible: an element if the text looks like an element id, otherwise literal text. */
@@ -409,11 +425,11 @@ export default {
     else await expect(app.page.getByText(v).first(), `see "${v}" (as text)`).toBeVisible()
   },
 
-  /** Something is not there: an element if the text looks like an element id, otherwise literal text. */
+  /** Something is not visible (not there, or hidden): an element if the text looks like an element id, otherwise literal text. */
   async soSeeNot(app: App, what: string) {
     const v = text(app, what)
-    if (looksLikeId(v)) await expect(app.page.getByTestId(v), `see not "${v}" (as an element id)`).toHaveCount(0)
-    else await expect(app.page.getByText(v), `see not "${v}" (as text)`).toHaveCount(0)
+    if (looksLikeId(v)) await expect(app.page.getByTestId(v).filter({ visible: true }), `see not "${v}" (as an element id)`).toHaveCount(0)
+    else await expect(app.page.getByText(v).filter({ visible: true }), `see not "${v}" (as text)`).toHaveCount(0)
   },
 
   async soSignedIn(app: App, who: string) { await checkSignedIn(app, who) },

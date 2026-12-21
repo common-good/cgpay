@@ -42,7 +42,8 @@ export type InfoResponse = {
 export type BankInfo = {
   hasBank: boolean, sponsored: boolean, bankId: string, achMin: number,
   maxIn: number, maxOut: number,                                  // the most from and to the bank now
-  pendingIn: number, pendingOut: number, pendingOther: number     // transfers on the way: in and out can be canceled, other cannot
+  pendingIn: number, pendingOut: number, pendingOther: number,    // transfers on the way: in and out can be canceled, other cannot
+  cats?: { id: number, name: string }[]                           // the categories a transfer chooses one from (a sponsored account's)
 }
 
 /** The reason to refuse a transfer before sending it ('' if none): amount positive from the bank, negative to it. The server checks again. */

@@ -43,7 +43,7 @@
     const pwaBase = data.cgpayPwaUrl.replace(/\/+$/, '')
     return hasCamera && pwaBase
       ? `${pwaBase}/handoff#intent=${intent}`
-      : phpUrl(`tx/${intent}`)
+      : `/tx/${intent}`
   }
 
   /**
@@ -125,8 +125,8 @@
   }
 
   // The Transfer sheet: a request that is in shows a notice and the new pending amount; a refusal stays in the sheet.
-  async function transfer(amount: number) {
-    const r = await post('transfer', { amount })
+  async function transfer(amount: number, cat?: number) {
+    const r = await post('transfer', { amount, cat })
     if (!r.ok) return r.message || 'That transfer is not possible.'
     message = { kind: 'info', text: transferNotice(amount) }
     await loadInfo(true)
@@ -155,9 +155,6 @@
   </a>
 {/snippet}
 
-{#snippet cardLink()}
-  <a class="card-link" href="/card" data-testid="card-link"><Icon name="chevron" size={16} /> Print your card</a>
-{/snippet}
 
 <svelte:window onpageshow={onPageShow} onvisibilitychange={onVisible} />
 
@@ -169,14 +166,13 @@
       <div class="alert alert-error" role="alert"><Icon name="alert" size={20} /><p><strong>Something went wrong</strong><br />{error}</p></div>
     </main>
   {:else if info}
-    <Dashboard {info} top={data.setup ? setupCard : data.askPhoto ? photoCard : data.card ? cardLink : undefined} notice={message} ondismiss={() => message = null} {link}
-      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} txOff={!phpBase && !(hasCamera && data.cgpayPwaUrl)} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
+    <Dashboard {info} top={data.setup ? setupCard : data.askPhoto ? photoCard : undefined} cardHref={data.card ? '/card' : undefined} notice={message} ondismiss={() => message = null} {link}
+      payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
   {/if}
 </div>
 
 <style>
   .dash { flex: 1; display: flex; flex-direction: column; }
   .setup { text-decoration: none; margin-bottom: var(--sp-4); }
-  .card-link { display: inline-flex; align-items: center; gap: var(--sp-1); align-self: flex-end; margin-bottom: var(--sp-3); font-size: var(--fs-sm); }
   .centered { flex: 1; display: grid; place-items: center; padding: var(--sp-6) var(--gutter); }
 </style>
