@@ -83,7 +83,7 @@ Scenario: This device in the store app's profile menu opens the app's settings s
   And click "menu-settings"
   Then on page "settings"
 
-Scenario: The store app's profile menu has the website's items, with Device Settings, and the header has no Scan item
+Scenario: The store app's profile menu has the website's items, and the header has no Scan item
   Given signed in as "Bea"
   And on page ""
   And in the store app

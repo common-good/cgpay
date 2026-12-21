@@ -90,7 +90,7 @@ Scenario: A member asks to type a payment with no connection
   And click "btn-type"
   Then text "type-offline": "Not available: the internet cannot be reached right now."
 
-Rule: The home's account menu has the website's items, with Device Settings
+Rule: The home's account menu has the website's items
 
 Scenario: A member opens the account menu on the app's home
   Given signed in as "Bea"
