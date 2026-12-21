@@ -4,6 +4,7 @@ import { acct, isNickname } from './accounts'
 import { resolve } from './magic'
 import { writeCameraVideo } from './camera'
 import { qrOf, uidOf } from './accounts'
+import { setPasscode } from './signin-codes'
 
 // What the steps do in the browser. The only place that knows element ids (data-testid) and URLs.
 // Checks are named so... and say what they were looking for when they fail.
@@ -197,10 +198,13 @@ export default {
   /** Turn multi-factor authentication on for this account, so signing in asks for the emailed passcode. */
   async mfaOn(app: App, who: string) { await app.testDb.mfaOn(uidOf(who)) },
 
-  /** Read the passcode PHP emailed for the sign-in that asked for one into the variable "passcode" (the email itself is out of reach of a test). */
+  /**
+   * Put the passcode emailed for the sign-in that asked for one into the variable "passcode" (the email itself is out of reach of a test):
+   * set by the test when node made it (node keeps only its hash; its handle is 64 hex digits), else read from PHP's handle.
+   */
   async passcodeEmailed(app: App) {
     await expect.poll(() => app.mfa, 'passcode emailed: the sign-in asked for one').toBeTruthy()
-    app.vars.set('passcode', await app.testDb.passcode(app.mfa!))
+    app.vars.set('passcode', /^[0-9a-f]{64}$/.test(app.mfa!) ? await setPasscode(app.mfa!) : await app.testDb.passcode(app.mfa!))
   },
 
   /** Read the code PHP emailed to this new account for finishing its signup into the variables "qid" and "code" (the email itself is out of reach of a test). */
@@ -332,6 +336,10 @@ export default {
     await page.getByTestId('password').fill(acct(who).password ?? '')
     await page.getByTestId('btn-signin').click()
     await expect(page, `signed in as "${who}" (the dashboard)`).toHaveURL(/^[^/]+\/\/[^/]+\/$/, { timeout: 15_000 })
+  },
+
+  async browserCookie(app: App, name: string, value: string) {
+    await app.page.context().addCookies([{ name, value, domain: 'localhost', path: '/', secure: true, httpOnly: true }])
   },
 
   /**
