@@ -21,7 +21,7 @@ export const IP_FAILS = 50, IP_SECS = 3600 // PHP MAX_IP_FAILS, an hour
 export const USER_FAILS = 10, USER_SECS = 6 * 3600 // PHP MAX_PW_FAILS, per account and address
 export const CODE_SECS = 600, CODE_TRIES = 5
 export const PW_MIN_SCORE_ADMIN = 5.42 // PHP PW_MIN_SCORE_ADMIN
-export const TRUST_COOKIE = 'cgdevice'
+export const TRUST_COOKIE = 'cgDevice'
 const TRUST_SECS = 365 * 24 * 3600
 const IP_EVENT = 'failed_login_attempt_ip', USER_EVENT = 'failed_login_attempt_user'
 const DEFAULT_MENU = ['Dashboard', 'History', 'Community', 'Settings']
@@ -84,7 +84,7 @@ const succeeded = (ip: string, uid: number) => remove('flood', { event: USER_EVE
 export const addressBlocked = (ip: string, t = now()) => flooding(ip, null, t)
 export const addressFailed = (ip: string, t = now()) => failed(ip, null, t)
 
-/** Whether this browser (its cgdevice key) is trusted for the account; a trusted one is marked used now. */
+/** Whether this browser (its cgDevice key) is trusted for the account; a trusted one is marked used now. */
 async function trusted(uid: number, key: string | undefined, t: number) {
   if (!key) return false
   const [rows] = await pool.query<RowDataPacket[]>('SELECT id FROM device_trust WHERE uid = ? AND deviceHash = ?', [uid, sha(key)])
@@ -185,7 +185,7 @@ export async function confirm(handle: string, code: string, ip: string, app = fa
   return { ok: true, uid: r.uid, ctx: r.ctx ? JSON.parse(r.ctx) as AppCtx : null }
 }
 
-/** Trust this browser for the account from now on: keep its cgdevice key (or give it one) and record its hash. */
+/** Trust this browser for the account from now on: keep its cgDevice key (or give it one) and record its hash. */
 export async function trustBrowser(cookies: Cookies, uid: number, t = now()) {
   const key = cookies.get(TRUST_COOKIE) || randomBytes(32).toString('hex')
   cookies.set(TRUST_COOKIE, key, { path: '/', httpOnly: true, secure: true, sameSite: 'lax', domain: phpCookieDomain(), maxAge: TRUST_SECS })
