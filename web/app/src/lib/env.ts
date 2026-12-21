@@ -2,6 +2,7 @@
 // scanning the other kind switches the app. Each env keeps its own sign-in on the phone, so switching back does not ask again.
 import { store } from '../storage'
 import { secret } from './secure'
+import { hostOf } from './host'
 
 export const START: string = import.meta.env.VITE_START_ENV || 'test'
 /** Where the legacy CGPay app lived for this env (only main had real members), or '' (nothing to look for). */
@@ -36,7 +37,7 @@ export async function resetEnv() {
 }
 
 /** The pay site of an env (the tests point the envs at the server under test). */
-export const liveOf = (e: string) => (urls[e] || `https://pay.${e}.commongood.earth`).replace(/\/$/, '')
+export const liveOf = (e: string) => (urls[e] || `https://pay.${hostOf(e)}`).replace(/\/$/, '')
 export const live = () => liveOf(env())
 
 /** Whether a card of this kind (see cardKind) is not for the env the app is in. */

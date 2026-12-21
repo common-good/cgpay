@@ -42,7 +42,7 @@ describe('which env a card belongs to', () => {
   })
   it('puts each env at its own pay site', () => {
     expect(liveOf('demo')).toBe('https://pay.demo.commongood.earth')
-    expect(liveOf('main')).toBe('https://pay.main.commongood.earth')
+    expect(liveOf('main')).toBe('https://pay.members.commongood.earth')
     expect(liveOf('beta')).toBe('https://pay.beta.commongood.earth')
     expect(liveOf('staging')).toBe('https://pay.staging.commongood.earth')
   })
@@ -153,5 +153,19 @@ describe('resetEnv', () => {
     await resetEnv()
     await restoreEnv()
     expect(env()).toBe(START)
+  })
+})
+
+describe('the hosts a build lets its WebView open', () => {
+  const allowed = async (start: string) => {
+    vi.resetModules()
+    vi.stubEnv('START_ENV', start)
+    try { return (await import('../../app/capacitor.config')).default.server?.allowNavigation } finally { vi.unstubAllEnvs() }
+  }
+  it('lets a production build open the members hosts, main (old links redirect from there) and demo', async () => {
+    expect(await allowed('main')).toEqual(['main.commongood.earth', '*.main.commongood.earth', 'members.commongood.earth', '*.members.commongood.earth', 'demo.commongood.earth', '*.demo.commongood.earth'])
+  })
+  it('lets a test build open test and demo only', async () => {
+    expect(await allowed('test')).toEqual(['test.commongood.earth', '*.test.commongood.earth', 'demo.commongood.earth', '*.demo.commongood.earth'])
   })
 })
