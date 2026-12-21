@@ -57,6 +57,27 @@ Scenario: A wrong password gets nothing
   And on page "signin"
   And count "app_tokens" is 0
 
+Scenario: An account not yet set up cannot sign in to the app
+  Given these "users" rows:
+  | uid | flags |
+  | Bea | 0     |
+  And store app has no account
+  When input:
+  | identifier | password |
+  | Bea Two    | k        |
+  And click "btn-signin"
+  Then error "This account cannot sign in yet."
+  And count "app_tokens" is 0
+
+Scenario: A company cannot sign in to the app
+  Given store app has no account
+  When input:
+  | identifier | password |
+  | Citre      | k        |
+  And click "btn-signin"
+  Then error "Invalid account ID or password."
+  And count "app_tokens" is 0
+
 Scenario: The app stays signed in when it is opened again
   Given store app has no account
   When input:

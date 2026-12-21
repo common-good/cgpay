@@ -3,12 +3,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 const privateEnv = { PHP_SSO_SECRET: 'test-secret' }
 vi.mock('$env/dynamic/private', () => ({ get env() { return privateEnv } }))
 
-// The database as signin.ts sees it: flood counts by event, the stored hash, a trusted browser, a passcode row.
-let db: { flood: Record<string, number>; pass: string; trust: boolean; code: object | null }
+// The database as signin.ts sees it: flood counts by event, the stored hash, a trusted browser and app installation, a passcode row.
+let db: { flood: Record<string, number>; pass: string; trust: boolean; appTrust: boolean; code: object | null }
 const query = vi.fn(async (sql: string, args: unknown[]) => {
   if (sql.includes('FROM flood')) return [[{ n: db.flood[args[0] as string] ?? 0 }]]
   if (sql.includes('SELECT pass')) return [[{ pass: db.pass }]]
   if (sql.includes('FROM device_trust')) return [db.trust ? [{ id: 4 }] : []]
+  if (sql.includes('FROM app_tokens')) return [db.appTrust ? [{ id: 6 }] : []]
   if (sql.includes('FROM signin_codes')) return [db.code ? [db.code] : []]
   return [[{ name: 'Bea Two' }]]
 })
@@ -28,16 +29,17 @@ vi.mock('../../src/lib/server/php-login', () => ({
 }))
 vi.mock('../../src/lib/server/php-reset', () => ({ phpSendCode: (...a: unknown[]) => phpSendCode(...a) }))
 
-const { signin, confirm, codeHash, trustBrowser, IP_FAILS, USER_FAILS, CODE_SECS, CODE_TRIES } = await import('../../src/lib/server/signin')
+const { signin, appSignin, confirm, codeHash, trustBrowser, IP_FAILS, USER_FAILS, CODE_SECS, CODE_TRIES } = await import('../../src/lib/server/signin')
 
 const NOW = 1_800_000_000
 const IP = '10.0.0.1'
+const CTX = { label: 'Phone', deviceKey: 'dk', actFor: 7 }
 const bea = { uid: 5, ok: true, co: false, admin: false, mfa: false, strong: false, avoid: [] as string[] }
 const inserted = (table: string) => insert.mock.calls.filter(c => c[0] === table).map(c => c[1])
 
 beforeEach(() => {
   vi.clearAllMocks()
-  db = { flood: {}, pass: '$argon2id$stored', trust: false, code: null }
+  db = { flood: {}, pass: '$argon2id$stored', trust: false, appTrust: false, code: null }
   phpAccount.mockResolvedValue(bea)
   phpSendCode.mockResolvedValue('email')
   insert.mockResolvedValue({ insertId: 9, affectedRows: 1 })
@@ -115,39 +117,72 @@ describe('signin', () => {
 })
 
 describe('confirm', () => {
-  const row = (more = {}) => ({ id: 3, uid: 5, codeHash: codeHash(5, '12345678'), tries: 0, expires: NOW + 60, usedAt: null, ...more })
+  const row = (more = {}) => ({ id: 3, uid: 5, codeHash: codeHash(5, '12345678'), tries: 0, expires: NOW + 60, usedAt: null, ctx: null, ...more })
 
   it('signs in with the right passcode, once', async () => {
     db.code = row()
-    expect(await confirm('h', ' 12345678 ', IP, NOW)).toEqual({ ok: true, uid: 5 })
+    expect(await confirm('h', ' 12345678 ', IP, false, NOW)).toEqual({ ok: true, uid: 5, ctx: null })
     expect(update).toHaveBeenCalledWith('signin_codes', { tries: 1 }, { id: 3, tries: 0 })
-    expect(update).toHaveBeenCalledWith('signin_codes', { usedAt: NOW }, { id: 3, usedAt: null })
+    expect(update).toHaveBeenCalledWith('signin_codes', { usedAt: NOW, ctx: null }, { id: 3, usedAt: null })
     db.code = row({ usedAt: NOW })
-    expect(await confirm('h', '12345678', IP, NOW)).toEqual({ ok: false, why: 'bad-handle' })
+    expect(await confirm('h', '12345678', IP, false, NOW)).toEqual({ ok: false, why: 'bad-handle' })
   })
 
   it('refuses a wrong passcode and counts it as a failed sign-in', async () => {
     db.code = row()
-    expect(await confirm('h', '87654321', IP, NOW)).toEqual({ ok: false, why: 'bad-code' })
+    expect(await confirm('h', '87654321', IP, false, NOW)).toEqual({ ok: false, why: 'bad-code' })
     expect(inserted('flood')).toHaveLength(2)
   })
 
   it('refuses a handle out of tries, an expired one, one lost to a parallel try, and an unknown one', async () => {
     db.code = row({ tries: CODE_TRIES })
-    expect(await confirm('h', '12345678', IP, NOW)).toEqual({ ok: false, why: 'bad-handle' })
+    expect(await confirm('h', '12345678', IP, false, NOW)).toEqual({ ok: false, why: 'bad-handle' })
     db.code = row({ expires: NOW })
-    expect(await confirm('h', '12345678', IP, NOW)).toEqual({ ok: false, why: 'expired' })
+    expect(await confirm('h', '12345678', IP, false, NOW)).toEqual({ ok: false, why: 'expired' })
     db.code = row()
     update.mockResolvedValueOnce({ affectedRows: 0 })
-    expect(await confirm('h', '12345678', IP, NOW)).toEqual({ ok: false, why: 'bad-handle' })
+    expect(await confirm('h', '12345678', IP, false, NOW)).toEqual({ ok: false, why: 'bad-handle' })
     db.code = null
-    expect(await confirm('h', '12345678', IP, NOW)).toEqual({ ok: false, why: 'bad-handle' })
+    expect(await confirm('h', '12345678', IP, false, NOW)).toEqual({ ok: false, why: 'bad-handle' })
   })
 
   it('stops an account that failed too often from that address', async () => {
     db.code = row()
     db.flood.failed_login_attempt_user = USER_FAILS
-    expect(await confirm('h', '12345678', IP, NOW)).toEqual({ ok: false, why: 'flooding' })
+    expect(await confirm('h', '12345678', IP, false, NOW)).toEqual({ ok: false, why: 'flooding' })
+  })
+
+  it('gives the store app back what its token needs, and keeps the website and the app to their own handles', async () => {
+    db.code = row({ ctx: JSON.stringify(CTX) })
+    expect(await confirm('h', '12345678', IP, false, NOW)).toEqual({ ok: false, why: 'bad-handle' })
+    expect(await confirm('h', '12345678', IP, true, NOW)).toEqual({ ok: true, uid: 5, ctx: CTX })
+    db.code = row()
+    expect(await confirm('h', '12345678', IP, true, NOW)).toEqual({ ok: false, why: 'bad-handle' })
+  })
+})
+
+describe('appSignin', () => {
+  it('refuses an account not yet ok, after the right password', async () => {
+    expect(await appSignin({ ...bea, ok: false }, 'Right1!', IP, CTX, false, NOW)).toEqual({ ok: false, why: 'not-ok' })
+    expect(await appSignin({ ...bea, ok: false }, 'wrong', IP, CTX, false, NOW)).toEqual({ ok: false, why: 'bad-login' })
+  })
+
+  it('skips the passcode on an app installation trusted for the account, not on a trusted browser', async () => {
+    db.trust = true
+    const r = await appSignin({ ...bea, mfa: true }, 'Right1!', IP, CTX, false, NOW) as { ok: true; mfa: string }
+    expect(r.mfa).toMatch(/^[0-9a-f]{64}$/)
+    expect(inserted('signin_codes')[0]).toMatchObject({ ctx: JSON.stringify(CTX) })
+    db.appTrust = true
+    expect(await appSignin({ ...bea, mfa: true }, 'Right1!', IP, CTX, false, NOW)).toEqual({ ok: true, uid: 5 })
+  })
+
+  it('takes a demo card alone, with no password to check or count, and may skip the passcode', async () => {
+    expect(await appSignin(bea, null, IP, CTX, false, NOW)).toEqual({ ok: true, uid: 5 })
+    expect(await appSignin({ ...bea, mfa: true }, null, IP, CTX, true, NOW)).toEqual({ ok: true, uid: 5 })
+    expect(await appSignin({ ...bea, co: true }, null, IP, CTX, false, NOW)).toEqual({ ok: false, why: 'bad-login' })
+    expect(await appSignin(null, null, IP, CTX, false, NOW)).toEqual({ ok: false, why: 'bad-login' })
+    expect(insert).not.toHaveBeenCalled()
+    expect(remove).not.toHaveBeenCalled()
   })
 })
 

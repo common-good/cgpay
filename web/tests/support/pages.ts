@@ -200,7 +200,7 @@ export default {
 
   /**
    * Put the passcode emailed for the sign-in that asked for one into the variable "passcode" (the email itself is out of reach of a test):
-   * read from PHP's handle for a store app sign-in, or set by the test for a website one (node keeps only its hash).
+   * set by the test when node made it (node keeps only its hash; its handle is 64 hex digits), else read from PHP's handle.
    */
   async passcodeEmailed(app: App) {
     await expect.poll(() => app.mfa, 'passcode emailed: the sign-in asked for one').toBeTruthy()
