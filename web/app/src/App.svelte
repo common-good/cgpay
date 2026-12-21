@@ -10,8 +10,12 @@
   import { Capacitor } from '@capacitor/core'
   import type { Device } from '$lib/app-shell'
   import { store } from './storage'
-  import { dropUnused, flush, lastTx, money, oldestWaiting, refusals, undoLast, unqueue, waiting, UNDO_MS, type Last } from './lib/tx'
+  import { dropUnused, flush, lastTx, makeTransfer, money, oldestWaiting, refusals, sendTransfer, undoLast, unqueue, waiting, UNDO_MS, type Last } from './lib/tx'
   import { toDashboard } from './lib/leave'
+  import { ask as askServer, dashData, type Kept } from './lib/info'
+  import { transferNotice, undoNotice, type InfoTx, type UndoResult } from '$lib/info'
+  import type { Notice } from '$lib/components/Dashboard.svelte'
+  import Home from './Home.svelte'
   import { claimCode, claimNonce, enterUrl, keep, movedCode, movedParam, refresh, signOut, token, type Signed } from './lib/auth'
   import { Browser } from '@capacitor/browser'
   import { choose, current, member, several, type Account } from './lib/accounts'
@@ -62,6 +66,17 @@
   let last = $state<Last | null>(null), undoing = $state(false) // the last transaction, while it can be undone; asking whether to
   $effect(() => { if (screen === 'home') lastTx().then(l => last = l) })
   $effect(() => { if (last) { const t = setTimeout(() => last = null, last.at + UNDO_MS - now()); return () => clearTimeout(t) } })
+  let dash = $state<(Kept & { live: boolean }) | null>() // the dashboard's data, now or as kept on the phone (see Home); null: none, undefined: not asked yet
+  let told = $state<Notice | null>(null) // what the dashboard says about the last thing done on it (an undo, a transfer)
+  const UNAVAILABLE = 'Not available: the internet cannot be reached right now.'
+  const homeItems = [
+    { id: 'accounts', label: 'Change account', onclick: () => open('accounts') },
+    { id: 'settings', label: 'Device Settings', onclick: () => open('settings') },
+    { id: 'feedback', label: 'Feedback', onclick: () => screen = 'feedback' },
+    { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
+  ]
+  $effect(() => { if (screen === 'home' && !register) refreshDash() })
+  async function refreshDash() { dash = device ? await dashData(device) : null }
   let txView = $state<Tx>()
   let seen = '' // the card the scanner returned last: still in view when Back returns to the scanner, so it is not taken again
   let register = $state(false) // the chosen account is a company's cash register on this phone (see lib/register)
@@ -351,6 +366,30 @@
 
   function start(what: string) { intent = what; seen = ''; notice = ''; otherAcct = ''; screen = device!.isCo ? 'scan' : 'tx-start' }
 
+  // A page of the website (php/<path>: of the member site), signed in from the token; or, offline, why not.
+  async function liveTo(path: string) { if (!await goLive(path || undefined)) { told = null; notice = UNAVAILABLE } }
+
+  // The dashboard's undo, Transfer sheet and cancel: through the server, or (a transfer) queued until there is a connection.
+  async function undoTx(t: InfoTx) {
+    const r = await askServer(device!, 'undo', { xid: t.xid })
+    told = r ? undoNotice(t, r as UndoResult) : { kind: 'error', text: UNAVAILABLE }; notice = ''
+    await refreshDash()
+  }
+  async function transfer(amount: number, cat?: number) {
+    const b = dash?.info.bank
+    if (!device || !b) return UNAVAILABLE
+    const r = await sendTransfer(await makeTransfer(device, b.bankId, amount, cat))
+    if (r.error) return r.error
+    told = { kind: 'info', text: r.queued ? 'Your transfer request will be sent when there is a connection.' : transferNotice(amount) }; notice = ''
+    queued = await waiting(); await refreshDash()
+    return ''
+  }
+  async function cancelTransfers(way: 'in' | 'out') {
+    const r = await askServer(device!, 'transfer-cancel', { way })
+    told = !r ? { kind: 'error', text: UNAVAILABLE } : r.ok ? { kind: 'info', text: `Your transfer ${way === 'in' ? 'from' : 'to'} your bank is canceled.` } : { kind: 'error', text: String(r.message ?? 'That could not be done.') }
+    notice = ''; await refreshDash()
+  }
+
   // A transaction is done. A cash register stays in the app: back to its home screen with the message, locked again after a payment (a refund is usually a one-off,
   // and right after it is when a manager walks away).
   async function txDone(msg = '', offline = false) {
@@ -371,11 +410,57 @@
   {/if}
 {/snippet}
 
+{#snippet homeTop()}
+  {#if demo}<p class="demo" data-testid="demo-mark">DEMO</p>{/if}
+  {@render appNotices()}
+  {#if otherAcct}{@render mismatch()}{/if}
+  {@render refusalBox()}
+  {#if queued}<p class="alert alert-info" data-testid="queued">{queued} transaction{queued == 1 ? '' : 's'} waiting to send</p>{/if}
+  {#if last && !dash?.live}<button type="button" class="out" data-testid="btn-undo-last" onclick={() => undoing = true}>Undo: ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}</button>{/if}
+  {@render dialogs()}
+{/snippet}
+
+{#snippet appNotices()}
+  {#if stale}<p class="notice warn-old" data-testid="stale-warning">Some transactions have waited more than a day to send. Connect to the internet soon: Common Good refuses transactions more than 90 days old.</p>{/if}
+  {#if low}<p class="notice" data-testid="battery-warning">The battery is low. Plug in the phone, so payments do not stop.</p>{/if}
+  {#if clock}<p class="notice" data-testid="clock-notice">This phone's clock is {Math.abs(clock)} minutes {clock > 0 ? 'slow' : 'fast'}. The app records transactions at the right time anyway, but please set the phone to get its time automatically.</p>{/if}
+{/snippet}
+
+{#snippet mismatch()}
+  <div class="warn" role="alertdialog" data-testid="acct-warning">
+    <p>The website is using {otherAcct}, but this app is set to {acct?.name}.</p>
+    <button data-testid="btn-acct-proceed" onclick={proceed}>Continue as {acct?.name}</button>
+    {#if otherA}<button data-testid="btn-acct-switch" onclick={() => change(otherA)}>Switch to {otherAcct}</button>{/if}
+    <button data-testid="btn-acct-change" onclick={() => change()}>Change account</button>
+    <button class="out" data-testid="btn-acct-cancel" onclick={() => toDashboard(live())}>Cancel</button>
+  </div>
+{/snippet}
+
+{#snippet dialogs()}
+  {#if undoing && last}
+    <div class="warn" role="alertdialog" data-testid="undo-warning">
+      <p>Reverse the transaction of ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}?</p>
+      <button data-testid="btn-undo-yes" onclick={undoNow}>Yes, reverse it</button>
+      <button class="out" data-testid="btn-undo-no" onclick={() => undoing = false}>No</button>
+    </div>
+  {/if}
+  {#if confirming}
+    <div class="warn" role="alertdialog" data-testid="signout-warning">
+      <p>{queued} transaction{queued == 1 ? '' : 's'} still waiting to send will be lost if you sign out now.</p>
+      <button data-testid="btn-signout-anyway" onclick={() => leave()}>Sign out anyway</button>
+      <button class="out" data-testid="btn-cancel-signout" onclick={() => confirming = false}>Cancel</button>
+    </div>
+  {/if}
+{/snippet}
+
+{#if screen === 'home' && !register && device && dash}
+  <Home kept={dash} name={acct?.name ?? device.name} photo={acct?.photo ?? null} items={homeItems} bind:open={menuOpen}
+    notice={told ?? (notice ? { kind: 'info', text: notice } : null)} ondismiss={() => { told = null; notice = '' }} top={homeTop}
+    onscan={start} onlive={liveTo} onundo={dash.live ? undoTx : undefined} ontransfer={transfer} oncancel={dash.live ? cancelTransfers : undefined} />
+{:else}
 <main data-screen={screen}>
   {#if demo}<p class="demo" data-testid="demo-mark">DEMO</p>{/if}
-  {#if stale && screen === 'home'}<p class="notice warn-old" data-testid="stale-warning">Some transactions have waited more than a day to send. Connect to the internet soon: Common Good refuses transactions more than 90 days old.</p>{/if}
-  {#if low && screen === 'home'}<p class="notice" data-testid="battery-warning">The battery is low. Plug in the phone, so payments do not stop.</p>{/if}
-  {#if clock && screen === 'home'}<p class="notice" data-testid="clock-notice">This phone's clock is {Math.abs(clock)} minutes {clock > 0 ? 'slow' : 'fast'}. The app records transactions at the right time anyway, but please set the phone to get its time automatically.</p>{/if}
+  {#if screen === 'home'}{@render appNotices()}{/if}
   {#if register && scope && screen && screen !== 'signin'}<ManagerBanner {until} onexit={relock} slim={screen === 'scan'} />{/if}
   {#if screen && screen !== 'home' && screen !== 'signin' && screen !== 'moving'}<button class="back" data-testid="btn-back" onclick={back}>Back</button>{/if}
   {#if screen === 'moving'}
@@ -411,52 +496,23 @@
     {#if asking}
       <ManagerSignin {busy} {owner} error={unlockError} onscan={() => { intent = 'unlock'; seen = ''; screen = 'scan' }} onpassword={p => doUnlock({ password: p })} oncancel={() => { asking = false; after = '' }} />
     {/if}
-  {:else if screen === 'home'}
+  {:else if screen === 'home' && dash !== undefined}<!-- no dashboard to show: no account the app can act for, or nothing kept from the server and no connection -->
     <div class="head">
       <h1>CGPay</h1>
-      {#if signedIn}
-        <AcctMenu bind:open={menuOpen} name={acct?.name ?? device?.name ?? ''} photo={acct?.photo} items={[
-          ...(scope === 'company' ? [] : [{ id: 'accounts', label: 'Change account', onclick: () => open('accounts') }]), // another manager's unlock opens only the company
-          { id: 'settings', label: 'Device Settings', onclick: () => open('settings') },
-          { id: 'feedback', label: 'Feedback', onclick: () => screen = 'feedback' },
-          { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
-        ]} />
-      {/if}
+      {#if signedIn}<AcctMenu bind:open={menuOpen} name={acct?.name ?? device?.name ?? ''} photo={acct?.photo} items={homeItems} />{/if}
     </div>
     {#if notice}<p class="notice" data-testid="notice">{notice}</p>{/if}
-    {#if otherAcct}
-      <div class="warn" role="alertdialog" data-testid="acct-warning">
-        <p>The website is using {otherAcct}, but this app is set to {acct?.name}.</p>
-        <button data-testid="btn-acct-proceed" onclick={proceed}>Continue as {acct?.name}</button>
-        {#if otherA}<button data-testid="btn-acct-switch" onclick={() => change(otherA)}>Switch to {otherAcct}</button>{/if}
-        <button data-testid="btn-acct-change" onclick={() => change()}>Change account</button>
-        <button class="out" data-testid="btn-acct-cancel" onclick={() => toDashboard(live())}>Cancel</button>
-      </div>
-    {/if}
+    {#if otherAcct}{@render mismatch()}{/if}
     {@render refusalBox()}
     {#if queued}<p data-testid="queued">{queued} transaction{queued == 1 ? '' : 's'} waiting to send</p>{/if}
-    <p data-testid="acct">{device ? `Account: ${device.name}` : 'This account cannot use the app yet. Open the dashboard to finish setting it up.'}</p>
+    <p data-testid="acct">{device ? `Account: ${device.name}` : 'This account cannot use the app yet. Finish setting it up on the website.'}</p>
+    <p class="notice" data-testid="no-dash">{UNAVAILABLE}</p>
     {#if device}
       <button data-testid="btn-pay" onclick={() => start('pay')}>Pay</button>
       <button data-testid="btn-receive" onclick={() => start('charge')}>Charge</button>
     {/if}
     {#if last}<button class="out" data-testid="btn-undo-last" onclick={() => undoing = true}>Undo: ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}</button>{/if}
-    <button data-testid="btn-dashboard" onclick={() => toDashboard(live())}>Dashboard (live site)</button>
-    {#if undoing && last}
-      <div class="warn" role="alertdialog" data-testid="undo-warning">
-        <p>Reverse the transaction of ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}?</p>
-        <button data-testid="btn-undo-yes" onclick={undoNow}>Yes, reverse it</button>
-        <button class="out" data-testid="btn-undo-no" onclick={() => undoing = false}>No</button>
-      </div>
-    {/if}
-    {#if confirming}
-      <div class="warn" role="alertdialog" data-testid="signout-warning">
-        <p>{queued} transaction{queued == 1 ? '' : 's'} still waiting to send will be lost if you sign out now.</p>
-        <button data-testid="btn-signout-anyway" onclick={() => leave()}>Sign out anyway</button>
-        <button class="out" data-testid="btn-cancel-signout" onclick={() => confirming = false}>Cancel</button>
-      </div>
-    {/if}
-    <p class="foot">Live site: {live()}</p>
+    {@render dialogs()}
   {/if}
   {#if update !== null}
     <div class="update" data-testid="update" role="alertdialog" aria-modal="true">
@@ -465,15 +521,16 @@
     </div>
   {/if}
 </main>
+{/if}
 
 <style>
   .update { position: fixed; inset: 0; background: #f5f7f4; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 24px; text-align: center; z-index: 10; }
   .update button { padding: 14px; border-radius: 8px; background: #1e7a3a; color: #fff; border: 0; font: inherit; }
   :global(body) { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: #f5f7f4; color: #1a1f1c; }
-  main { padding: max(16px, env(safe-area-inset-top)) 16px 16px; max-width: 480px; margin: 0 auto; }
+  main[data-screen] { padding: max(16px, env(safe-area-inset-top)) 16px 16px; max-width: 480px; margin: 0 auto; }
   h1 { color: #0946A6; font-size: 1.5rem; }
   .head { display: flex; align-items: center; justify-content: space-between; }
-  :global(button) { font: inherit; padding: 14px; border-radius: 8px; border: 0; background: #1e7a3a; color: #fff; }
+  main[data-screen] :global(button), .warn :global(button) { font: inherit; padding: 14px; border-radius: 8px; border: 0; background: #1e7a3a; color: #fff; }
   .demo { margin: 0 0 8px; padding: 4px; text-align: center; font-weight: 700; letter-spacing: 0.2em; background: #f5b301; color: #1a1f1c; border-radius: 6px; }
   .back { background: none; color: #0946A6; padding: 4px 0; }
   .out { background: none; color: #0946A6; }

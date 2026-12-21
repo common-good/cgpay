@@ -37,9 +37,22 @@ export async function makeTx(d: Device, card: Card, paying: boolean, amount: num
  * A transfer between the account and its bank, sent like a transaction with the bank's account (see PHP's bankTx), so it waits in the queue offline.
  * amount: positive from the bank, negative to it; cat: the category a sponsored account must give. The bank has no card code, so the proof has none.
  */
+const TRANSFER = 'bank transfer'
 export async function makeTransfer(d: Device, bankId: string, amount: number, cat?: number): Promise<Tx> {
   const actorId = noCardCode(d.accountId), amt = amount.toFixed(2), created = Math.floor(now() / 1000)
-  return { actorId, otherId: bankId, amount: amt, description: 'bank transfer', created, proof: await sha256(actorId + amt + bankId + created), offline: true, pending: false, ...(cat ? { cat } : {}) }
+  return { actorId, otherId: bankId, amount: amt, description: TRANSFER, created, proof: await sha256(actorId + amt + bankId + created), offline: true, pending: false, ...(cat ? { cat } : {}) }
+}
+
+/**
+ * Send a transfer with the bank at once if there is a connection, else keep it to go out with the rest of the queue.
+ * error: the server's reason when it refused (the transfer is then forgotten here: the sheet shows the reason); queued: it waits for a connection.
+ */
+export async function sendTransfer(t: Tx): Promise<{ error: string, queued: boolean }> {
+  const k = await enqueue(t)
+  await flush().catch(() => {})
+  const left = await store.get<Tx>(k)
+  if (left?.error) await unqueue(k)
+  return { error: left?.error ? REASONS[left.error] ?? left.error : '', queued: !!left && !left.error }
 }
 
 const key = (t: Tx) => `tx:${t.created}:${t.proof.slice(0, 8)}${t.undo ? ':u' : ''}`
@@ -141,7 +154,8 @@ export async function refusals(): Promise<[string, string][]> {
   for (const [k, t] of await store.all<Tx>('tx:')) if (t.error) {
     const name = (await store.get<Saved>(profileKey(t.otherId)))?.who.name || t.otherId
     const when = new Date(t.created * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    out.push([k, `${+t.amount < 0 ? 'Payment' : 'Charge'} of $${money(Math.abs(+t.amount))} to ${name} on ${when}: ${REASONS[t.error] ?? t.error}`])
+    const what = t.description === TRANSFER ? `Transfer of $${money(Math.abs(+t.amount))} ${+t.amount < 0 ? 'to' : 'from'} your bank` : `${+t.amount < 0 ? 'Payment' : 'Charge'} of $${money(Math.abs(+t.amount))} to ${name}`
+    out.push([k, `${what} on ${when}: ${REASONS[t.error] ?? t.error}`])
   }
   return out
 }

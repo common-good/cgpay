@@ -19,3 +19,8 @@ export async function dashData(d: Device): Promise<Kept & { live: boolean } | nu
   const k = await store.get<Kept>(key(d)).catch(() => undefined)
   return k ? { ...k, live: false } : null
 }
+
+/** Ask the server to do something for the account (undo, transfer-cancel): its answer, or null when it cannot be reached. */
+export async function ask(d: Device, op: 'undo' | 'transfer-cancel', params: object): Promise<Record<string, unknown> | null> {
+  try { return (await call(op, { token: await token(), actorId: noCardCode(d.accountId), ...params })).data } catch { return null }
+}
