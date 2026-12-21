@@ -12,7 +12,9 @@
   // Without a name (signed out) it shows only the brand.
   type Props = { name?: string, links?: NavLink[], items?: Item[], photo?: string | null, gate?: () => void, open?: boolean }
   let { name = '', links = [], items = [], photo = null, gate, open = $bindable(false) }: Props = $props()
+  let acctOpen = $state(false)
   $effect(() => lockScroll(open))
+  $effect(() => { if (acctOpen) open = false }) // one menu at a time (the menu button closes the profile menu itself)
 </script>
 
 <svelte:window onkeydown={e => { if (e.key === 'Escape') open = false }} />
@@ -32,10 +34,10 @@
       </ul>
       <div class="account"><span class="hi">Hi, {name}</span></div>
     </div>
-    <button type="button" class="menu-btn" data-testid="btn-menu" aria-label="Menu" aria-controls="main-menu" aria-expanded={open} onclick={() => open = !open}>
+    <button type="button" class="menu-btn" data-testid="btn-menu" aria-label="Menu" aria-controls="main-menu" aria-expanded={open} onclick={() => { open = !open; acctOpen = false }}>
       <Icon name={open ? 'x' : 'menu'} size={24} />
     </button>
-    <AcctMenu {name} {photo} {items} {gate} />
+    <AcctMenu {name} {photo} {items} {gate} bind:open={acctOpen} />
   {:else}
     <div class="spacer"></div>
   {/if}
