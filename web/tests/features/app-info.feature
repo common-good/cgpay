@@ -112,3 +112,49 @@ Scenario: The store app cancels the transfers from the bank
   | http | ok    | canceled |
   | 200  | %true | 1        |
   And count "txs2" is 0
+
+Rule: A sponsored account's transfer to the bank from the store app carries a category, as on the website
+
+Scenario: The store app gets a sponsored account's categories for a transfer
+  Given signed in as "Flo"
+  And in the store app
+  When post "app/info":
+  | token  | actorId  |
+  | %token | L6VMDCG0 |
+  Then reply row:
+  | http | name    | bank.cats.length |
+  | 200  | Gisette | 25               |
+
+Scenario: The store app sends a sponsored account's transfer to the bank with a category
+  Given these "users" rows:
+  | uid | balance | bankAccount              |
+  | Gis | 300     | USkk21187028101234567890 |
+  And signed in as "Flo"
+  And in the store app
+  And var "at" is "%now"
+  And var "proof" is the hash of "L6VMDCG0-50.00AAAAJV%at"
+  When post "app/tx":
+  | token  | actorId  | otherId | amount | description   | created | proof  | offline | pending | cat  |
+  | %token | L6VMDCG0 | AAAAJV  | -50    | bank transfer | %at     | %proof | %false  | %false  | 9100 |
+  Then reply row:
+  | http | ok    |
+  | 200  | %true |
+  And these "txs2" rows:
+  | payee | amount |
+  | Gis   | -50    |
+
+Scenario: The store app's transfer for a sponsored account waits for a category
+  Given these "users" rows:
+  | uid | balance | bankAccount              |
+  | Gis | 300     | USkk21187028101234567890 |
+  And signed in as "Flo"
+  And in the store app
+  And var "at" is "%now"
+  And var "proof" is the hash of "L6VMDCG0-50.00AAAAJV%at"
+  When post "app/tx":
+  | token  | actorId  | otherId | amount | description   | created | proof  | offline | pending |
+  | %token | L6VMDCG0 | AAAAJV  | -50    | bank transfer | %at     | %proof | %false  | %false  |
+  Then reply row:
+  | http | ok     | message            |
+  | 200  | %false | Choose a category. |
+  And count "txs2" is 0

@@ -34,6 +34,17 @@ describe('data layer', () => {
     await expect(update('app_codes', { expires: 9 }, { codeHash: 'h' })).rejects.toThrow(/column not allowed/)
   })
 
+  it('lets node add and clear flood rows, make and spend passcodes, and trust browsers, but no more', async () => {
+    await insert('flood', { event: 'e', identifier: 'i', timestamp: 1, expiration: 2 })
+    await remove('flood', { event: 'e', identifier: 'i' })
+    await expect(update('flood', { timestamp: 1 }, { event: 'e' })).rejects.toThrow(/not allowed/)
+    await update('signin_codes', { tries: 1 }, { id: 3, tries: 0 })
+    await expect(remove('signin_codes', { id: 3 })).rejects.toThrow(/not allowed/)
+    await expect(update('signin_codes', { id: 9 }, { id: 3 })).rejects.toThrow(/column not allowed/)
+    await update('device_trust', { lastUsed: 5 }, { id: 3 })
+    await expect(remove('device_trust', { id: 3 })).rejects.toThrow(/not allowed/)
+  })
+
   it('refuses tables not in the allowlist', async () => {
     await expect(insert('users', { uid: 1 })).rejects.toThrow(DataError)
     await expect(insert('nope', { uid: 1 })).rejects.toThrow(/not allowed/)
