@@ -71,7 +71,7 @@
   const UNAVAILABLE = 'Not available: the internet cannot be reached right now.'
   const homeItems = $derived([
     ...(scope === 'company' ? [] : [{ id: 'accounts', label: 'Change account', onclick: () => open('accounts') }]), // another manager's unlock opens only the company
-    { id: 'settings', label: 'Device Settings', onclick: () => open('settings') },
+    { id: 'settings', label: 'This device', onclick: () => open('settings') },
     { id: 'feedback', label: 'Feedback', onclick: () => screen = 'feedback' },
     { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
   ])
