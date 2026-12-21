@@ -156,13 +156,13 @@ describe('trustBrowser', () => {
     const jar: Record<string, string> = {}
     const cookies = { get: (k: string) => jar[k], set: vi.fn((k: string, v: string, _opts?: object) => { jar[k] = v }) }
     await trustBrowser(cookies as never, 5, NOW)
-    const key = jar.cgdevice
+    const key = jar.cgDevice
     expect(key).toMatch(/^[0-9a-f]{64}$/)
     expect(cookies.set.mock.calls[0][2]).toMatchObject({ httpOnly: true, secure: true, domain: 'example.test' })
     expect(inserted('device_trust')[0]).toMatchObject({ uid: 5, created: NOW, lastUsed: NOW })
     expect(JSON.stringify(inserted('device_trust')[0])).not.toContain(key)
     insert.mockRejectedValueOnce(Object.assign(new Error('dup'), { code: 'ER_DUP_ENTRY' }))
     await trustBrowser(cookies as never, 5, NOW)
-    expect(jar.cgdevice).toBe(key)
+    expect(jar.cgDevice).toBe(key)
   })
 })
