@@ -19,6 +19,21 @@ Scenario: A member opens the app's home
   And see "btn-transfer"
   And see not "as-of"
 
+Scenario: A member opens History from the app's home
+  Given signed in as "Bea"
+  And in the store app
+  When click "nav-app"
+  And click "nav-history"
+  Then on PHP page "history"
+
+Scenario: A member opens the live dashboard from the app's home
+  Given signed in as "Bea"
+  And in the store app
+  When click "nav-app"
+  And click "nav-dashboard"
+  Then on page ""
+  And see not "as-of"
+
 Rule: Offline, the home shows the data the app kept from the last time, as of then
 
 Scenario: A member opens the app's home with no connection
