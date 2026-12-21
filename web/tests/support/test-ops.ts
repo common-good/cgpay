@@ -24,7 +24,8 @@ const WHERES: Record<string, string> = {
   app_tokens: `uid ${IN} ORDER BY id`, app_migrations: `uid ${IN} ORDER BY id`, users: `uid ${IN} ORDER BY uid`, txs2: `payee ${IN} ORDER BY txid`, tx_disputes: `uid ${IN} ORDER BY id`,
   changes: `\`table\`='users' AND rid ${IN} ORDER BY id`,
   u_company: `uid ${OURS} ORDER BY uid`, u_relations: `(main ${OURS} OR other ${OURS}) ORDER BY reid`, u_photo: `uid ${OURS} ORDER BY uid`,
-  tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`, tin_checks: `uid ${IN} ORDER BY uid`
+  tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`,
+  signin_codes: `uid ${IN} ORDER BY id`, device_trust: `uid ${IN} ORDER BY id`, tin_checks: `uid ${IN} ORDER BY uid`
 }
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
   txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,jid,city,state,zip,latitude,longitude,risks,email,phone,secure,vsecure', // decrypted below
