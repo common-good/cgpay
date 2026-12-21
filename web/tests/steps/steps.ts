@@ -67,6 +67,7 @@ Then('error {string}', async ({ app }, message: string) => t.soError(app, messag
 Then('focus on {string}', async ({ app }, id: string) => t.soFocusOn(app, id))
 Then('link {string} goes to {string}', async ({ app }, id: string, url: string) => t.soLinkGoesTo(app, id, url))
 Then('link {string} opens {string} in a new tab', async ({ app }, id: string, url: string) => t.soLinkGoesTo(app, id, url, true))
+Then('disabled {string}', async ({ app }, id: string) => t.soDisabled(app, id))
 Then('location {string}', async ({ app }, url: string) => t.soLocation(app, url))
 Then('on page {string}', async ({ app }, path: string) => t.soOnPage(app, path))
 Then('on PHP page {string}', async ({ app }, path: string) => t.soOnPhpPage(app, path))

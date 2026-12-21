@@ -223,7 +223,7 @@
         <p class="alert alert-error" role="alert">{submitError}</p>
       {/if}
 
-      <button type="submit" class="btn btn-primary btn-block" data-testid="btn-signup" disabled={submitting || !captchaReady}>
+      <button type="submit" class="btn btn-primary btn-block" data-testid="btn-signup" disabled={submitting || !captchaReady || outsideUS}>
         {submitting ? 'Creating account...' : (captchaReady ? 'Create my account' : 'Loading verification...')}
       </button>
     </form>

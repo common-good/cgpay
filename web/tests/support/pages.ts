@@ -417,6 +417,8 @@ export default {
     else await expect(app.page.getByText(v).first(), `see "${v}" (as text)`).toBeVisible()
   },
 
+  async soDisabled(app: App, id: string) { await expect(app.page.getByTestId(id), `disabled "${id}"`).toBeDisabled() },
+
   /** Something is not visible (not there, or hidden): an element if the text looks like an element id, otherwise literal text. */
   async soSeeNot(app: App, what: string) {
     const v = text(app, what)

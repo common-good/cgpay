@@ -22,6 +22,11 @@ Scenario: A visitor outside the US is sent to support
   And click "not-us"
   Then see "Accounts outside the US are not supported yet."
   And see "support@commongood.earth"
+  And disabled "btn-signup"
+
+  When click "not-us"
+  And click "btn-signup"
+  Then error "Please enter your full name."
 
 Rule: Validation stops a submit with missing or malformed fields
 
