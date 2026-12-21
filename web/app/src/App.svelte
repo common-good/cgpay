@@ -69,13 +69,14 @@
   let dash = $state<(Kept & { live: boolean }) | null>() // the dashboard's data, now or as kept on the phone (see Home); null: none, undefined: not asked yet
   let told = $state<Notice | null>(null) // what the dashboard says about the last thing done on it (an undo, a transfer)
   const UNAVAILABLE = 'Not available: the internet cannot be reached right now.'
-  const homeItems = [
-    { id: 'accounts', label: 'Change account', onclick: () => open('accounts') },
+  const homeItems = $derived([
+    ...(scope === 'company' ? [] : [{ id: 'accounts', label: 'Change account', onclick: () => open('accounts') }]), // another manager's unlock opens only the company
     { id: 'settings', label: 'Device Settings', onclick: () => open('settings') },
     { id: 'feedback', label: 'Feedback', onclick: () => screen = 'feedback' },
     { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
-  ]
-  $effect(() => { if (screen === 'home' && !register) refreshDash() })
+  ])
+  const dashHome = $derived(screen === 'home' && (!register || !!scope)) // a cash register's home is its own, unless a manager has unlocked it
+  $effect(() => { if (dashHome) refreshDash() })
   async function refreshDash() { dash = device ? await dashData(device) : null }
   let txView = $state<Tx>()
   let seen = '' // the card the scanner returned last: still in view when Back returns to the scanner, so it is not taken again
@@ -109,7 +110,9 @@
 
   async function sendQueued() {
     await flush().catch(() => {})
+    const before = queued
     queued = await waiting(); refused = await refusals()
+    if (dashHome && (queued !== before || !dash?.live)) refreshDash() // what went out shows, and the kept data gives way to the server's when it is back
     const old = await oldestWaiting(); stale = !!old && now() / 1000 - old > 86400
     low = await batteryLow()
   }
@@ -161,7 +164,7 @@
 
   /** Open a live page (the dashboard, by default) signed in as the chosen account, if it can be reached; false if not. */
   async function goLive(to?: string) {
-    const url = await enterUrl(to)
+    const [url] = await Promise.all([enterUrl(to), device && !register ? refreshDash() : null]) // keep the dashboard's data for when the app is next offline
     if (url) location.assign(url)
     return !!url
   }
@@ -412,8 +415,9 @@
 
 {#snippet homeTop()}
   {#if demo}<p class="demo" data-testid="demo-mark">DEMO</p>{/if}
+  {#if scope}<ManagerBanner {until} onexit={relock} />{/if}
   {@render appNotices()}
-  {#if otherAcct}{@render mismatch()}{/if}
+  {#if otherAcct}{@render acctWarning()}{/if}
   {@render refusalBox()}
   {#if queued}<p class="alert alert-info" data-testid="queued">{queued} transaction{queued == 1 ? '' : 's'} waiting to send</p>{/if}
   {#if last && !dash?.live}<button type="button" class="out" data-testid="btn-undo-last" onclick={() => undoing = true}>Undo: ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}</button>{/if}
@@ -426,7 +430,7 @@
   {#if clock}<p class="notice" data-testid="clock-notice">This phone's clock is {Math.abs(clock)} minutes {clock > 0 ? 'slow' : 'fast'}. The app records transactions at the right time anyway, but please set the phone to get its time automatically.</p>{/if}
 {/snippet}
 
-{#snippet mismatch()}
+{#snippet acctWarning()}
   <div class="warn" role="alertdialog" data-testid="acct-warning">
     <p>The website is using {otherAcct}, but this app is set to {acct?.name}.</p>
     <button data-testid="btn-acct-proceed" onclick={proceed}>Continue as {acct?.name}</button>
@@ -453,8 +457,8 @@
   {/if}
 {/snippet}
 
-{#if screen === 'home' && !register && device && dash}
-  <Home kept={dash} name={acct?.name ?? device.name} photo={acct?.photo ?? null} items={homeItems} bind:open={menuOpen}
+{#if dashHome && device && dash}
+  <Home kept={dash} name={acct?.name ?? device.name} photo={acct?.photo ?? null} items={homeItems} bind:acctOpen={menuOpen}
     notice={told ?? (notice ? { kind: 'info', text: notice } : null)} ondismiss={() => { told = null; notice = '' }} top={homeTop}
     onscan={start} onlive={liveTo} onundo={dash.live ? undoTx : undefined} ontransfer={transfer} oncancel={dash.live ? cancelTransfers : undefined} />
 {:else}
@@ -496,13 +500,13 @@
     {#if asking}
       <ManagerSignin {busy} {owner} error={unlockError} onscan={() => { intent = 'unlock'; seen = ''; screen = 'scan' }} onpassword={p => doUnlock({ password: p })} oncancel={() => { asking = false; after = '' }} />
     {/if}
-  {:else if screen === 'home' && dash !== undefined}<!-- no dashboard to show: no account the app can act for, or nothing kept from the server and no connection -->
+  {:else if dashHome && dash !== undefined}<!-- no dashboard to show: no account the app can act for, or nothing kept from the server and no connection -->
     <div class="head">
       <h1>CGPay</h1>
       {#if signedIn}<AcctMenu bind:open={menuOpen} name={acct?.name ?? device?.name ?? ''} photo={acct?.photo} items={homeItems} />{/if}
     </div>
     {#if notice}<p class="notice" data-testid="notice">{notice}</p>{/if}
-    {#if otherAcct}{@render mismatch()}{/if}
+    {#if otherAcct}{@render acctWarning()}{/if}
     {@render refusalBox()}
     {#if queued}<p data-testid="queued">{queued} transaction{queued == 1 ? '' : 's'} waiting to send</p>{/if}
     <p data-testid="acct">{device ? `Account: ${device.name}` : 'This account cannot use the app yet. Finish setting it up on the website.'}</p>

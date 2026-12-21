@@ -9,9 +9,9 @@
   import AcctMenu, { type Item } from './AcctMenu.svelte'
 
   // The header of the web app and the store app: the brand, the menu (a panel behind a button on phones) and the account picture with its menu.
-  // Without a name (signed out) it shows only the brand.
-  type Props = { name?: string, links?: NavLink[], items?: Item[], photo?: string | null, gate?: () => void, open?: boolean }
-  let { name = '', links = [], items = [], photo = null, gate, open = $bindable(false) }: Props = $props()
+  // Without a name (signed out) it shows only the brand. open: the menu panel is open; acctOpen: the account menu is.
+  type Props = { name?: string, links?: NavLink[], items?: Item[], photo?: string | null, gate?: () => void, open?: boolean, acctOpen?: boolean }
+  let { name = '', links = [], items = [], photo = null, gate, open = $bindable(false), acctOpen = $bindable(false) }: Props = $props()
   $effect(() => lockScroll(open))
 </script>
 
@@ -30,12 +30,12 @@
           {/if}
         {/each}
       </ul>
-      <div class="account"><span class="hi">Hi, {name}</span></div>
+      <div class="account"><span class="hi" data-testid="hi">Hi, {name}</span></div>
     </div>
     <button type="button" class="menu-btn" data-testid="btn-menu" aria-label="Menu" aria-controls="main-menu" aria-expanded={open} onclick={() => open = !open}>
       <Icon name={open ? 'x' : 'menu'} size={24} />
     </button>
-    <AcctMenu {name} {photo} {items} {gate} />
+    <AcctMenu {name} {photo} {items} {gate} bind:open={acctOpen} />
   {:else}
     <div class="spacer"></div>
   {/if}
