@@ -80,7 +80,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
     ...(input.source ? { source: String(input.source) } : {}),
     ...(input.co ? { co: String(input.co).slice(0, 4000) } : {}),
     ...(adCookie ? { source2: adCookie } : {}),
-    ...(user ? { jointTo: user.uid } : {})
+    ...(user ? { jid: user.uid } : {})
   }
 
   let res: Response
