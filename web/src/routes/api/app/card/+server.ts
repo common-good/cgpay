@@ -1,4 +1,5 @@
-import { appProxy } from '$lib/server/app-api'
+import { appHandler } from '$lib/server/app-api'
+import { signinByCard } from '$lib/server/app-signin'
 
-// Sign-in by a scanned card, when the app switches to or from demo: PHP answers with a token or an MFA handle, as for signin.
-export const POST = appProxy('card', ['qr', 'password', 'skipMfa', 'label', 'deviceKey'], true)
+// Sign-in by a scanned card, when the app switches to or from demo: a token or a passcode handle, as for signin.
+export const POST = appHandler(['qr', 'password', 'skipMfa', 'label', 'deviceKey'], signinByCard, 'card')
