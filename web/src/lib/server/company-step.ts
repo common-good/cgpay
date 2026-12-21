@@ -35,7 +35,7 @@ export async function companyView(a: Acct) {
   const flags = BigInt(co?.coFlags ?? 0), s = (k: string) => String(co?.[k] ?? '')
   return {
     name: a.fullName, shortDesc: s('shortDesc'), selling: s('selling'), website: s('website'), description: s('description'), giftThanks: s('giftThanks'),
-    employees: s('employees'), gross: s('gross'), staleNudge: String(co?.staleNudge || STALE_NUDGE), founded: ymd(Number(co?.founded ?? 0)),
+    employees: s('employees'), gross: s('gross'), staleNudge: String(co?.staleNudge ?? STALE_NUDGE), founded: ymd(Number(co?.founded ?? 0)),
     private: bit(flags, CO_PRIVATE), tips: bit(flags, CO_TIP), cats: mine.map(r => Number(r.iid)),
     allCats: all.map(r => ({ iid: Number(r.iid), name: String(r.industry), sub: r.parent != null })), progress: progress(a, 'company')
   }

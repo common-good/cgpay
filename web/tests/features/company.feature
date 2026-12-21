@@ -29,6 +29,38 @@ Scenario: A new company fills in its information and goes on to the next step
   | uid | step_company | task | stepsLeft |
   | Cit | 1            | co   | fund      |
 
+Scenario: A company fills in the advanced settings too
+  Given signed in as "Bea"
+  And acting as "Cit"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task | stepsLeft    |
+  | Cit | 0  | 0      | 0         | 0     | co   | company fund |
+  When on page "settings/company"
+  And click "btn-advanced"
+  And input:
+  | shortDesc | selling   | employees | gross | founded    | description     | staleNudge | giftThanks   |
+  | groceries | groceries | 4         | 85000 | 2020-05-01 | We sell *food*. | 0          | Many thanks! |
+  And click "btn-save"
+  Then on page "settings/fund"
+  And these "u_company" rows:
+  | uid | shortDesc | description     | staleNudge | giftThanks   |
+  | Cit | groceries | We sell *food*. | 0          | Many thanks! |
+
+Scenario: A company that never nudges stays that way when it saves its information
+  Given signed in as "Bea"
+  And acting as "Cit"
+  And these "u_company" rows:
+  | uid | staleNudge |
+  | Cit | 0          |
+  When on page "settings/company"
+  And input:
+  | shortDesc | selling   | employees | gross | founded    |
+  | groceries | groceries | 4         | 85000 | 2020-05-01 |
+  And click "btn-save"
+  Then these "u_company" rows:
+  | uid | shortDesc | staleNudge |
+  | Cit | groceries | 0          |
+
 Rule: The fields are checked before anything is saved
 
 Scenario: A company leaves out its short description
