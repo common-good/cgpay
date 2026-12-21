@@ -7,6 +7,7 @@
 import { addStep, inTx, secureField, stepDone, updateAcct, type Acct, type Conn, type Data } from './acct-data'
 import { tellAdmin } from './php-tell'
 import { nyMidnight } from '../verifyid-validation'
+import { WRONG } from './tin-check'
 
 export const SSN_ERR_INDEX = 'CGerror'
 export const MAX_TRIES = 3
@@ -84,7 +85,7 @@ export async function record(s: IdSession, a: Acct): Promise<Outcome | null> {
     }
     await updateAcct(a.uid, { ssnData, dob: nyMidnight(o.dob!)! }, a.uid, c) // the SSN itself is the one the member typed
     await stepDone(a.uid, 'verifyid', c)
-    await stepDone(a.uid, 'ssn', c)
+    if (!WRONG.includes(Number((d.irs as Data | undefined)?.code ?? -1))) await stepDone(a.uid, 'ssn', c) // the IRS's no-match stands until the member corrects it
     return o
   })
 }
