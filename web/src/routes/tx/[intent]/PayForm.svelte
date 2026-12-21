@@ -64,6 +64,7 @@
     if (!(amt() > 0)) { err = 'The amount must be a positive number.'; return }
     if (isGift && isLoan) { err = 'A payment cannot be both a gift and a loan.'; return }
     if (isLoan && when) { err = 'A loan cannot be delayed or repeated.'; return }
+    if (later && !start) { err = 'Choose a date, or today for now.'; return }
     if (repeat && !(periods >= 1)) { err = 'Repeat every 1 or more.'; return }
     asking = true
   }

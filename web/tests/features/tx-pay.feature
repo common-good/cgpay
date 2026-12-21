@@ -143,6 +143,21 @@ Scenario: A member sets up a weekly payment, and the first one goes now
   | uid1 | uid2 | amt | for2    |
   | Bea  | Dee  | 5   | lessons |
 
+Scenario: A scheduled payment needs its date
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And click "btn-delay"
+  And input "input-start": ""
+  And input:
+  | input-amount | input-description |
+  | 10           | rent              |
+  And click "btn-submit"
+  Then see "tx-error"
+  And see not "btn-yes"
+  And count "tx_timed" is 0
+
 Scenario: A loan cannot be repeated
   Given signed in as "Bea"
   And on page "tx/pay"
