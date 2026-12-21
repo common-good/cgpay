@@ -205,8 +205,7 @@ Scenario: A member's payment cannot be dated earlier
   | input-amount | input-description | input-start |
   | 10           | rent              | %ymd-10d    |
   And click "btn-submit"
-  And click "btn-yes"
-  Then see "tx-error"
+  Then see not "btn-yes"
   And count "txs" is 0
 
 Rule: An admin who may record transactions with non-members goes to the member site's form for one
