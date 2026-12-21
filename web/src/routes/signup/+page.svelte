@@ -38,7 +38,9 @@
   let coName = $state('')
 
   onMount(() => {
-    invitationCode = page.url.searchParams.get('code') ?? ''
+    const q = page.url.searchParams
+    invitationCode = q.get('code') ?? ''
+    ;[fullName, email, phone, zip, source] = ['fullName', 'email', 'phone', 'zip', 'source'].map(k => q.get(k) ?? '') // a link may fill these in
     const h = new URLSearchParams(location.hash.slice(1))
     let kept = { co: h.get('co') ?? '', coName: h.get('coName') ?? '' }
     try { // blocked storage throws; the answers in the address still count for this visit

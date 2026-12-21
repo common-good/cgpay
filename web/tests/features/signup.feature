@@ -28,6 +28,12 @@ Scenario: A visitor outside the US is sent to support
   And click "btn-signup"
   Then error "Please enter your full name."
 
+Scenario: A link fills in the sign-up fields
+  When on page "signup?fullName=Zelda Phasezero&zip=01301&source=a flyer"
+  Then text "fullName": "Zelda Phasezero"
+  And text "zip": "01301"
+  And text "source": "a flyer"
+
 Rule: Validation stops a submit with missing or malformed fields
 
 Scenario: Empty submit shows a field error on every required field
