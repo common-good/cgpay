@@ -15,6 +15,7 @@ const OURS = `BETWEEN ${-uidRegion(MIN)} AND ${MAX}` // the test accounts and th
 const B_MFA = 13, B_CO = 6 // defs.inc
 const CO_FLAGS = 'sellCG,flip,sponsored,ourOwn,,,,,,,,,ccOk,private,atm,,,,,,,,,,,,,,,fast,tip'.split(',') // defs.inc
 const PERMISSIONS = 'related read sell refund unused buy manage joint'.split(' ') // B_PERMISSIONS
+const A_LIST = 'ach activate changeUid chargeFrom close code deleteAcct deletePhoto editNotes editTx export followup generalInvite helpSignup makeCtty makeRules makeAdmin makeVAdmin manageAccts manageVote mutualAid nonmemberTx panel payFrom printCards printChecks recheckSsn reconcile region reverseBankTx seeAccts seeCanonic seeChanges seeDeposits seeSecure seeSsn seeTxInfo setCredit setStepDone showVotes stopCtty stopServer ten99 v verifyId whileDown'.split(' ') // admin permissions, defs.inc
 const TX_STATUSES: Record<string, number> = { canceled: -5, 'no such': -4, delayed: -3, denied: -2, open: -1, approved: 0, paid: 1 } // defs.inc
 const REQUEST_FLDS = 'nvid amount flags data payer payee purpose recursId reversesXid status goods created'.split(' ') // what doRequests() keeps
 const PERSONS = `uid BETWEEN ${-uidRegion(MIN)} AND ${MIN - 1} AND NOT (flags & ${1 << B_CO}) <> 0` // new personal accounts get the first free uids of the test accounts' region
@@ -100,6 +101,17 @@ export async function relate(q: Q, rs: Rows) {
     const [{ n }] = await q('SELECT IFNULL(MAX(otherNum), 0) + 1 AS n FROM u_relations WHERE main = ?', [main])
     const start = -uidRegion(Number(main))
     await q('INSERT INTO u_relations SET ?', [{ reid: await firstUnused(q, start), main, other, permission: perm, otherNum: n, created: Math.floor(Date.now() / 1000) }])
+  }
+}
+
+/** Give test accounts admin permissions as PHP's setAdminBits() does: each row has uid and can (the permissions by name, comma-separated). */
+export async function admins(q: Q, rs: Rows) {
+  for (const r of rs) {
+    const uid = Number(r.uid), ks = String(r.can).split(',').map(k => k.trim()).filter(Boolean)
+    if (!(uid >= MIN && uid <= MAX) || ks.some(k => !A_LIST.includes(k))) throw new Error(`test op admins: bad row ${JSON.stringify(r)}`)
+    const can = ks.reduce((n, k) => n | 1n << BigInt(A_LIST.indexOf(k)), 0n)
+    await q('DELETE FROM admins WHERE uid = ?', [uid])
+    await q('INSERT INTO admins SET ?', [{ uid, can: String(can) }])
   }
 }
 

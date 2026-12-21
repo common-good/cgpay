@@ -7,7 +7,8 @@
   import type { Cat, Found, Intent, PayResult, WhoChoice, WhoResult } from '$lib/pay'
 
   // The Pay or Charge form; the page makes a new one when the intent changes.
-  let { intent, isell, nonmemberOk, cats }: { intent: Intent, isell: string[], nonmemberOk: boolean, cats: Cat[] } = $props()
+  // earliest: the earliest date (yyyy-mm-dd) an admin who may edit transactions can give one (dated then), as on PHP's form; null for today.
+  let { intent, isell, nonmemberOk, earliest, cats }: { intent: Intent, isell: string[], nonmemberOk: boolean, earliest: string | null, cats: Cat[] } = $props()
   const paying = untrack(() => intent) === 'pay', word = paying ? 'Pay' : 'Charge'
   let q = $state(''), who = $state<{ uid: number, name: string } | null>(null), selling = $state<string[]>([])
   let amount = $state(''), isGift = $state(false), isLoan = $state(false), cat = $state('')
@@ -22,7 +23,9 @@
   const usd = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const today = new Date().toLocaleDateString('en-CA') // yyyy-mm-dd, local
   const day = (ymd: string) => new Date(ymd + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-  const when = $derived([later && start > today ? `on ${day(start)}` : '', repeat ? `every ${periods > 1 ? periods + ' ' + period + 's' : period}${end ? ' until ' + day(end) : ''}` : ''].filter(Boolean).join(', '))
+  const first = untrack(() => earliest) ?? today
+  const delayed = $derived(later && start > today)
+  const when = $derived([delayed ? `on ${day(start)}` : later && start && start < today ? `dated ${day(start)}` : '', repeat ? `every ${periods > 1 ? periods + ' ' + period + 's' : period}${end ? ' until ' + day(end) : ''}` : ''].filter(Boolean).join(', '))
 
   // POST to one of this member's /api/me endpoints: the answer, or {ok: false, message} when it fails (signed out: to the sign-in page).
   async function post<T>(path: string, body: object): Promise<T | { ok: false, message: string }> {
@@ -67,7 +70,7 @@
     if (!(amt() > 0)) { err = 'The amount must be a positive number.'; return }
     if (isGift && isLoan) { err = 'A payment cannot be both a gift and a loan.'; return }
     if (cats.length && !cat) { err = 'Choose a category.'; return }
-    if (isLoan && when) { err = 'A loan cannot be delayed or repeated.'; return }
+    if (isLoan && (delayed || repeat)) { err = 'A loan cannot be delayed or repeated.'; return }
     if (later && !start) { err = 'Choose a date, or today for now.'; return }
     if (repeat && !(periods >= 1)) { err = 'Repeat every 1 or more.'; return }
     asking = true
@@ -129,7 +132,7 @@
     {#if later}
       <div class="field">
         <label for="start">Date</label>
-        <input id="start" type="date" data-testid="input-start" min={today} bind:value={start} />
+        <input id="start" type="date" data-testid="input-start" min={first} bind:value={start} />
       </div>
     {/if}
     {#if repeat}
@@ -144,18 +147,18 @@
       </div>
       <div class="field">
         <label for="end">Ending</label>
-        <input id="end" type="date" data-testid="input-end" min={today} bind:value={end} />
+        <input id="end" type="date" data-testid="input-end" min={first} bind:value={end} />
         <small class="muted">Leave blank for "never". You can end it at any time at <a href={phpUrl('history/recurring')}>History / Automated Payments</a>.</small>
       </div>
     {/if}
     {#if !later || !repeat}
       <div class="more">
-        {#if !later}<button type="button" class="link" data-testid="btn-delay" onclick={() => { later = true; start = start || today }}>Schedule</button>{/if}
+        {#if !later}<button type="button" class="link" data-testid="btn-delay" onclick={() => { later = true; start = start || today }}>{earliest ? 'Schedule or date earlier' : 'Schedule'}</button>{/if}
         {#if !repeat}<button type="button" class="link" data-testid="btn-repeat" onclick={() => repeat = true}>Repeat</button>{/if}
       </div>
     {/if}
     <button class="btn btn-primary btn-block" data-testid="btn-submit" type="submit" disabled={busy}>{word}</button>
-    {#if nonmemberOk}<a class="link" href={phpUrl(`tx/${intent}`)} data-testid="php-tx">A non-member, or an earlier date: use the member site's page</a>{/if}
+    {#if nonmemberOk}<a class="link" href={phpUrl(`tx/${intent}/nonmember=1`)} data-testid="php-tx">{word} a non-member</a>{/if}
   </form>
 </main>
 
