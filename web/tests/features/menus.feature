@@ -75,7 +75,7 @@ Scenario: An admin types an account that does not exist
 
 Rule: In the store app the profile menu opens the app's own screens
 
-Scenario: Device Settings in the store app's profile menu opens the app's settings screen
+Scenario: This device in the store app's profile menu opens the app's settings screen
   Given signed in as "Bea"
   And on page ""
   And in the store app

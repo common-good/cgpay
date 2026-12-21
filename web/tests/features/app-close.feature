@@ -3,7 +3,7 @@ Feature: Close my account in the store app
   I can close my account in the store app
   So I can leave without writing to Common Good (the app stores require a way to do it in the app).
 
-  Device Settings has a "Close my account" item. The screen first says what closing does to this account (the same words as the
+  This device has a "Close my account" item. The screen first says what closing does to this account (the same words as the
   close-account web page, from $lib/close-account), then closes it with the member's password. The rules are PHP's (Acct::close):
   an account with no transactions is deleted; any other is closed, its records kept; a positive balance goes to the bank.
 
