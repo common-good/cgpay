@@ -5,6 +5,7 @@ import { decry, CRYPT_FLAG } from '../../src/lib/server/cry'
 import { serialize, unserialize, type PhpVal } from '../../src/lib/server/phpser'
 import { setVar, phpTx, firstUnused, type Q } from './test-reset'
 import { updateAcct } from '../../src/lib/server/acct-data'
+import { hashPassword } from '../../src/lib/server/password'
 
 // Test ops done from node instead of PHP's test endpoint (testops() in cgmembers rcredits/forms/api.inc), as PHP does them.
 type Rows = Record<string, unknown>[]
@@ -28,7 +29,7 @@ const WHERES: Record<string, string> = {
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
   txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,jid,city,state,zip,latitude,longitude,risks,email,phone,secure,vsecure', // decrypted below
   u_relations: 'main,other,permission,otherNum,flags', u_photo: "uid, (photo IS NOT NULL AND photo<>'') AS hasPhoto, (thumb IS NOT NULL AND thumb<>'') AS hasThumb",
-  tx_timed: 'action,`from`,`to`,amount,period,purpose,flags', r_honors: 'uid,honor,honored', tin_checks: 'uid,how,status,tries' // never pair (the SSN)
+  tx_timed: 'action,`from`,`to`,amount,period,periods,purpose,flags,start,end', r_honors: 'uid,honor,honored', tin_checks: 'uid,how,status,tries' // never pair (the SSN)
 }
 
 const names = (bits: unknown, list: readonly string[], num = (k: string) => list.indexOf(k)) => list.filter(k => (BigInt(String(bits ?? 0)) >> BigInt(num(k)) & 1n) === 1n)
@@ -181,6 +182,7 @@ export async function update(table: string, rs: Rows) {
   if (!['users', 'app_tokens', 'u_company'].includes(table)) throw new Error(`test op update: no table "${table}"`)
   for (let r of rs) {
     if (table === 'users' && 'ssnError' in r) { const { ssnError, ...more } = r; r = { ...more, ssnData: ssnError ? { CGerror: String(ssnError) } : '' } }
+    if (table === 'users' && 'argonPass' in r) { const { argonPass, ...more } = r; r = { ...more, pass: argonPass ? await hashPassword(String(argonPass)) : '' } }
     if (table === 'u_company' && typeof r.coFlags === 'string') r = { ...r, coFlags: r.coFlags.split(',').filter(Boolean).reduce((n, k) => n | 1 << CO_FLAGS.indexOf(k.trim()), 0) }
     const uid = Number(r.uid)
     if (!(uid >= MIN && uid <= MAX)) throw new Error(`test op update: ${r.uid} is not a test account`)
