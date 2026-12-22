@@ -527,12 +527,12 @@
     {#if otherAcct}{@render acctWarning()}{/if}
     {@render refusalBox()}
     {#if queued}<p data-testid="queued">{queued} transaction{queued == 1 ? '' : 's'} waiting to send</p>{/if}
-    <p data-testid="acct">{device ? `Account: ${device.name}` : 'This account cannot use the app yet. Finish setting it up on the website.'}</p>
-    <p class="notice" data-testid="no-dash">{UNAVAILABLE}</p>
+    <p data-testid="acct">{device ? `Account: ${device.name}` : 'This account cannot use the app yet.'}</p>
     {#if device}
+      <p class="notice" data-testid="no-dash">{UNAVAILABLE}</p>
       <button data-testid="btn-pay" onclick={() => start('pay')}>Pay</button>
       <button data-testid="btn-receive" onclick={() => start('charge')}>Charge</button>
-    {/if}
+    {:else}<button data-testid="btn-finish-setup" onclick={() => liveTo('')}>Finish setting it up</button>{/if}
     {#if last}<button class="out" data-testid="btn-undo-last" onclick={() => undoing = true}>Undo: ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}</button>{/if}
     {@render dialogs()}
   {/if}
