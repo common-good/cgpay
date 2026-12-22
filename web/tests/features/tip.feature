@@ -151,7 +151,7 @@ Rule: Offline, the tip goes with the queued charge
 Scenario: A customer adds a tip offline, and it is sent when the connection returns
   Given in the store app
   And camera shows "Dee"
-  And click "nav-app"
+  And store app opens its home
   When network off
   And scan "Dee" to "charge"
   And click "btn1"
@@ -185,8 +185,8 @@ Scenario: A company sees a charge with its tip, and undoes it
   And click "tip-20"
   And click "btn1"
   And click "btn-done"
-  And on page ""
-  Then see "tx-tip"
+  Then on page ""
+  And see "tx-tip"
 
   When click "btn-undo"
   And click "btn-undo-go"

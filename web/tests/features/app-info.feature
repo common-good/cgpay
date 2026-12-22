@@ -36,8 +36,8 @@ Scenario: The store app gets the dashboard data of a busy week
   | token  | actorId |
   | %token | K6VMDCB |
   Then reply row:
-  | http | name    | txs.length | txs.0.description | txs.0.byMe | bank.bankId | summary.pendingTransferIn |
-  | 200  | Bea Two | 21         | lunch1            | %true      | AAAAJV      | 0                         |
+  | http | name    | txs.length | txs.0.description | txs.0.byMe | bank.bankId | summary.pendingTransferIn | menu.3   |
+  | 200  | Bea Two | 21         | lunch1            | %true      | AAAAJV      | 0                         | Settings |
 
 Scenario: The store app gets the dashboard data of a quiet week
   Given these "txs" rows:
