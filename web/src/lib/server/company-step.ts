@@ -48,7 +48,7 @@ export const companyInput = (b: Record<string, unknown>): CompanyInput => ({
 })
 
 async function siteExists(site: string) {
-  const r = await fetchPublic(`https://${site}`, 2_000_000)
+  const r = await fetchPublic(`https://${site}`, 0)
   return !!r && r.status !== 404
 }
 
