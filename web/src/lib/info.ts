@@ -36,6 +36,7 @@ export type InfoResponse = {
   txs: InfoTx[]
   asOf: number       // the server's time of the answer (unix seconds), to correct the device's clock
   bank?: BankInfo    // for the Transfer sheet (none if PHP could not say)
+  menu?: string[]    // the website's menu for the account (the store app's answer only, to show it offline)
 }
 
 /** What the Transfer sheet needs (PHP /cgpay/bank-info): limits, the bank's account id (the other account of a transfer the store app sends as a transaction) and the transfers on the way. */

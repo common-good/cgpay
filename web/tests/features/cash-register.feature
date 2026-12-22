@@ -35,7 +35,7 @@ Scenario: The locked home screen offers charging and receiving, and asks for a m
   And see "qr"
   And see "btn-pay"
   And see "btn-acct-menu"
-  And see not "btn-dashboard"
+  And see not "nav-dashboard"
   And see not "manager-mode"
 
 Scenario: The app opens locked again
@@ -167,7 +167,7 @@ Scenario: Another manager's live session cannot change account
   And camera shows "Dee"
   And click "btn-scan-in"
   And click "btn-acct-menu"
-  And click "btn-dashboard"
+  And click "nav-dashboard"
   Then on page ""
 
   When acting as "Bea"
@@ -186,7 +186,7 @@ Scenario: Closing the settings leaves Manager Mode on
   And click "btn-back"
   Then on page "home"
   And see "manager-mode"
-  And see "btn-dashboard"
+  And see "nav-dashboard"
 
 Scenario: A charge leaves Manager Mode on
   Given click "btn-use"
@@ -331,7 +331,7 @@ Scenario: The live site shows Manager Mode, and Exit goes back to the app, locke
   And input "password": "k"
   And click "btn-unlock"
   And click "btn-acct-menu"
-  And click "btn-dashboard"
+  And click "nav-dashboard"
   Then on page ""
   And see "manager-mode"
 
@@ -350,7 +350,7 @@ Scenario: The live site goes back to the app after two minutes untouched
   And input "password": "k"
   And click "btn-unlock"
   And click "btn-acct-menu"
-  And click "btn-dashboard"
+  And click "nav-dashboard"
   Then on page ""
 
   When wait 121 seconds
@@ -367,7 +367,7 @@ Scenario: The live site goes back to the app when the unlock has ended on the se
   And input "password": "k"
   And click "btn-unlock"
   And click "btn-acct-menu"
-  And click "btn-dashboard"
+  And click "nav-dashboard"
   Then on page ""
 
   Given these "app_tokens" rows:
@@ -384,7 +384,7 @@ Scenario: A member-site page goes back to the app when the unlock has ended on t
   And input "password": "k"
   And click "btn-unlock"
   And click "btn-acct-menu"
-  And click "btn-dashboard"
+  And click "nav-dashboard"
   Then on page ""
 
   Given on PHP page "history"

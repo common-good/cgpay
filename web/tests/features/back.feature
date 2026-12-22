@@ -10,7 +10,7 @@ Rule: No back button on the app's home screen
 Scenario: The app's home screen
   Given signed in as "Bea"
   And in the store app
-  When click "nav-app"
+  When store app opens its home
   Then see not "btn-back"
 
 Rule: On the summary, back means undo
@@ -33,7 +33,7 @@ Scenario: An individual goes back from the scanner to the start page, then to th
   Given signed in as "Bea"
   And in the store app
   And camera shows "nobody"
-  When click "nav-app"
+  When store app opens its home
   And click "btn-receive"
   And click "btn-scan"
   Then on page "scan"
@@ -50,7 +50,7 @@ Scenario: A company, which skips the start page, goes back from the scanner to t
   And acting as "Cit"
   And in the store app
   And camera shows "nobody"
-  When click "nav-app"
+  When store app opens its home
   And click "btn-receive"
   And click "btn-back"
   Then on page "home"
