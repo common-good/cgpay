@@ -17,8 +17,8 @@ describe('POST /api/feedback', () => {
   })
 
   it('passes on the app log, version and platform, and keeps the end of a very long log', async () => {
-    await send(JSON.stringify({ message: 'Hi', log: 'a' + 'x'.repeat(70_000), version: '2', platform: 'ios', uid: 9 }))
-    expect(callPhp).toHaveBeenCalledWith('cgpay/feedback', { body: { uid: 5, message: 'Hi', ip: '1.2.3.4', log: 'x'.repeat(70_000), version: '2', platform: 'ios' } })
+    await send(JSON.stringify({ message: 'Hi', log: 'a' + 'x'.repeat(20_000), version: '2', platform: 'ios', uid: 9 }))
+    expect(callPhp).toHaveBeenCalledWith('cgpay/feedback', { body: { uid: 5, message: 'Hi', ip: '1.2.3.4', log: 'x'.repeat(20_000), version: '2', platform: 'ios' } })
   })
 
   it.each(['{}', 'null', 'not json'])('refuses a body without a message: %s', async body => {

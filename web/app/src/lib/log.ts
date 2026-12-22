@@ -18,8 +18,11 @@ export const log = (m: string) => chain = chain.then(async () => {
 /** The log as text, oldest line first. */
 export const logText = async () => ((await store.get<Line[]>(KEY).catch(() => undefined)) ?? []).map(([t, m]) => `${new Date(t).toISOString()} ${m}`).join('\n')
 
-/** For the end of the website's Feedback address: the log, the app's version and the platform. The page cannot read the phone's store, and what follows a # never reaches a server by itself; its form sends them with the message. */
+/**
+ * For the end of the website's Feedback address: the log, the app's version and the platform. The page cannot read the phone's store, and what follows a # never reaches a server by itself; its form sends them with the message.
+ * Only the end of a long log: a phone may refuse a very long address.
+ */
 export async function logHash() {
   const version = Capacitor.isNativePlatform() ? (await App.getInfo()).version : 'web'
-  return '#' + new URLSearchParams({ log: await logText(), version, platform: Capacitor.getPlatform() })
+  return '#' + new URLSearchParams({ log: (await logText()).slice(-20_000), version, platform: Capacitor.getPlatform() })
 }

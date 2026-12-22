@@ -158,7 +158,7 @@
     if (scope) active()
     if (want === 'signout') return void (queued ? (screen = 'home', confirming = true) : leave())
     if (want === 'accounts' || want === 'settings') return void open(want)
-    if (want === 'feedback') return void location.assign(`${live()}/feedback${await logHash()}`) // straight back, as whoever the live site acts for
+    if (want === 'feedback') return void location.replace(`${live()}/feedback${await logHash()}`) // straight back, as whoever the live site acts for; replace, so Back skips this stop
     if (device && !otherAcct && (intent === 'pay' || intent === 'charge')) return start(intent)
     await sending // a refusal is shown here before the app goes on to the live site
     if (refused.length || !(cold && hasToken && await goLive())) screen = 'home'

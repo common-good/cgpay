@@ -25,4 +25,10 @@ describe('log', () => {
     const h = Object.fromEntries(new URLSearchParams((await logHash()).slice(1)))
     expect(h).toEqual({ log: await logText(), version: '2.0.1', platform: 'android' })
   })
+  it('puts only the end of a long log in the address', async () => {
+    await Promise.all(Array.from({ length: 200 }, (_, i) => log(`${i} ${'x'.repeat(290)}`)))
+    const l = new URLSearchParams((await logHash()).slice(1)).get('log')!
+    expect(l).toHaveLength(20_000)
+    expect(l).toContain(' 199 x')
+  })
 })

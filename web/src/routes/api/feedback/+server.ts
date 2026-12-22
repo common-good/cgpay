@@ -9,7 +9,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
   const ip = getClientAddress()
   if (!rateLimit(`feedback:${ip}`).ok) throw error(429, 'Too many messages just now. Try again later.')
   const b = await request.json().catch(() => null), part = (k: string, max: number) => String(b?.[k] ?? '').slice(-max)
-  const message = String(b?.message ?? '').trim(), log = part('log', 70_000)
+  const message = String(b?.message ?? '').trim(), log = part('log', 20_000)
   if (!message) throw error(400, 'Type a message first.')
   try {
     if ((await callPhp('cgpay/feedback', { body: { uid: u.uid, message, ip, ...(log ? { log, version: part('version', 40), platform: part('platform', 40) } : {}) } })).ok) return json({ ok: true })
