@@ -18,7 +18,7 @@ Scenario: A member opens a company account
   Then on page "settings/fund"
   And these "signups" rows:
   | fullName     | email          | flags        | steps        | stepsLeft                                                    | signedBy | manager |
-  | Jan's Bakery | jb@example.com | confirmed,co | signup agree | fund contact backing photo donate company crumbs verifyemail | Bea Two  | Bea Two |
+  | Jan's Bakery | jb@example.com | confirmed,co | signup agree | fund contact donate company verifyemail | Bea Two  | Bea Two |
 
 Scenario: A member acting for a company opens another
   Given signed in as "Bea"
