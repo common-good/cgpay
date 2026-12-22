@@ -5,7 +5,7 @@
   import { ms, focusIn, swipeDown, lockScroll } from '$lib/motion'
 
   // A dialog that rises from the bottom on phones and sits in the middle on wider screens; Escape, the backdrop and a swipe down close it.
-  let { title, onclose, children }: { title: string, onclose: () => void, children: Snippet } = $props()
+  let { title, titleId, onclose, children }: { title: string, titleId?: string, onclose: () => void, children: Snippet } = $props() // titleId: the title's data-testid
   const id = `sheet-${Math.random().toString(36).slice(2, 8)}`
   $effect(() => lockScroll(true))
 </script>
@@ -16,7 +16,7 @@
 <div class="sheet" role="dialog" aria-labelledby={id} aria-modal="true" tabindex="-1"
   use:focusIn use:swipeDown={onclose} transition:fly={{ y: 64, duration: ms(280), easing: cubicOut }}>
   <div class="grip" aria-hidden="true"></div>
-  <h3 {id}>{title}</h3>
+  <h3 {id} data-testid={titleId}>{title}</h3>
   {@render children()}
 </div>
 

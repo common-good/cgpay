@@ -30,19 +30,15 @@
 
 <h1>This device</h1>
 {#if s}
-  {#each shown as [k, label]}
-    <label class="check"><input type="checkbox" data-testid="set-{k}" checked={s[k]} onchange={e => set(k, e.currentTarget)} /> {label}</label>
-  {/each}
-  {#if co}
-    <label class="check"><input type="checkbox" data-testid="set-ownerOperated" checked={own} disabled={saving} onchange={e => setOwn(e.currentTarget)} /> Act as a personal account on this device (no cash register lock)</label>
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
-    <label class="check"><input type="checkbox" data-testid="set-selfServe" checked={self} onchange={e => setSelfServe(co!.uid, self = e.currentTarget.checked)} /> Self-serve: customers scan their own card and pay on this device</label>
-  {/if}
-  {#if onclose}<button class="close" data-testid="btn-close-account" onclick={onclose}>Close my account</button>{/if}
+  <div class="check-list">
+    {#each shown as [k, label]}
+      <label class="check"><input type="checkbox" data-testid="set-{k}" checked={s[k]} onchange={e => set(k, e.currentTarget)} /> {label}</label>
+    {/each}
+    {#if co}
+      <label class="check"><input type="checkbox" data-testid="set-ownerOperated" checked={own} disabled={saving} onchange={e => setOwn(e.currentTarget)} /> Act as a personal account on this device (no cash register lock)</label>
+      {#if error}<p class="field-err" role="alert">{error}</p>{/if}
+      <label class="check"><input type="checkbox" data-testid="set-selfServe" checked={self} onchange={e => setSelfServe(co!.uid, self = e.currentTarget.checked)} /> Self-serve: customers scan their own card and pay on this device</label>
+    {/if}
+  </div>
+  {#if onclose}<button class="btn btn-danger" data-testid="btn-close-account" onclick={onclose}>Close my account</button>{/if}
 {/if}
-
-<style>
-  .check { display: flex; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid #e4e8e4; }
-  .err { color: #b3261e; }
-  .close { margin-top: 24px; color: #b3261e; }
-</style>

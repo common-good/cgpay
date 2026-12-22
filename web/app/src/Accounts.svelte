@@ -2,8 +2,9 @@
   import { onMount } from 'svelte'
   import { addTyped, choose, current, dftAcct, member, type Account, type Member } from './lib/accounts'
   import { typeAccount } from './lib/auth'
+  import AcctList from '$lib/components/AcctList.svelte'
 
-  // Change account: a list of the member's accounts (works offline), or for admins a box to type any account (needs a connection).
+  // Change account: a list of the member's accounts, as on the website (works offline), and for admins a box to type any account (needs a connection).
   let { ondone }: { ondone: () => void } = $props()
 
   let m = $state<Member>(), uid = $state(0), dft = $state(false), who = $state(''), error = $state(''), busy = $state(false)
@@ -15,14 +16,10 @@
 
   const MESSAGES: Record<string, string> = { 'not-found': 'There is no such account.', 'not-allowed': 'You cannot act for that account.', 'bad-token': 'Sign in again.' }
 
-  async function use() {
-    error = ''
-    if (!who.trim()) {
-      const a = m?.accounts.find(a => a.uid === uid)
-      if (a) { await choose($state.snapshot(a), dft); ondone() } // a plain copy: the store cannot keep a reactive proxy
-      return
-    }
-    busy = true
+  const use = async (a: Account) => { await choose($state.snapshot(a), dft); ondone() } // a plain copy: the store cannot keep a reactive proxy
+
+  async function type(e: Event) {
+    e.preventDefault(); error = ''; busy = true
     try {
       const { data } = await typeAccount(who.trim())
       if (data.account) { await addTyped(data.account as Account, dft); ondone() }
@@ -33,29 +30,17 @@
 
 <h1>Change account</h1>
 {#if m}
-  <form onsubmit={e => { e.preventDefault(); use() }}>
-    {#if m.admin}
-      <label>Account <input data-testid="who" bind:value={who} placeholder="Name, phone, email or account ID" autocapitalize="off" /></label>
-      {#if m.accounts.length > 1}<p class="or">or choose one you used:</p>{/if}
-    {/if}
-    {#if !m.admin || m.accounts.length > 1}
-      <label>Account
-        <select data-testid="account" bind:value={uid} onchange={() => who = ''}>
-          {#each m.accounts as a}<option value={a.uid}>{a.name}</option>{/each}
-        </select>
-      </label>
-    {/if}
-    <label class="check"><input type="checkbox" data-testid="dft" bind:checked={dft} /> Use this account when the app opens</label>
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
-    <button data-testid="btn-use" disabled={busy}>Use this account</button>
-  </form>
+  <label class="check"><input type="checkbox" data-testid="dft" bind:checked={dft} /> Use the account I choose when the app opens</label>
+  {#if m.admin}
+    <form class="stack" onsubmit={type}>
+      <div class="field">
+        <label for="who">Account</label>
+        <input id="who" data-testid="who" bind:value={who} placeholder="Name, phone, email or account ID" autocapitalize="off" required />
+        {#if error}<p class="field-err" role="alert">{error}</p>{/if}
+      </div>
+      <button class="btn btn-primary" data-testid="btn-use" disabled={busy}>Change account</button>
+    </form>
+    {#if m.accounts.length > 1}<p class="muted">or choose one you used:</p>{/if}
+  {/if}
+  {#if !m.admin || m.accounts.length > 1}<AcctList accounts={m.accounts.map(a => ({ id: a.name, name: a.name, current: a.uid === uid, onclick: () => use(a) }))} />{/if}
 {/if}
-
-<style>
-  form { display: flex; flex-direction: column; gap: 14px; }
-  label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
-  .check { flex-direction: row; align-items: center; font-weight: normal; }
-  input:not([type]), select { font: inherit; padding: 12px; border: 1px solid #ccd3cd; border-radius: 8px; background: #fff; }
-  .or { margin: 0; color: #5a615e; }
-  .err { color: #b3261e; margin: 0; }
-</style>

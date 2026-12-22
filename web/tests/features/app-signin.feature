@@ -386,8 +386,7 @@ Scenario: A member changes account from the dashboard's menu
   And click "menu-accounts"
   Then on page "accounts"
 
-  When select "account": "Citre"
-  And click "btn-use"
+  When click "acct-Citre"
   Then on page "scan"
   And these "app_tokens" rows:
   | uid | lockedTo |
@@ -401,9 +400,8 @@ Scenario: The default account comes up after signing in again
   And click "btn-signin"
   And click "btn-acct-menu"
   And click "menu-accounts"
-  And select "account": "Citre"
   And click "dft"
-  And click "btn-use"
+  And click "acct-Citre"
   Then on page "scan"
 
   When click "btn-back"
@@ -432,8 +430,7 @@ Scenario: A member changes account with no connection
   And store app opens
   And click "btn-acct-menu"
   And click "menu-accounts"
-  And select "account": "Citre"
-  And click "btn-use"
+  And click "acct-Citre"
   Then on page "scan"
 
   When click "btn-back"
@@ -460,7 +457,7 @@ Scenario: A member who is not an admin only chooses from their accounts
   And click "btn-signin"
   And click "btn-acct-menu"
   And click "menu-accounts"
-  Then see "account"
+  Then see "acct-list"
   And see not "who"
 
 Rule: The app's settings stay on the phone. Two locks ask for the password: one before changing account (only with more than one account), one before changing settings. Turning a lock off needs the password; turning it on does not

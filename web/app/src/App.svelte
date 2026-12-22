@@ -15,6 +15,7 @@
   import type { Notice } from '$lib/components/Dashboard.svelte'
   import Home from './Home.svelte'
   import Frame from './Frame.svelte'
+  import Ask from '$lib/components/Ask.svelte'
   import Register from './Register.svelte'
   import { claimCode, claimNonce, enterUrl, keep, movedCode, movedParam, refresh, signOut, token, type Signed } from './lib/auth'
   import { Browser } from '@capacitor/browser'
@@ -422,133 +423,109 @@
 
 {#snippet refusalBox()}
   {#if refused.length}
-    <div class="warn" role="alertdialog" data-testid="refusals">
+    <div class="card stack pad" role="alertdialog" data-testid="refusals">
       <p>Common Good could not complete {refused.length === 1 ? 'this transaction' : 'these transactions'}. It has the details and has emailed them to the account.</p>
       {#each refused as [k, text] (k)}<p data-testid="refusal">{text}</p>{/each}
-      <button data-testid="btn-refusals-ok" onclick={forgetRefused}>OK</button>
+      <button class="btn btn-primary" data-testid="btn-refusals-ok" onclick={forgetRefused}>OK</button>
     </div>
   {/if}
+{/snippet}
+
+{#snippet undoLastBtn()}
+  {#if last}<button type="button" class="btn btn-secondary btn-block" data-testid="btn-undo-last" onclick={() => undoing = true}>Undo: ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}</button>{/if}
 {/snippet}
 
 {#snippet homeTop()}
-  {#if demo}<p class="demo" data-testid="demo-mark">DEMO</p>{/if}
   {@render appNotices()}
-  {#if otherAcct}{@render acctWarning()}{/if}
+  {#if otherAcct && !locked}{@render acctWarning()}{/if}
   {@render refusalBox()}
   {#if queued}<p class="alert alert-info" data-testid="queued">{queued} transaction{queued == 1 ? '' : 's'} waiting to send</p>{/if}
-  {#if last && !dash?.live}<button type="button" class="out" data-testid="btn-undo-last" onclick={() => undoing = true}>Undo: ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}</button>{/if}
-  {@render dialogs()}
 {/snippet}
 
-{#snippet managerBanner()}{#if scope}<ManagerBanner {until} onexit={relock} />{/if}{/snippet}
+{#snippet dashTop()}{@render homeTop()}{#if !dash?.live}{@render undoLastBtn()}{/if}{/snippet}
+
+{#snippet managerBanner()}{#if scope}<ManagerBanner {until} onexit={relock} slim={screen === 'scan'} />{/if}{/snippet}
 
 {#snippet appNotices()}
-  {#if stale}<p class="notice warn-old" data-testid="stale-warning">Some transactions have waited more than a day to send. Connect to the internet soon: Common Good refuses transactions more than 90 days old.</p>{/if}
-  {#if low}<p class="notice" data-testid="battery-warning">The battery is low. Plug in the phone, so payments do not stop.</p>{/if}
-  {#if clock}<p class="notice" data-testid="clock-notice">This phone's clock is {Math.abs(clock)} minutes {clock > 0 ? 'slow' : 'fast'}. The app records transactions at the right time anyway, but please set the phone to get its time automatically.</p>{/if}
+  {#if stale}<p class="alert alert-warn" data-testid="stale-warning">Some transactions have waited more than a day to send. Connect to the internet soon: Common Good refuses transactions more than 90 days old.</p>{/if}
+  {#if low}<p class="alert alert-warn" data-testid="battery-warning">The battery is low. Plug in the phone, so payments do not stop.</p>{/if}
+  {#if clock}<p class="alert alert-warn" data-testid="clock-notice">This phone's clock is {Math.abs(clock)} minutes {clock > 0 ? 'slow' : 'fast'}. The app records transactions at the right time anyway, but please set the phone to get its time automatically.</p>{/if}
 {/snippet}
 
 {#snippet acctWarning()}
-  <div class="warn" role="alertdialog" data-testid="acct-warning">
+  <div class="card stack pad" role="alertdialog" data-testid="acct-warning">
     <p>The website is using {otherAcct}, but this app is set to {acct?.name}.</p>
-    <button data-testid="btn-acct-proceed" onclick={proceed}>Continue as {acct?.name}</button>
-    {#if otherA}<button data-testid="btn-acct-switch" onclick={() => change(otherA)}>Switch to {otherAcct}</button>{/if}
-    <button data-testid="btn-acct-change" onclick={() => change()}>Change account</button>
-    <button class="out" data-testid="btn-acct-cancel" onclick={() => homeWith()}>Cancel</button>
+    <button class="btn btn-primary" data-testid="btn-acct-proceed" onclick={proceed}>Continue as {acct?.name}</button>
+    {#if otherA}<button class="btn btn-secondary" data-testid="btn-acct-switch" onclick={() => change(otherA)}>Switch to {otherAcct}</button>{/if}
+    <button class="btn btn-secondary" data-testid="btn-acct-change" onclick={() => change()}>Change account</button>
+    <button class="btn btn-ghost" data-testid="btn-acct-cancel" onclick={() => homeWith()}>Cancel</button>
   </div>
 {/snippet}
 
-{#snippet dialogs()}
-  {#if undoing && last}
-    <div class="warn" role="alertdialog" data-testid="undo-warning">
-      <p>Reverse the transaction of ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}?</p>
-      <button data-testid="btn-undo-yes" onclick={undoNow}>Yes, reverse it</button>
-      <button class="out" data-testid="btn-undo-no" onclick={() => undoing = false}>No</button>
-    </div>
-  {/if}
-  {#if confirming}
-    <div class="warn" role="alertdialog" data-testid="signout-warning">
-      <p>{queued} transaction{queued == 1 ? '' : 's'} still waiting to send will be lost if you sign out now.</p>
-      <button data-testid="btn-signout-anyway" onclick={() => leave()}>Sign out anyway</button>
-      <button class="out" data-testid="btn-cancel-signout" onclick={() => confirming = false}>Cancel</button>
-    </div>
-  {/if}
-{/snippet}
-
-{#if dashHome && device && dash}
-  <Home kept={dash} name={acct?.name ?? device.name} photo={acct?.photo ?? null} items={homeItems} bind:acctOpen={menuOpen}
-    notice={told ?? (notice ? { kind: 'info', text: notice } : null)} ondismiss={() => { told = null; notice = '' }} top={homeTop} banner={managerBanner}
+{#if !screen || screen === 'signin'}
+  <main data-screen={screen}>
+    {#if demo}<div class="demo-banner" data-testid="demo-mark">DEMO: no money here is real</div>{/if}
+    {#if screen}<Signin {onsignedin} ondemo={s => { to = 'demo'; onswitched(s) }} msg={signinMsg} />{/if}
+  </main>
+{:else if dashHome && device && dash}
+  <Home kept={dash} name={acct?.name ?? device.name} photo={acct?.photo ?? null} items={homeItems} {demo} bind:acctOpen={menuOpen}
+    notice={told ?? (notice ? { kind: 'info', text: notice } : null)} ondismiss={() => { told = null; notice = '' }} top={dashTop} banner={managerBanner}
     onscan={start} onlive={liveTo} onundo={dash.live ? undoTx : undefined} ontransfer={transfer} oncancel={dash.live ? cancelTransfers : undefined} />
-{:else if locked || (dashHome && dash !== undefined)}<!-- not the dashboard: a locked cash register, no account the app can act for, or nothing kept from the server and no connection -->
-  <Frame name={acct?.name || device?.name || 'Your account'} photo={acct?.photo ?? null} items={locked ? [] : homeItems} gate={locked ? () => ask('menu') : undefined} bind:acctOpen={menuOpen} banner={managerBanner}>
-    {#if demo}<p class="demo" data-testid="demo-mark">DEMO</p>{/if}
-    {@render appNotices()}
-    {#if notice}<p class="alert alert-info" data-testid="notice">{notice}</p>{/if}
-    {#if otherAcct && !locked}{@render acctWarning()}{/if}
-    {@render refusalBox()}
-    {#if queued}<p class="alert alert-info" data-testid="queued">{queued} transaction{queued == 1 ? '' : 's'} waiting to send</p>{/if}
-    <p data-testid="acct">{device || locked ? `Account: ${device?.name ?? acct?.name}` : 'This account cannot use the app yet.'}</p>
-    {#if locked}
-      {#if device}<Register {device} {self} onscan={() => start('charge')} onpay={() => ask('pay')} />{/if}
-    {:else}
-      {#if device}
-        <p class="alert alert-info" data-testid="no-dash">{UNAVAILABLE}</p>
-        <button class="btn btn-primary btn-block" data-testid="btn-pay" onclick={() => start('pay')}>Pay</button>
-        <button class="btn btn-primary btn-block" data-testid="btn-receive" onclick={() => start('charge')}>Charge</button>
-      {:else}<button class="btn btn-primary btn-block" data-testid="btn-finish-setup" onclick={() => liveTo('')}>Finish setting it up</button>{/if}
-      {#if last}<button class="btn btn-secondary btn-block" data-testid="btn-undo-last" onclick={() => undoing = true}>Undo: ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}</button>{/if}
-      {@render dialogs()}
+{:else}
+  <Frame {screen} {demo} name={screen === 'home' ? acct?.name || device?.name || 'Your account' : ''} photo={acct?.photo ?? null} items={locked ? [] : homeItems} gate={locked ? () => ask('menu') : undefined}
+    bind:acctOpen={menuOpen} banner={managerBanner} onback={screen === 'home' || screen === 'moving' ? undefined : back}>
+    {#if screen === 'home'}<!-- not the dashboard: a locked cash register, no account the app can act for, or nothing kept from the server and no connection -->
+      {#if notice}<p class="alert alert-info" data-testid="notice">{notice}</p>{/if}
+      {@render homeTop()}
+      {#if locked || dash !== undefined}<p data-testid="acct">{device || locked ? `Account: ${device?.name ?? acct?.name}` : 'This account cannot use the app yet.'}</p>{/if}
+      {#if locked}
+        {#if device}<Register {device} {self} onscan={() => start('charge')} onpay={() => ask('pay')} />{/if}
+      {:else if dash !== undefined}
+        {#if device}
+          <p class="alert alert-info" data-testid="no-dash">{UNAVAILABLE}</p>
+          <button class="btn btn-primary btn-block" data-testid="btn-pay" onclick={() => start('pay')}>Pay</button>
+          <button class="btn btn-primary btn-block" data-testid="btn-receive" onclick={() => start('charge')}>Charge</button>
+        {:else}<button class="btn btn-primary btn-block" data-testid="btn-finish-setup" onclick={() => liveTo('')}>Finish setting it up</button>{/if}
+        {@render undoLastBtn()}
+      {/if}
+    {:else if screen === 'moving'}
+      <p class="alert alert-info" data-testid="moving">Looking for the old CGPay app on this phone...</p>
+    {:else if screen === 'unlock'}
+      <Unlock onunlocked={passwordIn} />
+    {:else if screen === 'accounts'}
+      <Accounts ondone={chosen} />
+    {:else if screen === 'settings'}
+      <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} onclose={signedIn && !register ? () => liveTo('close-account') : undefined} />
+    {:else if screen === 'tx-start' && device}
+      <TxStart {device} {intent} onscan={() => screen = 'scan'} ontype={() => goLive(`tx/${intent}`)} />
+    {:else if screen === 'scan'}
+      {#key intent}<Scan {intent} title={self && !scope && intent === 'charge' ? 'Scan your card to pay' : ''} ignore={seen} onscan={scanned} onfail={fail} />{/key}<!-- a new scanner after a card unlock goes on to paying: the one that read the card has stopped -->
+    {:else if screen === 'switch'}
+      <Switch {qr} {to} {onswitched} onreuse={async () => { await switchTo(to); await arrived() }} oncancel={() => { screen = 'scan' }} />
+    {:else if screen === 'tx' && device}
+      <Tx bind:this={txView} {device} {intent} {qr} manager={scope ? manager : null} self={self && !scope && intent === 'charge'} tips={!!acct?.tips} onfail={fail} onrescan={() => screen = 'scan'} ondone={txDone} />
     {/if}
   </Frame>
-  {#if locked && asking}
-    <ManagerSignin {busy} {owner} error={unlockError} onscan={() => { intent = 'unlock'; seen = ''; screen = 'scan' }} onpassword={p => doUnlock({ password: p })} oncancel={() => { asking = false; after = '' }} />
-  {/if}
-{:else}
-<main data-screen={screen}>
-  {#if demo}<p class="demo" data-testid="demo-mark">DEMO</p>{/if}
-  {#if screen === 'home'}{@render appNotices()}{/if}
-  {#if register && scope && screen && screen !== 'signin'}<ManagerBanner {until} onexit={relock} slim={screen === 'scan'} />{/if}
-  {#if screen && screen !== 'home' && screen !== 'signin' && screen !== 'moving'}<button class="back" data-testid="btn-back" onclick={back}>Back</button>{/if}
-  {#if screen === 'moving'}
-    <p class="notice" data-testid="moving">Looking for the old CGPay app on this phone...</p>
-  {:else if screen === 'signin'}
-    <Signin {onsignedin} ondemo={s => { to = 'demo'; onswitched(s) }} msg={signinMsg} />
-  {:else if screen === 'unlock'}
-    <Unlock onunlocked={passwordIn} />
-  {:else if screen === 'accounts'}
-    <Accounts ondone={chosen} />
-  {:else if screen === 'settings'}
-    <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} onclose={signedIn && !register ? () => liveTo('close-account') : undefined} />
-  {:else if screen === 'tx-start' && device}
-    <TxStart {device} {intent} onscan={() => screen = 'scan'} ontype={() => goLive(`tx/${intent}`)} />
-  {:else if screen === 'scan'}
-    {#key intent}<Scan {intent} title={self && !scope && intent === 'charge' ? 'Scan your card to pay' : ''} ignore={seen} onscan={scanned} onfail={fail} />{/key}<!-- a new scanner after a card unlock goes on to paying: the one that read the card has stopped -->
-  {:else if screen === 'switch'}
-    <Switch {qr} {to} {onswitched} onreuse={async () => { await switchTo(to); await arrived() }} oncancel={() => { screen = 'scan' }} />
-  {:else if screen === 'tx' && device}
-    <Tx bind:this={txView} {device} {intent} {qr} manager={scope ? manager : null} self={self && !scope && intent === 'charge'} tips={!!acct?.tips} onfail={fail} onrescan={() => screen = 'scan'} ondone={txDone} />
-  {/if}
-</main>
 {/if}
+
+{#if locked && asking}
+  <ManagerSignin {busy} {owner} error={unlockError} onscan={() => { intent = 'unlock'; seen = ''; screen = 'scan' }} onpassword={p => doUnlock({ password: p })} oncancel={() => { asking = false; after = '' }} />
+{/if}
+{#if dashHome && undoing && last}
+  <Ask text={`Reverse the transaction of $${money(Math.abs(+last.tx.amount))} ${+last.tx.amount < 0 ? 'to' : 'from'} ${last.name}?`} yes="Yes, reverse it" onyes={undoNow} onno={() => undoing = false} ids={['undo-warning', 'btn-undo-yes', 'btn-undo-no']} />
+{/if}
+{#if dashHome && confirming}
+  <Ask text={`${queued} transaction${queued == 1 ? '' : 's'} still waiting to send will be lost if you sign out now.`} yes="Sign out anyway" no="Cancel" onyes={() => leave()} onno={() => confirming = false} ids={['signout-warning', 'btn-signout-anyway', 'btn-cancel-signout']} />
+{/if}
+
 {#if update !== null}
-  <div class="update" data-testid="update" role="alertdialog" aria-modal="true">
+  <div class="update page-narrow" data-testid="update" role="alertdialog" aria-modal="true">
     <p>This version of CGPay is too old. Update it to keep paying and charging.</p>
-    {#if update || Capacitor.getPlatform() === 'android'}<button data-testid="btn-update" onclick={() => updateNow(update!)}>Update</button>{:else}<p>Get the new version from your phone's app store.</p>{/if}
+    {#if update || Capacitor.getPlatform() === 'android'}<button class="btn btn-primary" data-testid="btn-update" onclick={() => updateNow(update!)}>Update</button>{:else}<p>Get the new version from your phone's app store.</p>{/if}
   </div>
 {/if}
 
 <style>
-  .update { position: fixed; inset: 0; background: #f5f7f4; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 24px; text-align: center; z-index: 200; }
-  .update button { padding: 14px; border-radius: 8px; background: #1e7a3a; color: #fff; border: 0; font: inherit; }
-  :global(body) { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: #f5f7f4; color: #1a1f1c; }
-  main[data-screen] { padding: max(16px, env(safe-area-inset-top)) 16px 16px; max-width: 480px; margin: 0 auto; }
-  main[data-screen='signin'] { padding: 0; min-height: 100dvh; display: flex; flex-direction: column; }
-  h1 { color: #0946A6; font-size: 1.5rem; }
-  main[data-screen]:not([data-screen='signin']) :global(button), .warn :global(button) { font: inherit; padding: 14px; border-radius: 8px; border: 0; background: #1e7a3a; color: #fff; }
-  .demo { margin: 0 0 8px; padding: 4px; text-align: center; font-weight: 700; letter-spacing: 0.2em; background: #f5b301; color: #1a1f1c; border-radius: 6px; }
-  .back { background: none; color: #0946A6; padding: 4px 0; }
-  .out { background: none; color: #0946A6; }
-  .notice { padding: 12px; border-radius: 8px; background: #ecf7ef; border: 1px solid #b7dfc3; }
-  .err { color: #b91c1c; }
-  .warn { margin-top: 16px; padding: 12px; border: 1px solid #fecaca; background: #fef2f2; border-radius: 8px; }
+  main { min-height: 100dvh; display: flex; flex-direction: column; }
+  .update { position: fixed; inset: 0; max-width: none; align-content: center; text-align: center; background: var(--cg-bg); z-index: 200; }
 </style>

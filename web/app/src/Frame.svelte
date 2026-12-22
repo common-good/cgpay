@@ -1,21 +1,32 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import SiteHeader from '$lib/components/SiteHeader.svelte'
+  import SiteHeader, { type NavLink } from '$lib/components/SiteHeader.svelte'
   import type { Item } from '$lib/components/AcctMenu.svelte'
 
-  // The website's header and page around a home screen that is not the dashboard: a locked cash register's, or the one with nothing to show yet.
-  // gate: called instead of opening the account menu (a locked cash register asks for a manager first).
-  type Props = { name: string, photo: string | null, items: Item[], gate?: () => void, acctOpen?: boolean, banner?: Snippet, children: Snippet }
-  let { name, photo, items, gate, acctOpen = $bindable(false), banner, children }: Props = $props()
+  // The website's header and page around each of the app's screens. Without a name the header shows only the brand: a menu would let someone leave a transaction halfway.
+  // gate: called instead of opening the account menu (a locked cash register asks for a manager first). wide: the content brings its own page (the dashboard).
+  type Props = {
+    screen?: string, name?: string, links?: NavLink[], items?: Item[], photo?: string | null, gate?: () => void, open?: boolean, acctOpen?: boolean,
+    demo?: boolean, banner?: Snippet, wide?: boolean, onback?: () => void, onclickcapture?: (e: MouseEvent) => void, children: Snippet
+  }
+  let { screen = 'home', name = '', links = [], items = [], photo = null, gate, open = $bindable(false), acctOpen = $bindable(false), demo = false, banner, wide = false, onback, onclickcapture, children }: Props = $props()
 </script>
 
-<div class="home" data-screen="home">
+<div class="frame" data-screen={screen} {onclickcapture} role="presentation">
+  {#if demo}<div class="demo-banner" data-testid="demo-mark">DEMO: no money here is real</div>{/if}
   {@render banner?.()}
-  <SiteHeader {name} {photo} {items} {gate} bind:acctOpen />
-  <main class="container stack">{@render children()}</main>
+  <SiteHeader {name} {links} {items} {photo} {gate} bind:open bind:acctOpen />
+  {#if wide}{@render children()}
+  {:else}
+    <main class="page-narrow">
+      {#if onback}<button type="button" class="link-button" data-testid="btn-back" onclick={onback}>Back</button>{/if}
+      {@render children()}
+    </main>
+  {/if}
 </div>
 
 <style>
-  .home { min-height: 100dvh; display: flex; flex-direction: column; }
-  main { max-width: 480px; }
+  .frame { min-height: 100dvh; display: flex; flex-direction: column; }
+  .frame::before { content: ''; height: env(safe-area-inset-top); background: var(--cg-navy); } /* under the phone's status bar */
+  .link-button { justify-self: start; }
 </style>
