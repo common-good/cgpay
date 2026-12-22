@@ -55,6 +55,8 @@ Scenario: A member opens the app's home with no connection
   And see "as-of"
   And see "btn-pay"
 
+Rule: An account that is not set up yet goes on to the website
+
 Scenario: A member whose account is not set up yet goes on to the website to finish
   Given these "users" rows:
   | uid | steps |
