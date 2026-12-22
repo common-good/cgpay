@@ -1,6 +1,6 @@
 // Where an account stands in its setup task. stepsLeft matches PHP's Acct::stepsLeft().
 
-import { STEPS, stepNum, taskSteps } from '../cg-defs'
+import { STEPS, S_DROPPED, stepNum, taskSteps } from '../cg-defs'
 import type { Acct } from './acct-data'
 
 export class StepError extends Error {}
@@ -10,7 +10,7 @@ const done = (a: Acct, k: string) => STEPS.includes(k) && (a.steps >> BigInt(ste
 
 export function stepsLeft(a: Acct) {
   const left = a.data.task && Array.isArray(a.data.stepsLeft) ? a.data.stepsLeft : []
-  return left.filter((k): k is string => typeof k === 'string' && !done(a, k))
+  return left.filter((k): k is string => typeof k === 'string' && !done(a, k) && !S_DROPPED.includes(k))
 }
 
 // null for a step not left to do: the page is then a settings page, not a setup step
