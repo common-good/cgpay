@@ -389,9 +389,9 @@ export default {
 
   async soOnPage(app: App, path: string) {
     const here = new RegExp(`^[^/]+//[^/]+/${escapeRegExp(path)}$`), screen = app.page.locator(`[data-screen="${path}"]`)
-    if ((BUNDLED_MODE || app.storeApp) && ['signin', 'home', 'tx-start', 'scan', 'switch', 'tx', 'accounts', 'settings', 'unlock', 'feedback', 'close'].includes(path)) {
+    if ((BUNDLED_MODE || app.storeApp) && ['signin', 'home', 'tx-start', 'scan', 'switch', 'tx', 'accounts', 'settings', 'unlock'].includes(path)) {
       if (app.storeApp) return await expect(screen, `on page "${path}" (bundled screen)`).toBeVisible({ timeout: 15_000 })
-      return await expect(async () => { // outside the store app the live site has a page of that name too (feedback)
+      return await expect(async () => {
         if (!here.test(app.page.url()) || app.page.url().startsWith(BUNDLED)) await expect(screen).toBeVisible({ timeout: 500 })
       }, `on page "${path}" (bundled screen or this site's page)`).toPass({ timeout: 15_000 })
     }
