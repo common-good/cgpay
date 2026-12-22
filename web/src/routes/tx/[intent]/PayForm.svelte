@@ -64,7 +64,6 @@
     take(r); return true
   }
 
-  // The answer to "Which account?", which Pay or Charge asked, so go on to the confirmation.
   async function pick(c: WhoChoice) { if (await find({ uid: c.uid })) ask() }
 
   function ask() {
