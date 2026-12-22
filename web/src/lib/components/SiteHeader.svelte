@@ -33,9 +33,11 @@
       </ul>
       <div class="account"><span class="hi" data-testid="hi">Hi, {name}</span></div>
     </div>
-    <button type="button" class="menu-btn" data-testid="btn-menu" aria-label="Menu" aria-controls="main-menu" aria-expanded={open} onclick={() => { open = !open; acctOpen = false }}>
-      <Icon name={open ? 'x' : 'menu'} size={24} />
-    </button>
+    {#if links.length}
+      <button type="button" class="menu-btn" data-testid="btn-menu" aria-label="Menu" aria-controls="main-menu" aria-expanded={open} onclick={() => { open = !open; acctOpen = false }}>
+        <Icon name={open ? 'x' : 'menu'} size={24} />
+      </button>
+    {/if}
     <AcctMenu {name} {photo} {items} {gate} bind:open={acctOpen} />
   {:else}
     <div class="spacer"></div>
