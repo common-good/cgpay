@@ -263,6 +263,7 @@ export default {
       const ua = navigator.userAgent + ' CGPayApp'
       Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => ua })
     })
+    if (path.includes('#')) await app.page.goto('about:blank') // from one app screen to another only the # changes, which would not reload the app
     await app.page.goto(BUNDLED + path)
     app.storeApp = true
   },

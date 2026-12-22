@@ -3,6 +3,7 @@
   import QRCode from 'qrcode'
   import type { Device } from '$lib/app-shell'
   import { mainId, qrUrl } from './lib/qr'
+  import { UNAVAILABLE } from './lib/info'
 
   // onpay: a locked cash register offers Pay / Refund (for a manager) instead of typing a charge on the live site, which it cannot open.
   // ontype opens the live site's page for typing it (false if the site cannot be reached).
@@ -10,7 +11,7 @@
   const paying = intent === 'pay'
   let qr = $state('')
   let err = $state('')
-  const type = async () => { err = ''; if (!await ontype?.()) err = `Typing a ${paying ? 'payment' : 'charge'} needs a connection. Try again when you have a signal, or scan.` }
+  const type = async () => { err = ''; if (!await ontype?.()) err = UNAVAILABLE }
 
   // Paying, the member shows the card made for them; receiving, one that names just the account.
   onMount(async () => { qr = paying ? device.qr : await QRCode.toDataURL(qrUrl(mainId(device.accountId), device.real), { width: 310 }) })

@@ -11,13 +11,13 @@ Scenario: The battery is low
   Given signed in as "Bea"
   And in the store app
   And battery at 15%
-  When click "nav-app"
+  When store app opens its home
   Then see "battery-warning"
 
 Scenario: The battery is fine
   Given signed in as "Bea"
   And in the store app
   And battery at 80%
-  When click "nav-app"
+  When store app opens its home
   Then on page "home"
   And see not "battery-warning"
