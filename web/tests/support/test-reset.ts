@@ -61,6 +61,7 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
   await q(`DELETE FROM changes WHERE \`table\`='users' AND rid ${IN}`) // what the accounts' updates logged
   await q(`DELETE FROM tx_timed WHERE \`from\` ${IN} OR \`to\` ${IN}`) // recurring gifts and payments a scenario set up (not in PHP's reset)
   await q(`DELETE FROM r_honors WHERE uid ${IN}`)
+  await q(`DELETE FROM r_user_industries WHERE uid ${IN}`)
   await q(`DELETE FROM r_invites WHERE inviter ${IN}`)
   await q(`DELETE FROM flood WHERE event LIKE 'failed_login_attempt_%'`) // the test database only: failed sign-ins (by address, and by account from an address) would otherwise pile up across scenarios
 
