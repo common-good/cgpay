@@ -3,8 +3,10 @@ import { browser } from '$app/environment'
 /** A transition length in ms, or 0 when the user asks the system for reduced motion. */
 export const ms = (n: number) => browser && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : n
 
-/** Keep the page behind an open sheet or menu from scrolling. */
-export const lockScroll = (on: boolean) => { if (browser) document.documentElement.classList.toggle('locked', on) }
+let locks = 0
+const relock = (n: number) => { locks += n; document.documentElement.classList.toggle('locked', locks > 0) }
+/** Keep the page behind an open sheet or menu from scrolling, until the function it returns is called (as an effect's cleanup). Counted: one sheet can open while another closes. */
+export const lockScroll = () => { relock(1); return () => relock(-1) }
 
 /** Move keyboard focus into an element when it appears (dialogs, sheets), or to the part of it marked data-focus. */
 export function focusIn(node: HTMLElement) { (node.querySelector<HTMLElement>('[data-focus]') ?? node).focus({ preventScroll: true }) }
