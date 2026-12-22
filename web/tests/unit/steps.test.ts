@@ -20,6 +20,10 @@ describe('setup steps', () => {
     expect(stepsLeft(acct({ task: 'person', stepsLeft: ['contact', 'preferences', 'donate'] }, 'preferences'))).toEqual(['contact', 'donate'])
   })
 
+  it('skips the partner steps, which are gone, for an account begun as a partner signup', () => {
+    expect(stepsLeft(acct({ task: 'partner', stepsLeft: ['fund', 'partnersteptwo', 'partnerend'] }))).toEqual(['fund'])
+  })
+
   it('has no steps left without a task, or without a list', () => {
     expect(stepsLeft(acct({ stepsLeft: ['contact'] }))).toEqual([])
     expect(stepsLeft(acct({ task: 'person' }))).toEqual([])

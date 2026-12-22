@@ -21,6 +21,20 @@ Scenario: A member pays another member, picking a suggestion
   | uid1 | uid2 | amt | for2  |
   | Bea  | Dee  | 10  | lunch |
 
+Scenario: Picking a suggestion does not go on to the confirmation, even with the amount typed first
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input "input-amount": "10"
+  And input "input-who": "Dee F"
+  And click "who-1"
+  Then text "input-who": "Dee Four"
+  And see not "btn-yes"
+
+  When click "isGift"
+  And input "input-description": "lunch"
+  And click "btn-submit"
+  Then see "btn-yes"
+
 Scenario: A member pays a company, and For starts as the first thing it sells
   Given signed in as "Dee"
   And on page "tx/pay"
@@ -172,6 +186,68 @@ Scenario: A loan cannot be repeated
   Then see "tx-error"
   And see not "btn-yes"
   And count "tx_timed" is 0
+
+Rule: An admin who may edit transactions may date a payment up to 3 months earlier, as on the member site's form
+
+Scenario: An admin who may edit transactions dates a payment earlier
+  Given these "admins" rows:
+  | uid | can    |
+  | Abe | editTx |
+  And signed in as "Abe"
+  And on page "tx/pay"
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And click "btn-delay"
+  And input:
+  | input-amount | input-description | input-start |
+  | 10           | rent              | %ymd-10d    |
+  And click "btn-submit"
+  And click "btn-yes"
+  Then on page ""
+  And these "txs" rows:
+  | uid1 | uid2 | amt | for2 | created   |
+  | Abe  | Dee  | 10  | rent | %now0-10d |
+  And count "tx_timed" is 0
+
+Scenario: A member's payment cannot be dated earlier
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input "input-who": "Dee F"
+  And click "who-1"
+  And click "btn-delay"
+  And input:
+  | input-amount | input-description | input-start |
+  | 10           | rent              | %ymd-10d    |
+  And click "btn-submit"
+  Then see not "btn-yes"
+  And count "txs" is 0
+
+Rule: An admin who may record transactions with non-members goes to the member site's form for one
+
+Scenario: An admin who may record transactions with non-members has a link to pay one
+  Given these "admins" rows:
+  | uid | can         |
+  | Abe | nonmemberTx |
+  And signed in as "Abe"
+  When on page "tx/pay"
+  Then link "php-tx" goes to "php:tx/pay/nonmember=1"
+
+  When click "php-tx"
+  Then see not "Who:"
+  And see "Full Name:"
+
+Scenario: An admin who may record transactions with non-members has a link to charge one
+  Given these "admins" rows:
+  | uid | can         |
+  | Abe | nonmemberTx |
+  And signed in as "Abe"
+  When on page "tx/charge"
+  Then link "php-tx" goes to "php:tx/charge/nonmember=1"
+
+Scenario: A member has no link for non-members
+  Given signed in as "Bea"
+  When on page "tx/pay"
+  Then see not "php-tx"
 
 Rule: A charge is an invoice the other member is asked to pay
 

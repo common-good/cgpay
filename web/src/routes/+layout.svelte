@@ -6,6 +6,7 @@
   import { appVersion } from '$lib/version'
   import favicon from '$lib/assets/favicon.svg'
   import { onMount } from 'svelte'
+  import { menuPath } from '$lib/menu'
   import { inApp, appUrl } from '$lib/app-shell'
   import { isDemoSite } from '$lib/demo'
   import { type Item } from '$lib/components/AcctMenu.svelte'
@@ -39,14 +40,7 @@
   const showHeader = $derived(!isPreview && !(app && isLogin)) // the login card carries the brand itself
 
   const phpBase = env.PUBLIC_PHP_BASE_URL ?? ''
-  const PHP_PATH: Record<string, string> = {
-    Dashboard: '/dashboard', History: '/history', Community: '/community',
-    Settings: '/settings', Company: '/co', Admin: '/sadmin'
-  }
-  function menuHref(label: string): string {
-    if (!phpBase) return ''
-    return phpBase.replace(/\/$/, '') + (PHP_PATH[label] ?? `/${label.toLowerCase()}`)
-  }
+  const menuHref = (label: string) => phpBase ? phpBase.replace(/\/$/, '') + menuPath(label) : ''
 
   const activeLabel = $derived.by(() => {
     const p = page.url.pathname
@@ -59,6 +53,7 @@
   const acctItems = $derived<Item[]>(app ? [
     { id: 'accounts', label: 'Change account', href: appUrl({ screen: 'accounts' }, env.PUBLIC_APP_URL) },
     { id: 'settings', label: 'This device', href: appUrl({ screen: 'settings' }, env.PUBLIC_APP_URL) },
+    { id: 'card', label: 'Print your card', href: '/card' }, // in this page, not a new tab: the app's WebView would open that outside the app, signed out
     { id: 'feedback', label: 'Feedback', href: '/feedback' },
     { id: 'signout', label: 'Sign out', href: appUrl({ screen: 'signout' }, env.PUBLIC_APP_URL) }
   ] : [
@@ -81,7 +76,6 @@
 
   const navLinks = $derived<NavLink[]>(data.user ? [
     ...data.user.menu.map(label => ({ label, href: label === 'Dashboard' && menuHref(label) ? '/' : menuHref(label), active: label === activeLabel })),
-    ...(app ? [{ label: 'Scan', href: appUrl({ screen: 'home', acct: data.user.uid }, env.PUBLIC_APP_URL), testid: 'nav-app' }] : []),
     ...(data.user.sponsored ? [{ label: 'Grants', href: '/grants', active: activeLabel === 'Grants' }] : [])
   ] : [])
 
