@@ -544,7 +544,7 @@
   .update button { padding: 14px; border-radius: 8px; background: #1e7a3a; color: #fff; border: 0; font: inherit; }
   :global(body) { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: #f5f7f4; color: #1a1f1c; }
   main[data-screen] { padding: max(16px, env(safe-area-inset-top)) 16px 16px; max-width: 480px; margin: 0 auto; }
-  main[data-screen='signin'] { padding: 0; }
+  main[data-screen='signin'] { padding: 0; min-height: 100dvh; display: flex; flex-direction: column; }
   h1 { color: #0946A6; font-size: 1.5rem; }
   .head { display: flex; align-items: center; justify-content: space-between; }
   main[data-screen]:not([data-screen='signin']) :global(button), .warn :global(button) { font: inherit; padding: 14px; border-radius: 8px; border: 0; background: #1e7a3a; color: #fff; }

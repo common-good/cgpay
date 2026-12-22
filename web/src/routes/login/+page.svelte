@@ -26,3 +26,7 @@
   <SigninForm {app} signupHref={phpBase && phpBase + '/signup'} forgotHref="/reset"
     first={(identifier, password) => post('/api/login', { identifier, password })} second={(mfa, code, trust) => post('/api/login/confirm', { mfa, code, trust })} />
 </main>
+
+<style>
+  main { flex: 1; display: flex; } /* the form fills the page */
+</style>
