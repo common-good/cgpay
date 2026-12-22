@@ -21,6 +21,20 @@ Scenario: A member pays another member, picking a suggestion
   | uid1 | uid2 | amt | for2  |
   | Bea  | Dee  | 10  | lunch |
 
+Scenario: Picking a suggestion does not go on to the confirmation, even with the amount typed first
+  Given signed in as "Bea"
+  And on page "tx/pay"
+  When input "input-amount": "10"
+  And input "input-who": "Dee F"
+  And click "who-1"
+  Then text "input-who": "Dee Four"
+  And see not "btn-yes"
+
+  When click "isGift"
+  And input "input-description": "lunch"
+  And click "btn-submit"
+  Then see "btn-yes"
+
 Scenario: A member pays a company, and For starts as the first thing it sells
   Given signed in as "Dee"
   And on page "tx/pay"

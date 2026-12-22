@@ -64,6 +64,7 @@
     take(r); return true
   }
 
+  // The answer to "Which account?", which Pay or Charge asked, so go on to the confirmation.
   async function pick(c: WhoChoice) { if (await find({ uid: c.uid })) ask() }
 
   function ask() {
@@ -104,7 +105,7 @@
       <input id="who" data-testid="input-who" autocomplete="off" placeholder="Name, account ID, email or phone" bind:value={q} oninput={typing} required />
       {#if suggestions.length}
         <ul class="suggest list-rows card" data-testid="who-suggestions">
-          {#each suggestions as s, i (s.uid)}<li><button type="button" class="row-link" data-testid="who-{i + 1}" onclick={() => pick(s)}>{s.name}</button></li>{/each}
+          {#each suggestions as s, i (s.uid)}<li><button type="button" class="row-link" data-testid="who-{i + 1}" onclick={() => { err = ''; find({ uid: s.uid }) }}>{s.name}</button></li>{/each}
         </ul>
       {/if}
     </div>
