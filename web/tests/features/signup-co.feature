@@ -17,7 +17,7 @@ Scenario: A member opens a company account
   And click "btn-save"
   Then on page "settings/fund"
   And these "signups" rows:
-  | fullName     | email          | flags        | steps        | stepsLeft                                                    | signedBy | manager |
+  | fullName     | email          | flags        | steps        | stepsLeft                               | signedBy | manager |
   | Jan's Bakery | jb@example.com | confirmed,co | signup agree | fund contact donate company verifyemail | Bea Two  | Bea Two |
 
 Scenario: A member acting for a company opens another
