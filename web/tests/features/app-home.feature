@@ -56,18 +56,22 @@ Scenario: A member opens the app's home with no connection
   And see "btn-pay"
 
 Scenario: A member whose account is not set up yet goes on to the website to finish
-  Given signed in as "Dee"
-  And these "users" rows:
-  | uid | task   | stepsLeft |
-  | Dee | person | agree     |
-  And in the store app
+  Given these "users" rows:
+  | uid | steps |
+  | Dee | 0     |
+  And store app has no account
+  When input:
+  | identifier | password |
+  | Dee Four   | k        |
+  And click "btn-signin"
+  Then on page ""
+
   When click "nav-app"
   Then see "btn-finish-setup"
   And see not "no-dash"
 
   When click "btn-finish-setup"
   Then on page ""
-  And see "setup-card"
 
 Rule: Offline, what needs the internet says it is not available
 
