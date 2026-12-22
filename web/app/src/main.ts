@@ -1,4 +1,5 @@
 import { mount } from 'svelte'
+import '$lib/styles/app.css'
 import App from './App.svelte'
 import { restoreEnv } from './lib/env'
 import { log } from './lib/log'

@@ -28,6 +28,12 @@ Scenario: A visitor outside the US is sent to support
   And click "btn-signup"
   Then error "Please enter your full name."
 
+Scenario: A link fills in the sign-up fields
+  When on page "signup?fullName=Zelda Phasezero&zip=01301&source=a flyer"
+  Then text "fullName": "Zelda Phasezero"
+  And text "zip": "01301"
+  And text "source": "a flyer"
+
 Rule: Validation stops a submit with missing or malformed fields
 
 Scenario: Empty submit shows a field error on every required field
@@ -144,6 +150,25 @@ Scenario: A visitor signs up from an invitation and says who referred them
   And these "r_invites" rows:
   | inviter | code   | invitee |
   | Bea     | codeZ1 | !0      |
+
+Rule: A signed-in member can open an account for a new partner, joined to theirs
+
+Scenario: A member opens a joint account for someone new
+  Given signed in as "Dee"
+  When on page "signup?joint=1"
+  Then see "joint-notice"
+
+  When input:
+  | fullName        | email                | phone        | zip   |
+  | Zelda Phasezero | zelda.p0@example.com | 413-555-0199 | 01301 |
+  And click "btn-signup"
+  Then on page "signup/check-email"
+  And these "signups" rows:
+  | fullName        | email                | phone        | stepsLeft                                                  |
+  | Zelda Phasezero | zelda.p0@example.com | +14135550199 | agree verifyid contact preferences donate fund verifyemail |
+  And these "users" rows:
+  | uid | jid |
+  | Dee | !0  |
 
 Rule: An email already in use cannot open another account
 

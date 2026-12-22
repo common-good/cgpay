@@ -89,7 +89,7 @@ Scenario: A payment the server refuses is told before the summary closes
   Then on page ""
   And count "txs" is 0
 
-  When click "nav-app"
+  When store app opens its home
   Then on page "home"
   And see not "refusals"
   And app keeps 0 refused
@@ -99,7 +99,7 @@ Scenario: A company's offline charge to an account closed since is told on the h
   And acting as "Cit"
   And in the store app
   And camera shows "Dee"
-  When click "nav-app"
+  When store app opens its home
   And network off
   And scan "Dee" to "charge"
   And click "btn1"
@@ -140,7 +140,7 @@ Scenario: A member types a payment from the app, as the account the app acts for
 Scenario: A member types a payment from the app with no connection
   Given signed in as "Bea"
   And in the store app
-  When click "nav-app"
+  When store app opens its home
   And click "btn-pay"
   And network off
   And click "btn-type"

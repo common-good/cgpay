@@ -76,6 +76,7 @@
       <div class="bal">
         <span class="bal-label">Available funds</span>
         <span class="bal-value" data-testid="balance">{fmtMoney(info.balance)}</span>
+        {#if asOf}<span class="bal-label" data-testid="as-of">as of {asOf}</span>{/if}
       </div>
       <div class="actions">
         <div class="action">
