@@ -154,8 +154,8 @@
     {/if}
     {#if !later || !repeat}
       <div class="more">
-        {#if !later}<button type="button" class="link" data-testid="btn-delay" onclick={() => { later = true; start = start || today }}>{earliest ? 'Schedule or date earlier' : 'Schedule'}</button>{/if}
-        {#if !repeat}<button type="button" class="link" data-testid="btn-repeat" onclick={() => repeat = true}>Repeat</button>{/if}
+        {#if !later}<button type="button" class="link-button" data-testid="btn-delay" onclick={() => { later = true; start = start || today }}>{earliest ? 'Schedule or date earlier' : 'Schedule'}</button>{/if}
+        {#if !repeat}<button type="button" class="link-button" data-testid="btn-repeat" onclick={() => repeat = true}>Repeat</button>{/if}
       </div>
     {/if}
     <button class="btn btn-primary btn-block" data-testid="btn-submit" type="submit" disabled={busy}>{word}</button>
