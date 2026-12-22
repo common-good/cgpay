@@ -12,7 +12,7 @@
   // Without a name (signed out) it shows only the brand. open: the menu panel is open; acctOpen: the account menu is.
   type Props = { name?: string, links?: NavLink[], items?: Item[], photo?: string | null, gate?: () => void, open?: boolean, acctOpen?: boolean }
   let { name = '', links = [], items = [], photo = null, gate, open = $bindable(false), acctOpen = $bindable(false) }: Props = $props()
-  $effect(() => lockScroll(open))
+  $effect(() => { if (open) return lockScroll() })
   $effect(() => { if (acctOpen) open = false }) // one menu at a time (the menu button closes the profile menu itself)
 </script>
 
