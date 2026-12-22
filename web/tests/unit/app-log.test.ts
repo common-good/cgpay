@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const kv = new Map<string, unknown>()
 vi.mock('../../app/src/storage', () => ({ store: { get: async (k: string) => kv.get(k), set: async (k: string, v: unknown) => { kv.set(k, v) } } }))
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' } }))
-vi.mock('@capacitor/app', () => ({ App: { getInfo: async () => ({ version: '2.0.1' }) } }))
+vi.mock('../../app/node_modules/@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' } }))
+vi.mock('../../app/node_modules/@capacitor/app', () => ({ App: { getInfo: async () => ({ version: '2.0.1' }) } }))
 const { log, logHash, logText } = await import('../../app/src/lib/log')
 
 beforeEach(() => kv.clear())
