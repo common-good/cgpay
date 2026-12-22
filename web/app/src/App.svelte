@@ -536,13 +536,13 @@
     {#if last}<button class="out" data-testid="btn-undo-last" onclick={() => undoing = true}>Undo: ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}</button>{/if}
     {@render dialogs()}
   {/if}
-  {#if update !== null}
-    <div class="update" data-testid="update" role="alertdialog" aria-modal="true">
-      <p>This version of CGPay is too old. Update it to keep paying and charging.</p>
-      {#if update || Capacitor.getPlatform() === 'android'}<button data-testid="btn-update" onclick={() => updateNow(update!)}>Update</button>{:else}<p>Get the new version from your phone's app store.</p>{/if}
-    </div>
-  {/if}
 </main>
+{/if}
+{#if update !== null}
+  <div class="update" data-testid="update" role="alertdialog" aria-modal="true">
+    <p>This version of CGPay is too old. Update it to keep paying and charging.</p>
+    {#if update || Capacitor.getPlatform() === 'android'}<button data-testid="btn-update" onclick={() => updateNow(update!)}>Update</button>{:else}<p>Get the new version from your phone's app store.</p>{/if}
+  </div>
 {/if}
 
 <style>
