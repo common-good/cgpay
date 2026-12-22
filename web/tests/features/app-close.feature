@@ -89,6 +89,13 @@ Scenario: The only manager of a company is sent to staff
   And click "btn-close-account"
   Then see "btn-close-ask"
 
+  When input "input-password": "k"
+  And click "btn-close-ask"
+  Then see "close-done"
+
+  When click "btn-close-leave"
+  Then on page ""
+
 Rule: With no connection the app says closing is not available
 
 Scenario: A member opens Close my account offline

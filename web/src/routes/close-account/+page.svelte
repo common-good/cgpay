@@ -10,6 +10,7 @@
   let busy = $state(false), app = $state(false)
   onMount(() => { app = inApp() })
   const info = $derived(data.info)
+  const gone = $derived(!!form?.done && ['deleted', 'closed'].includes(form.done.outcome) && !form.done.co) // the member's own account: the store app forgets it
   const submit = () => { busy = true; return async ({ update }: { update: () => Promise<void> }) => { await update(); busy = false } }
 </script>
 
@@ -24,7 +25,7 @@
 
     {#if form?.done}
       <p class="alert alert-info" data-testid="close-done">{closeDone(form.done)}</p>
-      {#if app && ['deleted', 'closed'].includes(form.done.outcome) && !form.done.co}<a class="btn btn-primary btn-block" data-testid="btn-close-leave" href={appUrl({ screen: 'signout' }, env.PUBLIC_APP_URL)}>OK</a>{/if}<!-- the member's account is gone, so the app forgets it -->
+      {#if app}<a class="btn btn-primary btn-block" data-testid="btn-close-leave" href={gone ? appUrl({ screen: 'signout' }, env.PUBLIC_APP_URL) : '/'}>OK</a>{/if}
     {:else if info}
       <p><b>{info.name}</b> ({info.qid})</p>
       <p data-testid="close-plan">{closePlan(info)}</p>
