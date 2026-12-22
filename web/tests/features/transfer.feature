@@ -17,6 +17,7 @@ Scenario: A member asks for a transfer from their bank
   And click "btn-transfer-go"
   Then text "msg": "Your request to transfer $100.00 from your bank is in. It may take up to 4 business days."
   And see "Pending: $100.00 in"
+  And page scrolls
   And these "txs2" rows:
   | payee | amount | deposit |
   | Bea   | 100    | 0       |

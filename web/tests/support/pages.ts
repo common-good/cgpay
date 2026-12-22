@@ -434,6 +434,9 @@ export default {
     else await expect(app.page.getByText(v).filter({ visible: true }), `see not "${v}" (as text)`).toHaveCount(0)
   },
 
+  /** The page can scroll: no sheet or menu holds it still (see lockScroll). */
+  async soPageScrolls(app: App) { await expect(app.page.locator('html'), 'page scrolls').not.toHaveCSS('overflow-y', 'hidden') },
+
   async soSignedIn(app: App, who: string) { await checkSignedIn(app, who) },
 
   /** The element's text (a field's value) is exactly this. Literal text is fine for a first version of a test; later, mark the text and check the marker. */
