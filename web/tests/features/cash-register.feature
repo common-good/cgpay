@@ -34,7 +34,9 @@ Scenario: The locked home screen offers charging and receiving, and asks for a m
   And see "btn-scan"
   And see "qr"
   And see "btn-pay"
+  And see "topnav"
   And see "btn-acct-menu"
+  And see not "btn-menu"
   And see not "nav-dashboard"
   And see not "manager-mode"
 
