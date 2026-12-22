@@ -10,7 +10,7 @@ import { BlockList, isIP } from 'node:net'
 const [V4, V6] = [new BlockList(), new BlockList()]
 for (const [a, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
   ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]] as const) V4.addSubnet(a, n, 'ipv4')
-for (const [a, n] of [['::', 127], ['::ffff:0:0', 96], ['64:ff9b::', 96], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]] as const) V6.addSubnet(a, n, 'ipv6')
+for (const [a, n] of [['::', 96], ['::ffff:0:0', 96], ['64:ff9b::', 96], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]] as const) V6.addSubnet(a, n, 'ipv6')
 
 export function isPublicIp(ip: string): boolean {
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)
@@ -31,11 +31,10 @@ function publicLookup(host: string, opts: { all?: boolean }, cb: (e: Error | nul
 
 const bare = (h: string) => h.replace(/^\[|\]$/g, '')
 
-function get(u: URL, ms: number): Promise<IncomingMessage | null> {
+function get(u: URL, signal: AbortSignal): Promise<IncomingMessage | null> {
   if (isIP(bare(u.hostname)) && !isPublicIp(bare(u.hostname))) return Promise.resolve(null) // an address needs no lookup, so check it here
   return new Promise(done => {
-    const req = (u.protocol === 'https:' ? httpsGet : httpGet)(u, { lookup: publicLookup as never, timeout: ms }, done)
-    req.on('timeout', () => req.destroy())
+    const req = (u.protocol === 'https:' ? httpsGet : httpGet)(u, { lookup: publicLookup as never, signal }, done)
     req.on('error', () => done(null))
     req.end()
   })
@@ -53,20 +52,25 @@ async function capped(r: IncomingMessage, max: number): Promise<Buffer | null> {
   return Buffer.concat(parts)
 }
 
-/** GET the URL and return its status, type and body (at most maxBytes), or null when it is not allowed, unreachable or too big. */
+/**
+ * GET the URL and return its status, type and body (at most maxBytes), or null when it is not allowed, unreachable, too big
+ * or not done within ms, redirects and body included. With maxBytes 0 the body is not read, whatever its size.
+ */
 export async function fetchPublic(url: string, maxBytes = 2_000_000, ms = 8000) {
-  const end = Date.now() + ms
+  const signal = AbortSignal.timeout(ms)
   for (let hops = 0, at = url; hops < 4; hops++) {
     let u: URL
     try { u = new URL(at) } catch { return null }
     if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) return null
-    const r = await get(u, Math.max(1, end - Date.now()))
+    const r = await get(u, signal)
     if (!r) return null
     const status = r.statusCode ?? 0, next = r.headers.location
-    if (status >= 300 && status < 400 && next) { r.resume(); at = new URL(next, u).href; continue }
+    if (status >= 300 && status < 400 && next) { r.destroy(); if (!URL.canParse(next, u)) return null; at = new URL(next, u).href; continue }
+    const type = String(r.headers['content-type'] ?? '')
+    if (!maxBytes) { r.destroy(); return { status, type, body: Buffer.alloc(0) } }
     if (Number(r.headers['content-length'] ?? 0) > maxBytes) { r.destroy(); return null }
     const body = await capped(r, maxBytes)
-    return body && { status, type: String(r.headers['content-type'] ?? ''), body }
+    return body && { status, type, body }
   }
   return null
 }
