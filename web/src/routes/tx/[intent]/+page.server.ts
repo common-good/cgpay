@@ -12,5 +12,5 @@ export const load: PageServerLoad = async ({ params, parent, cookies }) => {
   if (!user) redirect(302, '/login')
   const form = await callAsMember<TxForm>(cookies, 'cgpay/tx-form', { intent })
   if (!(intent === 'pay' ? form.mayPay : form.mayCharge)) error(403, `You may not ${intent} for this account.`)
-  return { intent, isell: form.isell, nonmemberOk: form.nonmemberOk, cats: form.cats ?? [] }
+  return { intent, isell: form.isell, nonmemberOk: form.nonmemberOk, earliest: form.earliest ?? null, cats: form.cats ?? [] }
 }
