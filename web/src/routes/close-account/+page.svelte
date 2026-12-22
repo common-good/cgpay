@@ -1,10 +1,14 @@
 <script lang="ts">
   import { enhance } from '$app/forms'
+  import { onMount } from 'svelte'
+  import { env } from '$env/dynamic/public'
+  import { appUrl, inApp } from '$lib/app-shell'
   import { phpUrl } from '$lib/utils'
   import { closePlan, closeDone, canClose, needsBank } from '$lib/close-account'
 
   let { data, form } = $props()
-  let busy = $state(false)
+  let busy = $state(false), app = $state(false)
+  onMount(() => { app = inApp() })
   const info = $derived(data.info)
   const submit = () => { busy = true; return async ({ update }: { update: () => Promise<void> }) => { await update(); busy = false } }
 </script>
@@ -15,11 +19,12 @@
   <div class="auth-card stack" role="region" aria-labelledby="close-h1">
     <div class="auth-head">
       <h1 id="close-h1">Close your account</h1>
-      <p>Your CGPay app account is your Common Good account. You can close it here, or in the CGPay app (Settings, then Close my account).</p>
+      <p>Your CGPay app account is your Common Good account. You can close it here{app ? '' : ', or in the CGPay app (This device, then Close my account)'}.</p>
     </div>
 
     {#if form?.done}
       <p class="alert alert-info" data-testid="close-done">{closeDone(form.done)}</p>
+      {#if app && ['deleted', 'closed'].includes(form.done.outcome) && !form.done.co}<a class="btn btn-primary btn-block" data-testid="btn-close-leave" href={appUrl({ screen: 'signout' }, env.PUBLIC_APP_URL)}>OK</a>{/if}<!-- the member's account is gone, so the app forgets it -->
     {:else if info}
       <p><b>{info.name}</b> ({info.qid})</p>
       <p data-testid="close-plan">{closePlan(info)}</p>

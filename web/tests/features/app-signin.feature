@@ -1,6 +1,6 @@
 Feature: Store app sign-in
   As a member with the store app on my phone
-  I sign in once, on the app's own screen, and stay signed in
+  I sign in once, on the same form as the website's, and stay signed in
   So I do not type my password again, and a lost phone can be cut off.
 
   The app keeps a token instead of a password or a cookie (the tests use the browser's storage where the phone has its Keychain or Keystore).

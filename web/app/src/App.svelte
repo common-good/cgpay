@@ -4,8 +4,6 @@
   import { needsUpdate, updateNow } from './lib/update'
   import { clockOff, loadClock, now } from './lib/clock'
   import { batteryLow } from './lib/battery'
-  import Feedback from './Feedback.svelte'
-  import CloseAccount from './CloseAccount.svelte'
   import { KeepAwake } from '@capacitor-community/keep-awake'
   import { Capacitor } from '@capacitor/core'
   import type { Device } from '$lib/app-shell'
@@ -45,7 +43,7 @@
   const sent = Number(hash.get('acct')) || 0
   history.replaceState(null, '', location.pathname)
 
-  type Screen = 'signin' | 'home' | 'tx-start' | 'scan' | 'switch' | 'tx' | 'accounts' | 'settings' | 'unlock' | 'feedback' | 'close' | 'moving'
+  type Screen = 'signin' | 'home' | 'tx-start' | 'scan' | 'switch' | 'tx' | 'accounts' | 'settings' | 'unlock' | 'moving'
   let device = $state<Device | null>(null)
   let acct = $state<Account | null>(null) // the account chosen on this phone (null before a token sign-in)
   let unlocking: 'accounts' | 'settings' = 'accounts' // what the password opens
@@ -72,7 +70,7 @@
     ...(scope === 'company' ? [] : [{ id: 'accounts', label: 'Change account', onclick: () => open('accounts') }]), // another manager's unlock opens only the company
     { id: 'settings', label: 'This device', onclick: () => open('settings') },
     { id: 'card', label: 'Print your card', onclick: () => liveTo('card') },
-    { id: 'feedback', label: 'Feedback', onclick: () => screen = 'feedback' },
+    { id: 'feedback', label: 'Feedback', onclick: () => liveTo('feedback') },
     { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
   ])
   const dashHome = $derived(screen === 'home' && (!register || !!scope)) // a cash register's home is its own, unless a manager has unlocked it
@@ -493,12 +491,8 @@
     <Unlock onunlocked={passwordIn} />
   {:else if screen === 'accounts'}
     <Accounts ondone={chosen} />
-  {:else if screen === 'feedback'}
-    <Feedback />
   {:else if screen === 'settings'}
-    <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} onclose={signedIn && !register ? () => screen = 'close' : undefined} />
-  {:else if screen === 'close'}
-    <CloseAccount oncancel={() => screen = 'settings'} onleave={() => leave()} onlive={to => goLive(to)} />
+    <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} onclose={signedIn && !register ? () => liveTo('close-account') : undefined} />
   {:else if screen === 'tx-start' && device}
     <TxStart {device} {intent} onscan={() => screen = 'scan'} ontype={() => goLive(`tx/${intent}`)} />
   {:else if screen === 'scan'}
@@ -550,9 +544,10 @@
   .update button { padding: 14px; border-radius: 8px; background: #1e7a3a; color: #fff; border: 0; font: inherit; }
   :global(body) { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: #f5f7f4; color: #1a1f1c; }
   main[data-screen] { padding: max(16px, env(safe-area-inset-top)) 16px 16px; max-width: 480px; margin: 0 auto; }
+  main[data-screen='signin'] { padding: 0; }
   h1 { color: #0946A6; font-size: 1.5rem; }
   .head { display: flex; align-items: center; justify-content: space-between; }
-  main[data-screen] :global(button), .warn :global(button) { font: inherit; padding: 14px; border-radius: 8px; border: 0; background: #1e7a3a; color: #fff; }
+  main[data-screen]:not([data-screen='signin']) :global(button), .warn :global(button) { font: inherit; padding: 14px; border-radius: 8px; border: 0; background: #1e7a3a; color: #fff; }
   .demo { margin: 0 0 8px; padding: 4px; text-align: center; font-weight: 700; letter-spacing: 0.2em; background: #f5b301; color: #1a1f1c; border-radius: 6px; }
   .back { background: none; color: #0946A6; padding: 4px 0; }
   .out { background: none; color: #0946A6; }
