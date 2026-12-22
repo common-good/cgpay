@@ -185,8 +185,8 @@ Scenario: A company sees a charge with its tip, and undoes it
   And click "tip-20"
   And click "btn1"
   And click "btn-done"
-  And on page ""
-  Then see "tx-tip"
+  Then on page ""
+  And see "tx-tip"
 
   When click "btn-undo"
   And click "btn-undo-go"
