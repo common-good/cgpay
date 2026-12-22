@@ -13,7 +13,7 @@
   type Props = { name?: string, links?: NavLink[], items?: Item[], photo?: string | null, gate?: () => void, open?: boolean }
   let { name = '', links = [], items = [], photo = null, gate, open = $bindable(false) }: Props = $props()
   let acctOpen = $state(false)
-  $effect(() => lockScroll(open))
+  $effect(() => { if (open) return lockScroll() })
   $effect(() => { if (acctOpen) open = false }) // one menu at a time (the menu button closes the profile menu itself)
 </script>
 
