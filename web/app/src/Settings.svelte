@@ -14,12 +14,20 @@
   const LABELS: [keyof Settings, string][] = [['frontCamera', 'Use the front camera'], ['lockAccount', 'Require sign-in to change account'], ['lockSettings', 'Require sign-in to change settings']]
   const shown = $derived(LABELS.filter(([k]) => k !== 'lockAccount' || multi)) // changing account needs no lock with only one account
 
-  function set(k: keyof Settings, box: HTMLInputElement) {
-    if (isLock(k) && !box.checked && !authed) return void (box.checked = true, onlockoff?.(k))
-    setSetting(k, s![k] = box.checked)
+  // A box shows its setting only once the phone has kept it (and for setOwn the server agrees), so leaving at once cannot lose the change unseen.
+  async function set(k: keyof Settings, box: HTMLInputElement) {
+    const on = box.checked
+    box.checked = s![k]
+    if (isLock(k) && !on && !authed) return onlockoff?.(k)
+    await setSetting(k, on); s![k] = on
   }
 
-  // The box shows the setting only once the server agrees (turning the lock off needs it), so leaving at once cannot lose the change unseen.
+  async function setSelf(box: HTMLInputElement) {
+    const on = box.checked
+    box.checked = self
+    await setSelfServe(co!.uid, on); self = on
+  }
+
   async function setOwn(box: HTMLInputElement) {
     const on = box.checked
     box.checked = own; error = ''; saving = true
@@ -37,7 +45,7 @@
     {#if co}
       <label class="check"><input type="checkbox" data-testid="set-ownerOperated" checked={own} disabled={saving} onchange={e => setOwn(e.currentTarget)} /> Act as a personal account on this device (no cash register lock)</label>
       {#if error}<p class="field-err" role="alert">{error}</p>{/if}
-      <label class="check"><input type="checkbox" data-testid="set-selfServe" checked={self} onchange={e => setSelfServe(co!.uid, self = e.currentTarget.checked)} /> Self-serve: customers scan their own card and pay on this device</label>
+      <label class="check"><input type="checkbox" data-testid="set-selfServe" checked={self} onchange={e => setSelf(e.currentTarget)} /> Self-serve: customers scan their own card and pay on this device</label>
     {/if}
   </div>
   {#if onclose}<button class="btn btn-danger" data-testid="btn-close-account" onclick={onclose}>Close my account</button>{/if}
