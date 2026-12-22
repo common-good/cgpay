@@ -4,11 +4,9 @@
 
   let { data }: { data: PageData } = $props()
 
-  // Business + fiscal-sponsee flows still live on PHP (deferred wizard rebuilds
-  // per Jose's UX doc sections 6 and 7). Point the CTAs at those PHP routes
-  // through PUBLIC_PHP_BASE_URL. Member signup is already on node.
+  // The fiscal-sponsee flow still lives on PHP (deferred wizard rebuild per
+  // Jose's UX doc). Point its CTA at the PHP route through PUBLIC_PHP_BASE_URL.
   const phpBase = $derived(data.phpBase.replace(/\/$/, ''))
-  const businessHref = $derived(phpBase ? `${phpBase}/signup-co` : '/signup')
   const sponseeHref = $derived(phpBase ? `${phpBase}/co/sponsor` : '/signup')
 </script>
 
@@ -26,7 +24,7 @@
       <span class="role-text"><strong>Member</strong><span>Join as an individual. Pay, get paid, and keep your money in your community.</span></span>
       <Icon name="chevron" size={20} />
     </a>
-    <a class="role card" href={businessHref} data-testid="lnk-business">
+    <a class="role card" href="/signup-co" data-testid="lnk-business">
       <span class="role-text"><strong>Business</strong><span>Register your business or organization. Accept Common Good credit from customers and pay vendors.</span></span>
       <Icon name="chevron" size={20} />
     </a>

@@ -92,10 +92,12 @@ Scenario: A visitor sets a password without agreeing to the Agreement
 Rule: A visitor can describe a company first; it is made, with them as its manager, once their own account is ready
 
 Scenario: A visitor describes a company, opens a personal account, and goes on to the company's setup steps
-  When on PHP page "signup-co"
-  And submit PHP form values:
-  | coType | fullName     | email          | zip   | phone        | selling | sellCG | founded    | federalId  |
-  | 3      | Jan's Bakery | jb@example.com | 01301 | 413-555-0198 | bread   | 0      | 2020-01-15 | 04-3849283 |
+  When on page "signup-co"
+  And input:
+  | coType | fullName     | email          | zip   | phone        | selling | founded    | federalId  |
+  | LLC    | Jan's Bakery | jb@example.com | 01301 | 413-555-0198 | bread   | 2020-01-15 | 04-3849283 |
+  And click "agreementAccepted"
+  And click "btn-save"
   Then on page "signup"
   And see "co-notice"
   And count "signups" is 0

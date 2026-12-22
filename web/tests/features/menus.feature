@@ -166,7 +166,7 @@ Scenario: A member sees the footer's links
   When on page ""
   Then link "foot-donate" goes to "php:community/donate"
   And link "foot-invite" goes to "php:community/invite"
-  And link "foot-company" goes to "php:signup-co/relate=1"
+  And link "foot-company" goes to "signup-co"
   And link "foot-joint" goes to "php:prejoin"
   And link "foot-about" opens "https://commongood.earth/about-us" in a new tab
   And link "foot-agreement" goes to "php:community/agreement"
