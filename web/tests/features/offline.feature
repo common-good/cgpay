@@ -11,7 +11,7 @@ Background:
   And acting as "Cit"
   And in the store app
   And camera shows "Dee"
-  When click "nav-app"
+  When store app opens its home
   Then text "hi": "Hi, Citre"
 
 Rule: The app starts offline and offers Pay and Charge from its home, the dashboard kept from the last time

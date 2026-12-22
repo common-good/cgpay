@@ -7,6 +7,9 @@ import { call, token } from './auth'
 import { noCardCode } from './qr'
 import { env } from './env'
 
+/** What the app says when something needs the server and there is no connection. */
+export const UNAVAILABLE = 'Not available: the internet cannot be reached right now.'
+
 export type Kept = { info: InfoResponse, at: number } // at: when it came (ms)
 const key = (d: Device) => `info:${env()}:${noCardCode(d.accountId)}`
 

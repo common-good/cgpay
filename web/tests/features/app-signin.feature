@@ -264,7 +264,7 @@ Scenario: A member cancels signing out
   And acting as "Cit"
   And in the store app
   And camera shows "Dee"
-  When click "nav-app"
+  When store app opens its home
   Then text "hi": "Hi, Citre"
 
   When network off
@@ -290,7 +290,7 @@ Scenario: A member signs out anyway and the waiting transactions are dropped
   And acting as "Cit"
   And in the store app
   And camera shows "Dee"
-  When click "nav-app"
+  When store app opens its home
   Then text "hi": "Hi, Citre"
 
   When network off
@@ -321,7 +321,7 @@ Scenario: The home's Dashboard menu item opens the live site as the member
   And click "btn-signin"
   Then on page ""
 
-  When click "nav-app"
+  When store app opens its home
   Then on page "home"
 
   When click "nav-dashboard"
@@ -651,7 +651,36 @@ Scenario: The dashboard's Pay and Charge open the app's screens with the intent 
   When in the store app
   Then pay and charge go to "bundled screens"
 
-Rule: When the live site acts for another account than the app does, the app says so and asks: go on with its own account, change account, or cancel
+Rule: When the live site acts for another account than the app does, the app changes to it
+
+Scenario: A member acting for their own account on the live site taps Pay while the app acts for Citre
+  Given signed in as "Bea"
+  And in the store app
+  And store app acts as "Cit"
+  When click "btn-pay"
+  Then on page "tx-start"
+  And see not "acct-warning"
+
+  When click "btn-back"
+  Then on page "home"
+  And text "hi": "Hi, Bea Two"
+
+Rule: When a lock stands in the way (the account lock, or a cash register's), the app does not change by itself but asks: go on with its own account, change account, or cancel
+
+Scenario: A member acting for their own account on the live site taps Pay while the app acts for Citre, with the account lock on
+  Given signed in as "Bea"
+  And in the store app
+  And store app acts as "Cit"
+  And store app opens its home
+  And click "btn-acct-menu"
+  And click "menu-settings"
+  And click "set-lockAccount"
+  And on page ""
+  When click "btn-pay"
+  Then see "acct-warning"
+
+  When click "btn-acct-switch"
+  Then on page "unlock"
 
 Scenario: A member acting for Citre on the live site taps Pay while the app acts for the member, and goes on
   Given signed in as "Bea"

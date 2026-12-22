@@ -12,7 +12,7 @@
   import { store } from './storage'
   import { dropUnused, flush, lastTx, makeTransfer, money, oldestWaiting, refusals, sendTransfer, undoLast, unqueue, waiting, UNDO_MS, type Last } from './lib/tx'
   import { toDashboard } from './lib/leave'
-  import { ask as askServer, dashData, type Kept } from './lib/info'
+  import { ask as askServer, dashData, UNAVAILABLE, type Kept } from './lib/info'
   import { transferNotice, undoNotice, type InfoTx, type UndoResult } from '$lib/info'
   import type { Notice } from '$lib/components/Dashboard.svelte'
   import Home from './Home.svelte'
@@ -35,9 +35,9 @@
   import Tx from './Tx.svelte'
   import TxStart from './TxStart.svelte'
 
-  // The bundled screens of the store app. The live dashboard opens them with #intent=pay|charge, or with #screen=home (its Scan link),
-  // accounts, settings or signout (its account menu); never with credentials, which come only from the app's store (fetched with its token).
-  // With intent and home it adds &acct=uid, the account the live site acts for, so the app can warn when it would act for another.
+  // The bundled screens of the store app. The live dashboard opens them with #intent=pay|charge, or with #screen=accounts, settings or signout
+  // (its account menu); #screen=home opens the app's own home. Never with credentials, which come only from the app's store (fetched with its token).
+  // With intent it adds &acct=uid, the account the live site acts for, so the app can act for it too (see follow).
   // Opened with nothing (the app starting), they go on to the live dashboard when it can be reached.
   const cold = !location.hash
   const hash = new URLSearchParams(location.hash.slice(1))
@@ -68,10 +68,10 @@
   $effect(() => { if (last) { const t = setTimeout(() => last = null, last.at + UNDO_MS - now()); return () => clearTimeout(t) } })
   let dash = $state<(Kept & { live: boolean }) | null>() // the dashboard's data, now or as kept on the phone (see Home); null: none, undefined: not asked yet
   let told = $state<Notice | null>(null) // what the dashboard says about the last thing done on it (an undo, a transfer)
-  const UNAVAILABLE = 'Not available: the internet cannot be reached right now.'
   const homeItems = $derived([
     ...(scope === 'company' ? [] : [{ id: 'accounts', label: 'Change account', onclick: () => open('accounts') }]), // another manager's unlock opens only the company
     { id: 'settings', label: 'This device', onclick: () => open('settings') },
+    { id: 'card', label: 'Print your card', onclick: () => liveTo('card') },
     { id: 'feedback', label: 'Feedback', onclick: () => screen = 'feedback' },
     { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
   ])
@@ -94,7 +94,7 @@
   let asking = $state(false), menuOpen = $state(false), owner = $state('') // the Manager Sign-in dialog; the account menu, opened after an unlock from it; whose password unlocks
   let idle: ReturnType<typeof setTimeout> | undefined, touched = 0, since = 0, until = $state(0) // since: when the unlock began; until: when Manager Mode ends, unless the device is used
   let manager: Card | null = null // the card of the manager whose unlock is on, kept only in memory: a payment carries its proof (see makeTx)
-  const fail = (msg: string) => register ? void (notice = msg, screen = 'home') : toDashboard(live(), msg, 'error') // a cash register never leaves for the live site on its own
+  const fail = (msg: string) => register ? void (notice = msg, screen = 'home') : homeWith(msg, 'error') // a cash register never leaves for the live site on its own
   const UNLOCK_ERRORS: Record<string, string> = {
     'bad-login': 'That password is not right.', 'not-manager': 'That card is not a manager\'s card for this company.', 'bad-card': 'That card is not valid.',
     'wrong-kind': 'That card cannot be used here.', flooding: 'Too many attempts. Try again later.', 'bad-token': 'Sign in again.',
@@ -147,7 +147,7 @@
     if (hasToken) { if (!device) await check(); else if (cold) check() }
     if (screen === 'signin') return
     acct = await current()
-    if (sent && acct && acct.uid !== sent) { otherA = (await member())?.accounts.find(a => a.uid === sent); otherAcct = otherA?.name || 'another account' }
+    if (sent && acct && acct.uid !== sent && !await follow(sent)) otherAcct = otherA?.name || 'another account'
     const want = hash.get('screen')
     queued = await waiting()
     if (await settle()) { // a cash register opens to Charge, locked again (unless a manager's unlock is still on, coming back from the live site)
@@ -161,6 +161,17 @@
     await sending // a refusal is shown here before the app goes on to the live site
     if (refused.length || !(cold && hasToken && await goLive())) screen = 'home'
   })
+
+  /**
+   * Act for the account the live site acts for (uid), so the member pays from the account they saw there. False (then the app asks, see acctWarning)
+   * when this phone does not have it, the account lock is on, or either account is a cash register here: a switch would leave its lock, or lock the phone to it.
+   */
+  async function follow(uid: number) {
+    otherA = (await member())?.accounts.find(a => a.uid === uid)
+    if (!otherA?.device || (await settings()).lockAccount || await isRegister(acct) || await isRegister(otherA)) return false
+    await choose(otherA); acct = await current(); device = acct?.device ?? null
+    return true
+  }
 
   /** Open a live page (the dashboard, by default) signed in as the chosen account, if it can be reached; false if not. */
   async function goLive(to?: string) {
@@ -370,7 +381,13 @@
   function start(what: string) { intent = what; seen = ''; notice = ''; otherAcct = ''; screen = device!.isCo ? 'scan' : 'tx-start' }
 
   // A page of the website (php/<path>: of the member site), signed in from the token; or, offline, why not.
-  async function liveTo(path: string) { if (!await goLive(path || undefined)) { told = null; notice = UNAVAILABLE } }
+  async function liveTo(path: string) { if (!await goLive(path || undefined)) { told = null; notice = UNAVAILABLE; screen = 'home' } }
+
+  // Back to the live dashboard with a message, or (no connection) to the app's home with it.
+  async function homeWith(msg = '', kind: 'info' | 'error' = 'info') {
+    if (await toDashboard(msg, kind)) return
+    told = msg ? { kind, text: msg } : null; notice = ''; screen = 'home'
+  }
 
   // The dashboard's undo, Transfer sheet and cancel: through the server, or (a transfer) queued until there is a connection.
   async function undoTx(t: InfoTx) {
@@ -397,7 +414,7 @@
   // and right after it is when a manager walks away).
   async function txDone(msg = '', offline = false) {
     if (offline) { queued = 1; sendQueued() }
-    if (!register) return offline ? void (screen = 'home') : toDashboard(live(), msg)
+    if (!register) return offline ? void (screen = 'home') : homeWith(msg)
     if (scope && intent === 'pay') await relock()
     notice = msg || (offline ? 'Done. It will be sent when there is a connection.' : 'Done.'); screen = 'home'
   }
@@ -437,7 +454,7 @@
     <button data-testid="btn-acct-proceed" onclick={proceed}>Continue as {acct?.name}</button>
     {#if otherA}<button data-testid="btn-acct-switch" onclick={() => change(otherA)}>Switch to {otherAcct}</button>{/if}
     <button data-testid="btn-acct-change" onclick={() => change()}>Change account</button>
-    <button class="out" data-testid="btn-acct-cancel" onclick={() => toDashboard(live())}>Cancel</button>
+    <button class="out" data-testid="btn-acct-cancel" onclick={() => homeWith()}>Cancel</button>
   </div>
 {/snippet}
 
