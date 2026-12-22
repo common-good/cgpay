@@ -55,6 +55,20 @@ Scenario: A member opens the app's home with no connection
   And see "as-of"
   And see "btn-pay"
 
+Scenario: A member whose account is not set up yet goes on to the website to finish
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | task   | stepsLeft |
+  | Dee | person | agree     |
+  And in the store app
+  When store app opens its home
+  Then see "btn-finish-setup"
+  And see not "no-dash"
+
+  When click "btn-finish-setup"
+  Then on page ""
+  And see "setup-card"
+
 Rule: Offline, what needs the internet says it is not available
 
 Scenario: A member opens History with no connection
