@@ -77,6 +77,7 @@ Then('link {string} opens {string} in a new tab', async ({ app }, id: string, ur
 Then('location {string}', async ({ app }, url: string) => t.soLocation(app, url))
 Then('on page {string}', async ({ app }, path: string) => t.soOnPage(app, path))
 Then('on PHP page {string}', async ({ app }, path: string) => t.soOnPhpPage(app, path))
+Then('page scrolls', async ({ app }) => t.soPageScrolls(app))
 Then('pay and charge go to {string}', async ({ app }, where: string) => t.soPayAndChargeGoTo(app, where))
 Then('reply row:', async ({ app }, table: DataTable) => t.soReply(app, table))
 Then('see {string}', async ({ app }, what: string) => t.soSee(app, what))
