@@ -28,7 +28,7 @@ const WHERES: Record<string, string> = {
   signin_codes: `uid ${IN} ORDER BY id`, device_trust: `uid ${IN} ORDER BY id`, tin_checks: `uid ${IN} ORDER BY uid`, r_invites: `inviter ${IN} ORDER BY id`, r_user_industries: `uid ${IN} ORDER BY uid, iid`
 }
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
-  txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,jid,city,state,zip,latitude,longitude,risks,email,phone,secure,vsecure', // decrypted below
+  txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,backing,backingDate,backingNext,crumbs,jid,city,state,zip,latitude,longitude,risks,email,phone,secure,vsecure', // decrypted below
   u_relations: 'main,other,permission,otherNum,flags', u_photo: "uid, (photo IS NOT NULL AND photo<>'') AS hasPhoto, (thumb IS NOT NULL AND thumb<>'') AS hasThumb",
   tx_timed: 'action,`from`,`to`,amount,period,periods,purpose,flags,start,end', r_honors: 'uid,honor,honored', r_invites: 'inviter,invitee,code,invited', tin_checks: 'uid,how,status,tries' // never pair (the SSN)
 }
