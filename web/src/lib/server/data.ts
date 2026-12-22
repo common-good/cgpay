@@ -57,6 +57,17 @@ export const ALLOWLIST: Record<string, { ops: Op[]; columns: string[]; keys?: st
     ops: ['insert', 'update'],
     columns: ['kind', 'hash', 'tinHash', 'uid', 'code', 'created'],
     keys: ['id']
+  },
+  // Same review (u_company keeps deleted rows, but node only updates it). The company step (company-step.ts), as Acct::setCo
+  // and setCategories write them: the company's own fields, its flags, and its categories (replaced whole).
+  u_company: {
+    ops: ['update'],
+    columns: ['description', 'shortDesc', 'website', 'selling', 'employees', 'gross', 'staleNudge', 'giftThanks', 'founded', 'coFlags'],
+    keys: ['uid']
+  },
+  r_user_industries: {
+    ops: ['insert', 'remove'],
+    columns: ['uid', 'iid']
   }
 }
 
