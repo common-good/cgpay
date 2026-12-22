@@ -22,7 +22,7 @@ Rule: The store app's Feedback is a screen of its own, which also sends the app'
 Scenario: A member sends feedback from the store app
   Given signed in as "Bea"
   And in the store app
-  When click "nav-app"
+  When store app opens its home
   Then on page "home"
 
   When click "btn-acct-menu"
@@ -38,7 +38,7 @@ Rule: With no connection the app says sending needs one
 Scenario: A member sends feedback offline
   Given signed in as "Bea"
   And in the store app
-  When click "nav-app"
+  When store app opens its home
   Then on page "home"
 
   When network off

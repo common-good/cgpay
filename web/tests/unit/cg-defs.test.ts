@@ -100,7 +100,7 @@ describe.skipIf(!have)('cg-defs module matches PHP defs.inc', () => {
   it('steps and tasks', () => {
     expect(D.S_ALL).toBe(php.S_ALL)
     expect(D.S_ONESTEP).toBe(php.S_ONESTEP)
-    for (const k of ['S_PERSON', 'S_CARD', 'S_APP', 'S_CO', 'S_COAPP', 'S_SELL', 'S_VOTE', 'S_PARTNER'] as const) {
+    for (const k of ['S_PERSON', 'S_CARD', 'S_APP', 'S_CO', 'S_COAPP', 'S_SELL', 'S_VOTE', 'S_PARTNER', 'S_DROPPED'] as const) {
       expect(D[k], k).toEqual(words(php[k]))
     }
   })

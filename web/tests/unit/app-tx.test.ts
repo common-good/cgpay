@@ -12,7 +12,8 @@ vi.mock('../../app/src/storage', () => ({
   }
 }))
 
-const { cachePhoto, cacheProfile, dropUnused, enqueue, flush, keepLast, lastTx, offlinePhoto, refusals, twin, undoLast, unqueue, waiting } = await import('../../app/src/lib/tx')
+const { cachePhoto, cacheProfile, dropUnused, enqueue, flush, keepLast, lastTx, makeTransfer, offlinePhoto, refusals, sendTransfer, twin, undoLast, unqueue, waiting } = await import('../../app/src/lib/tx')
+const { dashData } = await import('../../app/src/lib/info')
 const { identity, unreachable } = await import('../../app/src/lib/api')
 const { parseQr } = await import('../../app/src/lib/qr')
 
@@ -230,5 +231,58 @@ describe('parseQr', () => {
   it('takes an address part in lowercase, keeping the card code as it is', () => {
     expect(parseQr('http://6vm.rc4.me/KDJJ34kjdfKJ4', false)).toEqual(parseQr('HTTP://6VM.RC4.ME/KDJJ34kjdfKJ4', false))
     expect(() => parseQr('HTTP://6VM.RC4.ME/kdjj34', false)).toThrow()
+  })
+})
+
+describe('makeTransfer', () => {
+  it('makes a transaction with the bank, proved without a card code, with the category when there is one', async () => {
+    const t = await makeTransfer(d, 'AAAAJV', -50, 9100)
+    const hex = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('')
+    expect(t).toMatchObject({ actorId: 'L6VMDCC0', otherId: 'AAAAJV', amount: '-50.00', description: 'bank transfer', offline: true, pending: false, cat: 9100 })
+    expect(t.proof).toBe(await hex(`L6VMDCC0-50.00AAAAJV${t.created}`))
+    expect('cat' in await makeTransfer(d, 'AAAAJV', 100)).toBe(false)
+  })
+  it('goes out with its category like any queued transaction', async () => {
+    await enqueue(await makeTransfer(d, 'AAAAJV', -50, 9100))
+    const f = answer('{"ok":true}')
+    await flush()
+    expect(JSON.parse(f.mock.calls[0][1].body as string)).toMatchObject({ otherId: 'AAAAJV', amount: '-50.00', cat: 9100 })
+  })
+})
+
+describe('sendTransfer', () => {
+  it('sends at once with a connection', async () => {
+    answer('{"ok":true}')
+    expect(await sendTransfer(await makeTransfer(d, 'AAAAJV', 100))).toEqual({ error: '', queued: false })
+    expect(await waiting()).toBe(0)
+  })
+  it('keeps it to send later without one', async () => {
+    vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch') })
+    expect(await sendTransfer(await makeTransfer(d, 'AAAAJV', -40))).toEqual({ error: '', queued: true })
+    expect(await waiting()).toBe(1)
+  })
+  it('gives the server\'s reason for a refusal and forgets the transfer', async () => {
+    answer('{"ok":false,"message":"Choose a category."}')
+    expect(await sendTransfer(await makeTransfer(d, 'AAAAJV', -40))).toEqual({ error: 'Choose a category.', queued: false })
+    expect(await refusals()).toEqual([])
+  })
+  it('names a refused transfer as one in the refusals', async () => {
+    await enqueue(await makeTransfer(d, 'AAAAJV', -40))
+    answer('{"ok":false,"message":"Too much."}')
+    await flush()
+    expect((await refusals())[0][1]).toMatch(/^Transfer of \$40\.00 to your bank on .*: Too much\.$/)
+  })
+})
+
+describe('dashData', () => {
+  it('keeps what the server says, and gives it back as of then when the server cannot be reached', async () => {
+    answer('{"name":"Citre","balance":12}')
+    expect(await dashData(d)).toMatchObject({ info: { name: 'Citre', balance: 12 }, live: true })
+    vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch') })
+    expect(await dashData(d)).toMatchObject({ info: { name: 'Citre', balance: 12 }, live: false })
+  })
+  it('gives nothing offline when nothing was kept', async () => {
+    vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch') })
+    expect(await dashData(d)).toBeNull()
   })
 })
