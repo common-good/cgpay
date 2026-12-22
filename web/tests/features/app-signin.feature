@@ -102,7 +102,7 @@ Scenario: With no connection the app opens on its own home screen
   When network off
   And store app opens
   Then on page "home"
-  And text "acct": "Account: Bea Two"
+  And text "hi": "Hi, Bea Two"
   And see "btn-pay"
 
 Rule: A member with multi-factor authentication also gives the passcode PHP emails
@@ -265,7 +265,7 @@ Scenario: A member cancels signing out
   And in the store app
   And camera shows "Dee"
   When click "nav-app"
-  Then text "acct": "Account: Citre"
+  Then text "hi": "Hi, Citre"
 
   When network off
   And scan "Dee" to "charge"
@@ -291,7 +291,7 @@ Scenario: A member signs out anyway and the waiting transactions are dropped
   And in the store app
   And camera shows "Dee"
   When click "nav-app"
-  Then text "acct": "Account: Citre"
+  Then text "hi": "Hi, Citre"
 
   When network off
   And scan "Dee" to "charge"
@@ -313,7 +313,7 @@ Scenario: A member signs out anyway and the waiting transactions are dropped
 
 Rule: The live dashboard opens signed in from the token, with no sign-in on the live site
 
-Scenario: The home screen's dashboard button opens the live site as the member
+Scenario: The home's Dashboard menu item opens the live site as the member
   Given store app has no account
   When input:
   | identifier | password |
@@ -324,7 +324,7 @@ Scenario: The home screen's dashboard button opens the live site as the member
   When click "nav-app"
   Then on page "home"
 
-  When click "btn-dashboard"
+  When click "nav-dashboard"
   Then on page ""
   And signed in as "Bea"
 

@@ -6,6 +6,7 @@
   import { appVersion } from '$lib/version'
   import favicon from '$lib/assets/favicon.svg'
   import { onMount } from 'svelte'
+  import { menuPath } from '$lib/menu'
   import { inApp, appUrl } from '$lib/app-shell'
   import { isDemoSite } from '$lib/demo'
   import { type Item } from '$lib/components/AcctMenu.svelte'
@@ -39,14 +40,7 @@
   const showHeader = $derived(!isPreview && !(app && isLogin)) // the login card carries the brand itself
 
   const phpBase = env.PUBLIC_PHP_BASE_URL ?? ''
-  const PHP_PATH: Record<string, string> = {
-    Dashboard: '/dashboard', History: '/history', Community: '/community',
-    Settings: '/settings', Company: '/co', Admin: '/sadmin'
-  }
-  function menuHref(label: string): string {
-    if (!phpBase) return ''
-    return phpBase.replace(/\/$/, '') + (PHP_PATH[label] ?? `/${label.toLowerCase()}`)
-  }
+  const menuHref = (label: string) => phpBase ? phpBase.replace(/\/$/, '') + menuPath(label) : ''
 
   const activeLabel = $derived.by(() => {
     const p = page.url.pathname

@@ -305,7 +305,7 @@ Scenario: A company charges an individual and sees the new balance
   Then see "notice-info"
   And text "msg": "Dee Four's balance is now $87.66."
 
-Rule: The last transaction can still be undone for 15 minutes after it was sent, from the app's home screen
+Rule: A transaction can still be undone for 15 minutes after it was sent, from the recent activity on the app's home, as on the website
 
 Scenario: A company charges an individual, then undoes the charge after it was sent
   Given signed in as "Bea"
@@ -320,10 +320,10 @@ Scenario: A company charges an individual, then undoes the charge after it was s
   Then count "txs" is 1
 
   When click "nav-app"
-  And click "btn-undo-last"
-  And click "btn-undo-yes"
-  Then see "notice"
-  And see not "btn-undo-last"
+  And click "btn-undo"
+  And click "btn-undo-go"
+  Then see "notice-info"
+  And see not "btn-undo"
   And count "txs" is 2
 
 Scenario: After 15 minutes the app no longer offers to undo
@@ -337,7 +337,7 @@ Scenario: After 15 minutes the app no longer offers to undo
   And click "btn-submit"
   And click "btn-done"
   And click "nav-app"
-  Then see "btn-undo-last"
+  Then see "btn-undo"
 
   When wait 960 seconds
-  Then see not "btn-undo-last"
+  Then see not "btn-undo"
