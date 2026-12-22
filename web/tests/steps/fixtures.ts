@@ -6,7 +6,7 @@ import { writeCameraVideo } from '../support/camera'
 import resetCodes from '../support/reset-codes'
 
 // What the steps work with: the page, the test database, the scenario's variables, and the time the scenario started (unix seconds).
-export type App = { page: Page, testDb: TestDb, vars: Vars, now: number, reply?: Record<string, unknown>, storeApp?: boolean, offline?: boolean, mfa?: string, who?: string, acting?: string, appToken?: string, lastFetch?: APIResponse }
+export type App = { page: Page, testDb: TestDb, vars: Vars, now: number, reply?: Record<string, unknown>, storeApp?: boolean, offline?: boolean, mfa?: string, who?: string, acting?: string, appToken?: string, lastFetch?: APIResponse, posted?: Record<string, Record<string, unknown>> }
 
 type Fixtures = { testDb: TestDb, app: App }
 
@@ -34,6 +34,7 @@ export const test = base.extend<Fixtures>({
     await page.clock.install() // time flows as usual, but a long "wait" jumps it ahead
     const app: App = { page, testDb, vars: new Vars(), now: Math.floor(Date.now() / 1000) }
     // The store app's sign-in answers with an MFA handle when the member must give the emailed passcode; the test endpoint can read the passcode from it.
+    page.on('request', r => { const op = r.method() === 'POST' && new URL(r.url()).pathname.match(/^\/api\/(.+)$/)?.[1]; if (op) (app.posted ??= {})[op] = r.postDataJSON() ?? {} })
     page.on('response', async res => { if (/\/api\/(app\/(signin|card)|login)$/.test(res.url())) app.mfa = (await res.json().catch(() => null))?.mfa ?? app.mfa })
     await use(app)
   }

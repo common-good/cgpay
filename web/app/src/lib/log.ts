@@ -1,5 +1,7 @@
-// The app's own short log, kept on the phone and sent with Feedback, so the tech team can see what went wrong: the last 200 lines.
+// The app's own short log, kept on the phone and sent with Feedback (see logHash), so the tech team can see what went wrong: the last 200 lines.
 // Errors and failed server calls only; never card codes, tokens or passwords.
+import { Capacitor } from '@capacitor/core'
+import { App } from '@capacitor/app'
 import { store } from '../storage'
 
 const KEY = 'log', MAX = 200
@@ -15,3 +17,9 @@ export const log = (m: string) => chain = chain.then(async () => {
 
 /** The log as text, oldest line first. */
 export const logText = async () => ((await store.get<Line[]>(KEY).catch(() => undefined)) ?? []).map(([t, m]) => `${new Date(t).toISOString()} ${m}`).join('\n')
+
+/** For the end of the website's Feedback address: the log, the app's version and the platform. The page cannot read the phone's store, and what follows a # never reaches a server by itself; its form sends them with the message. */
+export async function logHash() {
+  const version = Capacitor.isNativePlatform() ? (await App.getInfo()).version : 'web'
+  return '#' + new URLSearchParams({ log: await logText(), version, platform: Capacitor.getPlatform() })
+}
