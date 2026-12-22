@@ -11,6 +11,7 @@ import { giftInput, saveGift } from '$lib/server/gift'
 import { photoInput, savePhoto } from '$lib/server/photo'
 import { saveVerify, verifyInput } from '$lib/server/verifyid'
 import { saveSsn, ssnInput } from '$lib/server/ssn-step'
+import { companyInput, saveCompany } from '$lib/server/company-step'
 import { getAcct } from '$lib/server/acct-data'
 import type { WhoamiUser } from '$lib/server/php-whoami'
 import { StepError } from '$lib/server/steps'
@@ -33,6 +34,7 @@ const SAVE: Record<string, (u: WhoamiUser, b: Body) => Promise<void | boolean | 
   photo: async (u, b) => savePhoto(await acct(u.uid), photoInput(b)),
   preferences: (u, b) => savePrefs(u.uid, u.agent, bools(b, PREF_KEYS)),
   ssn: async (u, b) => saveSsn(await acct(u.uid), u.agent, ssnInput(b)),
+  company: async (u, b) => saveCompany(await acct(u.uid), companyInput(b)),
   verifyid: async (u, b) => saveVerify(await acct(u.uid), u.agent, verifyInput(b))
 }
 
