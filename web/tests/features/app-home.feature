@@ -61,7 +61,7 @@ Scenario: A member whose account is not set up yet goes on to the website to fin
   | uid | task   | stepsLeft |
   | Dee | person | agree     |
   And in the store app
-  When click "nav-app"
+  When store app opens its home
   Then see "btn-finish-setup"
   And see not "no-dash"
 
