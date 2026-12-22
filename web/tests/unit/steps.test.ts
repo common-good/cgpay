@@ -52,7 +52,7 @@ describe('goOn', () => {
     me = acct({ task: 'person', stepsLeft: ['preferences', 'fund', 'donate'] }, 'preferences')
     expect(await goOn(5, 'preferences', cookies)).toBe('/settings/fund')
     me = acct({ task: 'person', stepsLeft: ['verifyemail'] })
-    expect(await goOn(5, 'fund', cookies)).toBe('https://cg.example/cgmembers/settings/verifyemail')
+    expect(await goOn(5, 'fund', cookies)).toBe('/settings/verifyemail')
     expect(asked).toEqual([])
   })
 
@@ -67,7 +67,7 @@ describe('goOn', () => {
   it('goes where PHP says when it still has a step left', async () => {
     me = acct({ task: 'person', stepsLeft: [] })
     php = { url: 'settings/verifyemail', message: 'Step completed!' }
-    expect(await goOn(5, 'fund', cookies)).toBe('https://cg.example/cgmembers/settings/verifyemail')
+    expect(await goOn(5, 'fund', cookies)).toBe('/settings/verifyemail')
     php = { url: 'settings/contact', message: '' }
     expect(await goOn(5, 'fund', cookies)).toBe('/settings/contact')
     expect(set).toEqual([])
