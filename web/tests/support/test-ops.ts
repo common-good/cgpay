@@ -19,7 +19,7 @@ const A_LIST = 'ach activate changeUid chargeFrom close code deleteAcct deletePh
 const TX_STATUSES: Record<string, number> = { canceled: -5, 'no such': -4, delayed: -3, denied: -2, open: -1, approved: 0, paid: 1 } // defs.inc
 const REQUEST_FLDS = 'nvid amount flags data payer payee purpose recursId reversesXid status goods created'.split(' ') // what doRequests() keeps
 const PERSONS = `uid BETWEEN ${-uidRegion(MIN)} AND ${MIN - 1} AND NOT (flags & ${1 << B_CO}) <> 0` // new personal accounts get the first free uids of the test accounts' region
-const SIGNUPS = `uid IN (SELECT uid FROM users WHERE ${PERSONS}) OR uid IN (SELECT main FROM u_relations WHERE other IN (SELECT uid FROM users WHERE ${PERSONS}))` // and the companies they manage
+const SIGNUPS = `uid IN (SELECT uid FROM users WHERE ${PERSONS}) OR uid IN (SELECT main FROM u_relations WHERE other IN (SELECT uid FROM users WHERE ${PERSONS}) OR (other ${IN} AND main NOT ${IN}))` // and the companies they (or the test accounts) opened
 const WHERES: Record<string, string> = {
   txs: `uid1 ${IN} AND uid2 ${IN} ORDER BY xid`, grants: `uid ${IN} ORDER BY id`, tx_requests: `payer ${OURS} AND (payee ${OURS} OR payee = :CG) ORDER BY nvid`, // :CG is Common Good's account (gifts)
   app_tokens: `uid ${IN} ORDER BY id`, app_migrations: `uid ${IN} ORDER BY id`, users: `uid ${IN} ORDER BY uid`, txs2: `payee ${IN} ORDER BY txid`, tx_disputes: `uid ${IN} ORDER BY id`,
@@ -72,7 +72,7 @@ export async function clearSignups(q: Q) {
   await q('DELETE FROM r_honors WHERE uid IN (?)', [uids])
 }
 
-/** The accounts a scenario made by signing up, and the companies they manage, decoded as PHP's "signups" op gives them. */
+/** The accounts a scenario made by signing up, and the companies they or the test accounts opened, decoded as PHP's "signups" op gives them. */
 export async function signups(q: Q): Promise<Rows> {
   const rs = await q(`SELECT u.*, (SELECT m.fullName FROM u_relations r JOIN users m ON m.uid=r.other WHERE r.main=u.uid AND r.permission >= ? LIMIT 1) AS manager FROM users u WHERE ${SIGNUPS} ORDER BY uid`, [PERMISSIONS.indexOf('manage')])
   return rs.map(r => {

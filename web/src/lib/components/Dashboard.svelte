@@ -156,7 +156,7 @@
   <ul class="footer-links">
     <li><a data-testid="foot-donate" href={link('community/donate') || '#'}>Donate</a></li>
     <li><a data-testid="foot-invite" href={link('community/invite') || '#'}>Invite Someone</a></li>
-    <li><a data-testid="foot-company" href={link('signup-co/relate=1') || '#'}>Open a Company Account</a></li>
+    <li><a data-testid="foot-company" href="/signup-co">Open a Company Account</a></li>
     <li><a data-testid="foot-joint" href={link('prejoin') || '#'}>Make Joint Account</a></li>
     <li><a data-testid="foot-about" href="https://commongood.earth/about-us" target="_blank" rel="noopener">About Us</a></li>
     <li><a data-testid="foot-agreement" href={link('community/agreement') || '#'}>The Agreement</a></li>

@@ -130,7 +130,7 @@
       <div class="field">
         <label class="check">
           <input type="checkbox" data-testid="agreement" bind:checked={agreementAccepted} onchange={() => agreementError = validateAgreement(agreementAccepted)} />
-          <span>I agree to the <a class="link" href="/agreement" target="_blank" rel="noopener">Common Good Agreement</a>.</span>
+          <span>I agree to the <a class="link" href={phpUrl('community/agreement')} target="_blank" rel="noopener">Common Good Agreement</a>.</span>
         </label>
         {#if agreementError}<span class="field-err" role="alert">{agreementError}</span>{/if}
       </div>
