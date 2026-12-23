@@ -3,7 +3,7 @@ Feature: Show email
   I want to see the emails it would have sent
   So I can check them, and use the codes and links in them
 
-Rule: Anyone sees the newest emails, whole, with codes and links that work
+Rule: The page shows the newest emails, whole, with codes and links that work
 
 Scenario: A member who forgot the password takes the reset code from Show email
   Given signed in as "nobody"
