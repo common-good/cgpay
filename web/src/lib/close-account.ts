@@ -1,4 +1,4 @@
-// What closing an account does, in the words the close-account page and the store app's Close my account screen both show.
+// What closing an account does, in the words the close-account page shows.
 // The outcomes are PHP's (Acct::closeOutcome and Acct::close in cgmembers-frame): check first, then close.
 
 export type CloseInfo = { outcome: string, name: string, qid: string, co: boolean, balance: number, unpaid: number, last4: string, companies: string }
