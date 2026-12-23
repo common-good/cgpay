@@ -11,7 +11,7 @@
 
 <main class="page-narrow" data-testid="emails">
   <h1>Show email</h1>
-  <p class="muted">This server sends no email. Here are the newest messages it would have sent, newest first.</p>
+  <p class="muted">This server sends no email. These are the messages it would have sent, newest first.</p>
   <button class="btn" data-testid="btn-refresh" onclick={() => invalidateAll()}>Refresh</button>
   {#each data.emails as m, i (m.id)}
     <section class="card">
