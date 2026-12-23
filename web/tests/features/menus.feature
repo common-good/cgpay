@@ -89,7 +89,7 @@ Scenario: The store app's profile menu has the website's items, and the header h
   And in the store app
   When click "btn-acct-menu"
   Then link "menu-card" goes to "card"
-  And link "menu-feedback" goes to "feedback"
+  And see "menu-feedback"
   And see "menu-accounts"
   And see "menu-settings"
   And see "menu-signout"

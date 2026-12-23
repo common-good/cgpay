@@ -54,7 +54,7 @@
     { id: 'accounts', label: 'Change account', href: appUrl({ screen: 'accounts' }, env.PUBLIC_APP_URL) },
     { id: 'settings', label: 'This device', href: appUrl({ screen: 'settings' }, env.PUBLIC_APP_URL) },
     { id: 'card', label: 'Print your card', href: '/card' }, // in this page, not a new tab: the app's WebView would open that outside the app, signed out
-    { id: 'feedback', label: 'Feedback', href: '/feedback' },
+    { id: 'feedback', label: 'Feedback', href: appUrl({ screen: 'feedback' }, env.PUBLIC_APP_URL) }, // the app sends the member on to /feedback with its log
     { id: 'signout', label: 'Sign out', href: appUrl({ screen: 'signout' }, env.PUBLIC_APP_URL) }
   ] : [
     ...(data.user?.register ? [] : [{ id: 'accounts', label: 'Change account', href: '/change-account' }]),

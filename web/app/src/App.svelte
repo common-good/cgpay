@@ -10,6 +10,7 @@
   import { store } from './storage'
   import { dropUnused, flush, lastTx, makeTransfer, money, oldestWaiting, refusals, sendTransfer, undoLast, unqueue, waiting, UNDO_MS, type Last } from './lib/tx'
   import { toDashboard } from './lib/leave'
+  import { logHash } from './lib/log'
   import { ask as askServer, dashData, UNAVAILABLE, type Kept } from './lib/info'
   import { transferNotice, undoNotice, type InfoTx, type UndoResult } from '$lib/info'
   import type { Notice } from '$lib/components/Dashboard.svelte'
@@ -35,8 +36,8 @@
   import Tx from './Tx.svelte'
   import TxStart from './TxStart.svelte'
 
-  // The bundled screens of the store app. The live dashboard opens them with #intent=pay|charge, or with #screen=accounts, settings or signout
-  // (its account menu); #screen=home opens the app's own home. Never with credentials, which come only from the app's store (fetched with its token).
+  // The bundled screens of the store app. The live dashboard opens them with #intent=pay|charge, or with #screen=accounts, settings, feedback or signout
+  // (its account menu; feedback only fetches the app's log for the website's form); #screen=home opens the app's own home. Never with credentials, which come only from the app's store (fetched with its token).
   // With intent it adds &acct=uid, the account the live site acts for, so the app can act for it too (see follow).
   // Opened with nothing (the app starting), they go on to the live dashboard when it can be reached.
   const cold = !location.hash
@@ -72,7 +73,7 @@
     ...(scope === 'company' ? [] : [{ id: 'accounts', label: 'Change account', onclick: () => open('accounts') }]), // another manager's unlock opens only the company
     { id: 'settings', label: 'This device', onclick: () => open('settings') },
     { id: 'card', label: 'Print your card', onclick: () => liveTo('card') },
-    { id: 'feedback', label: 'Feedback', onclick: () => liveTo('feedback') },
+    { id: 'feedback', label: 'Feedback', onclick: async () => liveTo('feedback', await logHash()) },
     { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
   ])
   const locked = $derived(screen === 'home' && register && !scope) // a cash register's home is its own, until a manager unlocks it
@@ -159,6 +160,7 @@
     if (scope) active()
     if (want === 'signout') return void (queued ? (screen = 'home', confirming = true) : leave())
     if (want === 'accounts' || want === 'settings') return void open(want)
+    if (want === 'feedback') return void location.replace(`${live()}/feedback${await logHash()}`) // straight back, as whoever the live site acts for; replace, so Back skips this stop
     if (device && !otherAcct && (intent === 'pay' || intent === 'charge')) return start(intent)
     await sending // a refusal is shown here before the app goes on to the live site
     if (refused.length || !(cold && hasToken && await goLive())) screen = 'home'
@@ -176,9 +178,9 @@
   }
 
   /** Open a live page (the dashboard, by default) signed in as the chosen account, if it can be reached; false if not. */
-  async function goLive(to?: string) {
+  async function goLive(to?: string, hash = '') {
     const [url] = await Promise.all([enterUrl(to), device && !register ? refreshDash() : null]) // keep the dashboard's data for when the app is next offline
-    if (url) location.assign(url)
+    if (url) location.assign(url + hash)
     return !!url
   }
 
@@ -383,7 +385,7 @@
   function start(what: string) { intent = what; seen = ''; notice = ''; otherAcct = ''; screen = device!.isCo ? 'scan' : 'tx-start' }
 
   // A page of the website (php/<path>: of the member site), signed in from the token; or, offline, why not.
-  async function liveTo(path: string) { if (!await goLive(path || undefined)) { told = null; notice = UNAVAILABLE; screen = 'home' } }
+  async function liveTo(path: string, hash = '') { if (!await goLive(path || undefined, hash)) { told = null; notice = UNAVAILABLE; screen = 'home' } }
 
   // Back to the live dashboard with a message, or (no connection) to the app's home with it.
   async function homeWith(msg = '', kind: 'info' | 'error' = 'info') {

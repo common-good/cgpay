@@ -12,6 +12,7 @@ Scenario: A member sends feedback on the live site
   When click "btn-acct-menu"
   And click "menu-feedback"
   Then see "feedback-form"
+  And see not "log-note"
 
   When input "input-message": "Nice work!"
   And click "btn-send"
@@ -32,6 +33,53 @@ Scenario: A member sends feedback from the store app
   When input "input-message": "Nice work!"
   And click "btn-send"
   Then see "feedback-sent"
+
+Rule: The app's recent log goes with feedback from the store app, so the tech team can see what went wrong
+
+Scenario: A member sends feedback from the app's home after the app could not reach the server
+  Given signed in as "Bea"
+  And in the store app
+  When store app opens its home
+  Then on page "home"
+
+  When network off
+  And click "btn-acct-menu"
+  And click "menu-feedback"
+  Then see "msg"
+
+  When network on
+  And click "btn-acct-menu"
+  And click "menu-feedback"
+  Then see "log-note"
+
+  When input "input-message": "It stopped working for a while."
+  And click "btn-send"
+  Then see "feedback-sent"
+  And sent "feedback" with "log"
+  And sent "feedback" with "version"
+
+Scenario: A member sends feedback from the live dashboard's menu in the app
+  Given signed in as "Bea"
+  And in the store app
+  When store app opens its home
+  Then on page "home"
+
+  When network off
+  And click "btn-acct-menu"
+  And click "menu-feedback"
+  Then see "msg"
+
+  When network on
+  And on page ""
+  And click "btn-acct-menu"
+  And click "menu-feedback"
+  Then on page "feedback"
+  And see "log-note"
+
+  When input "input-message": "It stopped working for a while."
+  And click "btn-send"
+  Then see "feedback-sent"
+  And sent "feedback" with "log"
 
 Rule: With no connection the app says Feedback is not available
 

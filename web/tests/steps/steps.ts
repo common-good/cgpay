@@ -83,6 +83,7 @@ Then('pay and charge go to {string}', async ({ app }, where: string) => t.soPayA
 Then('reply row:', async ({ app }, table: DataTable) => t.soReply(app, table))
 Then('see {string}', async ({ app }, what: string) => t.soSee(app, what))
 Then('see not {string}', async ({ app }, what: string) => t.soSeeNot(app, what))
+Then('sent {string} with {string}', async ({ app }, op: string, field: string) => t.soSentWith(app, op, field))
 Then('signed in as {string}', async ({ app }, who: string) => t.soSignedIn(app, who))
 Then('text {string}: {string}', async ({ app }, id: string, value: string) => t.soText(app, id, value))
 Then('these {string} rows:', async ({ app }, name: string, table: DataTable) => t.soThese(app, name, table))
