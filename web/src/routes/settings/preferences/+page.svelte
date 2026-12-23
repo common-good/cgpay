@@ -123,5 +123,4 @@
   .dlg p { margin: 0; }
   .dlg-body { display: grid; gap: var(--sp-3); }
   .q { font-weight: 700; font-size: var(--fs-base); }
-  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); margin-top: var(--sp-2); }
 </style>

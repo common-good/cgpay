@@ -6,6 +6,7 @@
   import { balanceAfter, cachePhoto, cacheProfile, checkAmount, keepLast, enqueue, flush, makeTx, money, offlinePhoto, offlineProfile, refusals, requeue, twin, unqueue, type Tx } from './lib/tx'
   import { shrink } from './lib/photo'
   import AmountPad from './AmountPad.svelte'
+  import Ask from '$lib/components/Ask.svelte'
   import Tip from './Tip.svelte'
   import DescPicker, { descChoices } from '$lib/components/DescPicker.svelte'
 
@@ -20,7 +21,7 @@
   let description = $state('')
   let choices = $state<string[]>([])
   let cash = $state(false), before = ''
-  let dialog = $state<{ text: string, yes?: () => void, no?: () => void } | null>(null)
+  let dialog = $state<{ text: string, yes: () => void, no?: () => void } | null>(null)
   let sent = $state<{ tx: Tx, key: string } | null>(null)
   let tipping = $state(false)
   let timer: ReturnType<typeof setTimeout>
@@ -32,7 +33,6 @@
   const arm = () => { clearTimeout(timer); timer = setTimeout(done, TIMEOUT_S * (tipOk ? 6 : 1) * 1000) }
 
   const alert = (text: string) => dialog = { text, yes: () => dialog = null }
-  const focus = (n: HTMLElement, on = true) => { if (on) n.focus() } // a message with only OK takes Enter; Yes/No needs a deliberate choice
   onDestroy(() => clearTimeout(timer))
   const word = paying || self ? 'Pay' : 'Charge'
 
@@ -131,64 +131,56 @@
   })
 </script>
 
-<section class="page">
-  {#if tipping && sent}
-    <Tip amount={+sent.tx.amount} off={!!dialog} onpick={pickTip} />
-  {:else if sent}
-    <h1 data-testid="tx-summary">Transaction Summary</h1>
+{#if tipping && sent}
+  <Tip amount={+sent.tx.amount} off={!!dialog} onpick={pickTip} />
+{:else if sent}
+  <h1 data-testid="tx-summary">Transaction Summary</h1>
+  <section class="card stack pad">
     <p><span data-testid="action">{paying ? 'Paid' : 'Charged'}</span> to:</p>
     {#if who?.agent}<p data-testid="agent">{who.agent}</p>{/if}
-    <p data-testid="other-name">{who?.name || 'Unidentified Member'}</p>
+    <h2 data-testid="other-name">{who?.name || 'Unidentified Member'}</h2>
     <p>Description: <span data-testid="description">{sent.tx.description}</span></p>
-    <p>Amount: $<span data-testid="amount">{money(Math.abs(+sent.tx.amount))}</span></p>
+    <p>Amount: <b>$<span data-testid="amount">{money(Math.abs(+sent.tx.amount))}</span></b></p>
     {#if sent.tx.tip}
       <p>Tip: $<span data-testid="tip-added">{money(sent.tx.tip)}</span></p>
-      <p>Total: $<span data-testid="tip-total">{money(+sent.tx.amount + +sent.tx.tip)}</span></p>
+      <p>Total: <b>$<span data-testid="tip-total">{money(+sent.tx.amount + +sent.tx.tip)}</span></b></p>
     {/if}
-    <p class="note" data-testid="thank-you">Thank you for using CGPay for democracy and the common good!</p>
-    <button class="plain" data-testid="btn-undo" onclick={askUndo}>Undo</button>
-    {#if tipOk}<button class="plain" data-testid="btn-tip" onclick={openTip}>Tip</button>{/if}
-    <button data-testid="btn-done" onclick={done}>Done</button>
-  {:else if who}
-    <h1 data-testid="action">{self ? `Pay ${device.name}` : word}</h1>
-    {#if !self}<section data-testid="charge-profile">
-      {#if photo}<img data-testid="theirPhoto" src={photo} alt="Customer Profile" />{/if}
-      {#if who.agent}
-        <h2 data-testid="theirAgent">{who.agent}</h2>
-        <p data-testid="theirCompany">{who.name}</p>
-      {:else}
-        <h2 data-testid="theirName">{who.name}</h2>
-      {/if}
-      <p data-testid="theirLocation">{who.location}</p>
-    </section>{/if}
-    <form onsubmit={submit}>
-      <AmountPad bind:cents off={!!dialog} />
+    <p class="muted" data-testid="thank-you">Thank you for using CGPay for democracy and the common good!</p>
+    <div class="btns">
+      <button class="btn btn-secondary" data-testid="btn-undo" onclick={askUndo}>Undo</button>
+      {#if tipOk}<button class="btn btn-secondary" data-testid="btn-tip" onclick={openTip}>Tip</button>{/if}
+    </div>
+    <button class="btn btn-primary" data-testid="btn-done" onclick={done}>Done</button>
+  </section>
+{:else if who}
+  <h1 data-testid="action">{self ? `Pay ${device.name}` : word}</h1>
+  {#if !self}<section class="who" data-testid="charge-profile">
+    {#if photo}<img data-testid="theirPhoto" src={photo} alt="Customer Profile" />{/if}
+    {#if who.agent}
+      <h2 data-testid="theirAgent">{who.agent}</h2>
+      <p data-testid="theirCompany">{who.name}</p>
+    {:else}
+      <h2 data-testid="theirName">{who.name}</h2>
+    {/if}
+    <p class="muted" data-testid="theirLocation">{who.location}</p>
+  </section>{/if}
+  <form class="card stack pad" onsubmit={submit}>
+    <AmountPad bind:cents off={!!dialog} />
+    <div class="field">
       <label for="description">Description</label>
       <DescPicker {choices} bind:value={description}>
         {#if !self}<label class="check"><input type="checkbox" data-testid="cash" bind:checked={cash} onchange={() => [before, description] = cash ? [description, 'cash'] : ['', before]} /> {paying ? 'Pay the customer for cash they give you' : 'Charge the customer for cash you give them'}</label>{/if}
       </DescPicker>
-      <button data-testid="btn-submit" type="submit">{word}</button>
-    </form>
-  {/if}
-</section>
-
-{#if dialog}
-  <div class="back"></div>
-  <div class="dialog" role="dialog" aria-modal="true">
-    <p data-testid="messageText">{dialog.text}</p>
-    <button data-testid="btn1" use:focus={!dialog.no} onclick={dialog.yes}>{dialog.no ? 'Yes' : 'OK'}</button>
-    {#if dialog.no}<button class="plain" data-testid="btn2" onclick={dialog.no}>No</button>{/if}
-  </div>
+    </div>
+    <button class="btn btn-primary" data-testid="btn-submit" type="submit">{word}</button>
+  </form>
 {/if}
 
+{#if dialog}<Ask text={dialog.text} onyes={dialog.yes} onno={dialog.no} ids={['messageText', 'btn1', 'btn2']} />{/if}
+
 <style>
-  h1, h2, p, section[data-testid] { text-align: center; }
-  img { width: 120px; }
-  form { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
-  input, form :global(#description) { font: inherit; padding: 12px; border: 1px solid #9aa39d; border-radius: 8px; }
-  button.plain { background: none; border: 1px solid #1e7a3a; color: #1e7a3a; }
-  .check { display: flex; align-items: center; gap: 8px; }
-  .note { font-size: 0.8rem; border-top: 1px dashed; padding-top: 8px; }
-  .back { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.3); }
-  .dialog { position: fixed; left: 16px; right: 16px; top: 30%; max-width: 440px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  h1, .who, section.card { text-align: center; }
+  h2 { font-size: var(--fs-lg); }
+  .who { display: grid; justify-items: center; gap: var(--sp-1); }
+  img { width: 120px; border-radius: var(--r-sm); }
 </style>

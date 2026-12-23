@@ -16,15 +16,11 @@
 </script>
 
 <h1>Sign in to continue</h1>
-<form onsubmit={e => { e.preventDefault(); go() }}>
-  <label>Password <input type="password" data-testid="password" bind:value={password} autocomplete="current-password" /></label>
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
-  <button data-testid="btn-unlock" disabled={busy || !password}>Continue</button>
+<form class="stack" onsubmit={e => { e.preventDefault(); go() }}>
+  <div class="field">
+    <label for="password">Password</label>
+    <input id="password" type="password" data-testid="password" bind:value={password} autocomplete="current-password" />
+    {#if error}<p class="field-err" role="alert">{error}</p>{/if}
+  </div>
+  <button class="btn btn-primary" data-testid="btn-unlock" disabled={busy || !password}>Continue</button>
 </form>
-
-<style>
-  form { display: flex; flex-direction: column; gap: 14px; }
-  label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
-  input { font: inherit; padding: 12px; border: 1px solid #ccd3cd; border-radius: 8px; }
-  .err { color: #b3261e; margin: 0; }
-</style>

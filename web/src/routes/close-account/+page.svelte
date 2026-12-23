@@ -73,7 +73,3 @@
     {/if}
   </div>
 </main>
-
-<style>
-  .btn-danger { background: var(--cg-error); color: #fff; }
-</style>

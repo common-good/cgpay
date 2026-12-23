@@ -15,12 +15,11 @@
 {@render children?.()}
 {#if choices.length > 1}
   <div class="choices" data-testid="desc-choices">
-    {#each choices as d, i}<button type="button" class:on={d === value} data-testid="desc-{i + 1}" onclick={() => value = d}>{d}</button>{/each}
+    {#each choices as d, i}<button type="button" class={['btn', d === value ? 'btn-primary' : 'btn-secondary']} data-testid="desc-{i + 1}" onclick={() => value = d}>{d}</button>{/each}
   </div>
 {/if}
 
 <style>
-  .choices { display: flex; flex-wrap: wrap; gap: 8px; }
-  .choices button { padding: 8px 12px; font: inherit; background: none; border: 1px solid #1e7a3a; border-radius: 8px; color: #1e7a3a; cursor: pointer; }
-  .choices button.on { background: #1e7a3a; color: #fff; }
+  .choices { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  .choices .btn { min-height: var(--tap); padding: 0 var(--sp-3); }
 </style>

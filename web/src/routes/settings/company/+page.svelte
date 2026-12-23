@@ -94,7 +94,7 @@
       <span>More text at the bottom of the emails thanking your donors, in markdown (optional).</span>
     </div>
   {:else}
-    <button type="button" class="link" data-testid="btn-advanced" onclick={() => advanced = true}>Advanced settings</button>
+    <button type="button" class="link-button" data-testid="btn-advanced" onclick={() => advanced = true}>Advanced settings</button>
   {/if}
 </StepShell>
 

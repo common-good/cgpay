@@ -323,6 +323,14 @@ export default {
     await app.page.context().route(`**/api/app/${endpoint}`, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>Fatal error</body></html>' }))
   },
 
+  /** From now on the live site takes this long to answer this /api/app endpoint (no answer, if the connection is gone by then). */
+  async serverSlow(app: App, endpoint: string, seconds: number) {
+    await app.page.context().route(`**/api/app/${endpoint}`, async r => {
+      await new Promise(ok => setTimeout(ok, seconds * 1000))
+      await (app.offline ? r.abort('internetdisconnected') : r.fallback()).catch(() => {}) // the page may be gone by then
+    })
+  },
+
   /**
    * Make sure this person is signed in: run the app (for "nobody") or sign in through the form, with the standard password.
    * Fails if somebody else is already signed in.

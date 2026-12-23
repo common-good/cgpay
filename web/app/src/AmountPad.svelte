@@ -23,7 +23,7 @@
 
 <svelte:window {onkeydown} />
 
-<div class="pad" role="group" aria-label="Amount" bind:this={pad}>
+<div class="keys" role="group" aria-label="Amount" bind:this={pad}>
   <output id="amount" aria-live="polite"><span class="cur">$</span><span data-testid="input-amount">{money(cents / 100)}</span></output>
   {#each ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'c', '0', 'b'] as k}
     <button type="button" tabindex="-1" data-testid="pad-{k}" aria-label={k === 'c' ? 'Clear' : k === 'b' ? 'Backspace' : null} onclick={() => press(k)}>
@@ -33,9 +33,9 @@
 </div>
 
 <style>
-  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  output { grid-column: 1 / -1; text-align: right; font-size: 2rem; font-variant-numeric: tabular-nums; padding: 4px 8px; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+  output { grid-column: 1 / -1; text-align: right; font-size: var(--fs-num); font-weight: 700; font-variant-numeric: tabular-nums; }
   .cur { margin-right: 2px; }
-  button { min-height: 52px; font-size: 1.4rem; background: #eef2ef; color: inherit; border: 1px solid #c9d1cb; border-radius: 8px; }
-  button:active { background: #dfe6e1; }
+  button { min-height: 52px; font-size: var(--fs-xl); background: var(--cg-surface-2); border: 1px solid var(--cg-border-strong); border-radius: var(--r-sm); cursor: pointer; }
+  button:active { background: var(--cg-border); }
 </style>
