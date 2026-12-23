@@ -1,6 +1,6 @@
 Feature: Store app sign-in
   As a member with the store app on my phone
-  I sign in once, on the app's own screen, and stay signed in
+  I sign in once, on the same form as the website's, and stay signed in
   So I do not type my password again, and a lost phone can be cut off.
 
   The app keeps a token instead of a password or a cookie (the tests use the browser's storage where the phone has its Keychain or Keystore).
@@ -477,7 +477,9 @@ Scenario: A member chooses the front camera
   And unchecked "set-frontCamera"
 
   When click "set-frontCamera"
-  And store app opens
+  Then checked "set-frontCamera"
+
+  When store app opens
   And click "btn-acct-menu"
   And click "menu-settings"
   Then checked "set-frontCamera"
@@ -491,7 +493,9 @@ Scenario: With the account lock on, changing account asks for the password
   And click "btn-acct-menu"
   And click "menu-settings"
   And click "set-lockAccount"
-  And store app opens
+  Then checked "set-lockAccount"
+
+  When store app opens
   And click "btn-acct-menu"
   And click "menu-accounts"
   Then on page "unlock"
@@ -514,7 +518,9 @@ Scenario: The account lock does not guard the settings
   And click "btn-acct-menu"
   And click "menu-settings"
   And click "set-lockAccount"
-  And store app opens
+  Then checked "set-lockAccount"
+
+  When store app opens
   And click "btn-acct-menu"
   And click "menu-settings"
   Then on page "settings"
@@ -530,7 +536,9 @@ Scenario: Turning the account lock off asks for the password
   And click "btn-acct-menu"
   And click "menu-settings"
   And click "set-lockAccount"
-  And store app opens
+  Then checked "set-lockAccount"
+
+  When store app opens
   And click "btn-acct-menu"
   And click "menu-settings"
   And click "set-lockAccount"
@@ -550,7 +558,9 @@ Scenario: With the settings lock on, opening settings asks for the password, and
   And click "btn-acct-menu"
   And click "menu-settings"
   And click "set-lockSettings"
-  And store app opens
+  Then checked "set-lockSettings"
+
+  When store app opens
   And click "btn-acct-menu"
   And click "menu-accounts"
   Then on page "accounts"
@@ -589,7 +599,9 @@ Scenario: With the settings lock on and no connection, settings stay locked
   And click "btn-acct-menu"
   And click "menu-settings"
   And click "set-lockSettings"
-  And network off
+  Then checked "set-lockSettings"
+
+  When network off
   And store app opens
   And click "btn-acct-menu"
   And click "menu-settings"
@@ -675,8 +687,10 @@ Scenario: A member acting for their own account on the live site taps Pay while 
   And click "btn-acct-menu"
   And click "menu-settings"
   And click "set-lockAccount"
-  And on page ""
-  When click "btn-pay"
+  Then checked "set-lockAccount"
+
+  When on page ""
+  And click "btn-pay"
   Then see "acct-warning"
 
   When click "btn-acct-switch"

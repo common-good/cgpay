@@ -34,7 +34,9 @@ Scenario: The locked home screen offers charging and receiving, and asks for a m
   And see "btn-scan"
   And see "qr"
   And see "btn-pay"
+  And see "topnav"
   And see "btn-acct-menu"
+  And see not "btn-menu"
   And see not "nav-dashboard"
   And see not "manager-mode"
 
@@ -530,8 +532,10 @@ Scenario: A customer scans their own card and pays, with no profile shown and no
   And click "btn-unlock"
   And click "menu-settings"
   And click "set-selfServe"
-  And camera shows "Dee"
-  When store app opens
+  Then checked "set-selfServe"
+
+  When camera shows "Dee"
+  And store app opens
   Then on page "tx"
   And see not "charge-profile"
   And see not "cash"

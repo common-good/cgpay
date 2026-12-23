@@ -7,7 +7,7 @@
   // A dialog that rises from the bottom on phones and sits in the middle on wider screens; Escape, the backdrop and a swipe down close it.
   let { title, onclose, children }: { title: string, onclose: () => void, children: Snippet } = $props()
   const id = `sheet-${Math.random().toString(36).slice(2, 8)}`
-  $effect(() => lockScroll(true))
+  $effect(lockScroll)
 </script>
 
 <svelte:window onkeydown={e => { if (e.key === 'Escape') onclose() }} />
