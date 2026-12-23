@@ -3,6 +3,7 @@
 
 import { error, json } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
+import { env } from '$env/dynamic/private'
 import { requireUser } from '$lib/server/auth'
 import { PREF_KEYS, savePrefs } from '$lib/server/prefs'
 import { contactInput, saveContact } from '$lib/server/contact'
@@ -13,6 +14,7 @@ import { saveVerify, verifyInput } from '$lib/server/verifyid'
 import { saveSsn, ssnInput } from '$lib/server/ssn-step'
 import { companyInput, saveCompany } from '$lib/server/company-step'
 import { saveBacking, saveCrumbs } from '$lib/server/share-steps'
+import { resendVerify, saveAgree } from '$lib/server/signup-steps'
 import { getAcct } from '$lib/server/acct-data'
 import type { WhoamiUser } from '$lib/server/php-whoami'
 import { StepError } from '$lib/server/steps'
@@ -28,7 +30,8 @@ async function acct(uid: number) {
 }
 
 // A saver returns false to stay on the page, or a message for the dashboard when the member is not in setup
-const SAVE: Record<string, (u: WhoamiUser, b: Body) => Promise<void | boolean | string>> = {
+const SAVE: Record<string, (u: WhoamiUser, b: Body, ssid?: string) => Promise<void | boolean | string>> = {
+  agree: async (u, b) => saveAgree(await acct(u.uid), u.agent, b),
   backing: async (u, b) => saveBacking(await acct(u.uid), u.agent, b),
   contact: async (u, b) => saveContact(await acct(u.uid), u.agent, u.admin, contactInput(b)),
   crumbs: async (u, b) => saveCrumbs(await acct(u.uid), u.agent, b),
@@ -38,6 +41,7 @@ const SAVE: Record<string, (u: WhoamiUser, b: Body) => Promise<void | boolean | 
   preferences: (u, b) => savePrefs(u.uid, u.agent, bools(b, PREF_KEYS)),
   ssn: async (u, b) => saveSsn(await acct(u.uid), u.agent, ssnInput(b)),
   company: async (u, b) => saveCompany(await acct(u.uid), companyInput(b)),
+  verifyemail: (u, b, ssid) => resendVerify(u.uid, ssid, b),
   verifyid: async (u, b) => saveVerify(await acct(u.uid), u.agent, verifyInput(b))
 }
 
@@ -52,7 +56,7 @@ export const POST: RequestHandler = async ({ request, cookies, url, params }) =>
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw error(400, 'Invalid JSON body')
   let said: string | undefined
   try {
-    const r = await SAVE[step](user, body)
+    const r = await SAVE[step](user, body, cookies.get(env.PHP_SSO_COOKIE_NAME as string))
     if (r === false) return json({ next: null })
     if (typeof r === 'string' && r) said = r
   } catch (e) {

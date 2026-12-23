@@ -36,7 +36,7 @@ export async function inTx<T>(f: (c: Conn) => Promise<T>): Promise<T> {
 const withConn = <T>(c: Conn | undefined, f: (c: Conn) => Promise<T>) => c ? f(c) : inTx(f)
 
 // The plain users columns node writes so far (more join as steps are ported), and the P-encrypted ones.
-const COLS = ['fullName', 'name', 'zip', 'state', 'city', 'country', 'latitude', 'longitude', 'source', 'minimum', 'saveWeekly', 'backing', 'backingDate', 'backingNext', 'crumbs', ...PSECURE_FLDS]
+const COLS = ['fullName', 'name', 'zip', 'state', 'city', 'country', 'latitude', 'longitude', 'source', 'minimum', 'saveWeekly', 'backing', 'backingDate', 'backingNext', 'crumbs', 'signed', 'signedBy', ...PSECURE_FLDS]
 
 // The serialized arrays in users: data is plain, secure and vsecure are S-encrypted. Their fields, as Acct::update1 routes them.
 const BLOBS = { data: DATA_FLDS, secure: SECURE_FLDS, vsecure: VSECURE_FLDS }
