@@ -432,9 +432,9 @@ export default {
     const p = await app.page.context().newPage()
     await p.goto('/show-email')
     await expect(async () => { await p.getByTestId('email-1').click(); await expect(p.getByTestId('email-body')).toBeVisible({ timeout: 500 }) }, 'the newest email opens').toPass()
-    const code = (await p.frameLocator('[data-testid="email-body"]').locator('body').innerText()).match(/\b\d{6}\b/)?.[0]
-    if (!code) throw new Error(`var "${name}" is the code in the newest email: it has no 6-digit code.`)
-    app.vars.set(name, code)
+    const body = p.frameLocator('[data-testid="email-body"]').locator('body')
+    await expect(body, `var "${name}" is the code in the newest email: it has a 6-digit code`).toHaveText(/\b\d{6}\b/) // waits for the frame to load
+    app.vars.set(name, (await body.innerText()).match(/\b\d{6}\b/)![0])
     await p.close()
   },
 
