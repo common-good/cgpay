@@ -327,7 +327,7 @@ export default {
   async serverSlow(app: App, endpoint: string, seconds: number) {
     await app.page.context().route(`**/api/app/${endpoint}`, async r => {
       await new Promise(ok => setTimeout(ok, seconds * 1000))
-      await (app.offline ? r.abort('internetdisconnected') : r.fallback())
+      await (app.offline ? r.abort('internetdisconnected') : r.fallback()).catch(() => {}) // the page may be gone by then
     })
   },
 
