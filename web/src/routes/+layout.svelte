@@ -122,7 +122,6 @@
 <style>
   .shell { min-height: 100dvh; display: flex; flex-direction: column; }
   .shell-main { flex: 1; display: flex; flex-direction: column; }
-  .demo-banner { padding: 4px 16px; text-align: center; font-weight: 700; letter-spacing: 0.1em; background: #f5b301; color: #1a1f1c; }
 
   .app-version {
     display: flex; gap: 0.6em; overflow: hidden; white-space: nowrap;

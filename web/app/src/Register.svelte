@@ -7,7 +7,7 @@
   let { device, self, onscan, onpay }: { device: Device, self: boolean, onscan: () => void, onpay: () => void } = $props()
 </script>
 
-<section class="card">
+<section class="card stack pad">
   {#if self}
     <button class="btn btn-primary btn-block" data-testid="btn-self-pay" onclick={onscan}>Scan your card to pay {device.name}</button>
   {:else}
@@ -19,7 +19,6 @@
 </section>
 
 <style>
-  .card { display: grid; gap: var(--sp-3); padding: var(--sp-5); }
   h1 { font-size: var(--fs-lg); text-align: center; }
   img { display: block; margin: 0 auto; width: 260px; max-width: 100%; }
 </style>

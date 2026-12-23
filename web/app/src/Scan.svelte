@@ -35,16 +35,14 @@
   }
 </script>
 
-<section class="page">
-  <h1 data-testid="scan-title">{title || `Scan to ${intent}`}</h1>
-  {#if loading}<p class="loading">Loading Camera...</p>{/if}
-  <div id="scanner"></div>
-  {#if torch}<button class="torch" data-testid="btn-torch" onclick={() => torch!.apply(lit = !lit).catch(() => lit = !lit)}>{lit ? 'Light off' : 'Light'}</button>{/if}
-</section>
+<h1 data-testid="scan-title">{title || `Scan to ${intent}`}</h1>
+{#if loading}<p class="muted">Loading Camera...</p>{/if}
+<div id="scanner" class="card"></div>
+{#if torch}<button class="btn btn-secondary" data-testid="btn-torch" onclick={() => torch!.apply(lit = !lit).catch(() => lit = !lit)}>{lit ? 'Light off' : 'Light'}</button>{/if}
 
 <style>
-  h1 { text-transform: capitalize; text-align: center; }
-  .loading { font-style: italic; text-align: center; }
+  h1 { text-transform: capitalize; }
+  h1, .muted { text-align: center; }
+  #scanner { overflow: hidden; }
   #scanner :global(video) { width: auto !important; }
-  .torch { display: block; margin: 12px auto 0; }
 </style>

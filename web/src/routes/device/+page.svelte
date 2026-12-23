@@ -21,25 +21,21 @@
 
 <svelte:head><title>This device</title></svelte:head>
 
-<main class="container page" data-testid="device">
+<main class="page-narrow" data-testid="device">
   <h1>This device</h1>
-  <p class="lede">These settings are for this browser only.</p>
+  <p class="muted">These settings are for this browser only.</p>
   {#if s && (!open || pending)}
     <PassGate why={pending ? 'Type your password to turn that lock off.' : 'Type your password to change this device\'s settings.'} onunlock={unlocked} />
   {:else if s}
-    {#if data.several}
-      <label class="check"><input type="checkbox" data-testid="set-lockAccount" checked={s.lockAccount} onchange={e => set('lockAccount', e.currentTarget)} /> Require sign-in to change account</label>
-    {/if}
-    <label class="check"><input type="checkbox" data-testid="set-lockSettings" checked={s.lockSettings} onchange={e => set('lockSettings', e.currentTarget)} /> Require sign-in to change settings</label>
-    <form method="POST" action="?/trust" use:enhance={() => async ({ update }) => update({ reset: false })}>
-      <label class="check"><input type="checkbox" data-testid="set-trust" checked={data.trusted} onchange={e => e.currentTarget.form?.requestSubmit()} /> Trust this device: signing in here skips the emailed passcode</label>
-      <input type="hidden" name="on" value={data.trusted ? '0' : '1'} />
-    </form>
+    <div class="check-list">
+      {#if data.several}
+        <label class="check"><input type="checkbox" data-testid="set-lockAccount" checked={s.lockAccount} onchange={e => set('lockAccount', e.currentTarget)} /> Require sign-in to change account</label>
+      {/if}
+      <label class="check"><input type="checkbox" data-testid="set-lockSettings" checked={s.lockSettings} onchange={e => set('lockSettings', e.currentTarget)} /> Require sign-in to change settings</label>
+      <form method="POST" action="?/trust" use:enhance={() => async ({ update }) => update({ reset: false })}>
+        <label class="check"><input type="checkbox" data-testid="set-trust" checked={data.trusted} onchange={e => e.currentTarget.form?.requestSubmit()} /> Trust this device: signing in here skips the emailed passcode</label>
+        <input type="hidden" name="on" value={data.trusted ? '0' : '1'} />
+      </form>
+    </div>
   {/if}
 </main>
-
-<style>
-  .page { max-width: 560px; margin: 0 auto; padding: var(--sp-4) var(--gutter); display: grid; gap: var(--sp-3); align-content: start; }
-  .lede { margin: 0; color: var(--cg-muted, #5a615e); }
-  .check { display: flex; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid #e4e8e4; }
-</style>

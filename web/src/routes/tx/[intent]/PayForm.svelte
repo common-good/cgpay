@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import { goto } from '$app/navigation'
   import Sheet from '$lib/components/Sheet.svelte'
+  import Ask from '$lib/components/Ask.svelte'
   import DescPicker, { descChoices } from '$lib/components/DescPicker.svelte'
   import { phpUrl } from '$lib/utils'
   import type { Cat, Found, Intent, PayResult, WhoChoice, WhoResult } from '$lib/pay'
@@ -153,8 +154,8 @@
     {/if}
     {#if !later || !repeat}
       <div class="more">
-        {#if !later}<button type="button" class="link" data-testid="btn-delay" onclick={() => { later = true; start = start || today }}>{earliest ? 'Schedule or date earlier' : 'Schedule'}</button>{/if}
-        {#if !repeat}<button type="button" class="link" data-testid="btn-repeat" onclick={() => repeat = true}>Repeat</button>{/if}
+        {#if !later}<button type="button" class="link-button" data-testid="btn-delay" onclick={() => { later = true; start = start || today }}>{earliest ? 'Schedule or date earlier' : 'Schedule'}</button>{/if}
+        {#if !repeat}<button type="button" class="link-button" data-testid="btn-repeat" onclick={() => repeat = true}>Repeat</button>{/if}
       </div>
     {/if}
     <button class="btn btn-primary btn-block" data-testid="btn-submit" type="submit" disabled={busy}>{word}</button>
@@ -171,20 +172,13 @@
 {/if}
 
 {#if asking && who}
-  <Sheet title={`${word} ${usd(amt())} to ${who.name}${when ? ' ' + when : ''}?`} onclose={() => asking = false}>
-    <div class="btns">
-      <button class="btn btn-primary" data-testid="btn-yes" onclick={send}>Yes</button>
-      <button class="btn btn-secondary" data-testid="btn-no" onclick={() => asking = false}>No</button>
-    </div>
-  </Sheet>
+  <Ask text={`${word} ${usd(amt())} to ${who.name}${when ? ' ' + when : ''}?`} onyes={send} onno={() => asking = false} />
 {/if}
 
 <style>
-  .pad { padding: var(--sp-5); max-width: var(--form-max); }
+  form { max-width: var(--form-max); }
   .who { position: relative; }
   .suggest { position: absolute; top: 100%; left: 0; right: 0; z-index: 10; margin-top: 4px; }
-  .btns { display: flex; gap: var(--sp-3); }
-  .btns .btn { flex: 1; }
   .every { display: flex; gap: var(--sp-2); }
   .every input { width: 6em; }
   .more { display: flex; gap: var(--sp-4); }

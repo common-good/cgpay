@@ -8,8 +8,8 @@ const relock = (n: number) => { locks += n; document.documentElement.classList.t
 /** Keep the page behind an open sheet or menu from scrolling, until the function it returns is called (as an effect's cleanup). Counted: one sheet can open while another closes. */
 export const lockScroll = () => { relock(1); return () => relock(-1) }
 
-/** Move keyboard focus into an element when it appears (dialogs, sheets). */
-export function focusIn(node: HTMLElement) { node.focus({ preventScroll: true }) }
+/** Move keyboard focus into an element when it appears (dialogs, sheets), or to the part of it marked data-focus. */
+export function focusIn(node: HTMLElement) { (node.querySelector<HTMLElement>('[data-focus]') ?? node).focus({ preventScroll: true }) }
 
 /**
  * Let a touch drag a bottom sheet down; past `far` px (or a quick flick) it calls close, otherwise it springs back.

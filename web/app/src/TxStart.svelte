@@ -15,22 +15,16 @@
   onMount(async () => { qr = paying ? device.qr : await receiveQr(device) })
 </script>
 
-<section class="page">
-  <h1>Show to {paying ? 'Pay' : 'Receive'}</h1>
+<h1>Show to {paying ? 'Pay' : 'Receive'}</h1>
+<section class="card stack pad">
   {#if qr}<img data-testid="qr" src={qr} alt={paying ? 'Pay' : 'Receive'} />{/if}
-  {#if paying}<p>Note: Only requests by an individual require confirmation.</p>{/if}
-  <div class="btns">
-    <button data-testid="btn-scan" onclick={onscan}>Scan to {paying ? 'Pay' : 'Charge'}</button>
-    <button class="alt" data-testid="btn-type" onclick={type}>Type to {paying ? 'Pay' : 'Charge'}</button>
-  </div>
-  {#if err}<p class="err" data-testid="type-offline">{err}</p>{/if}
+  {#if paying}<p class="muted">Note: Only requests by an individual require confirmation.</p>{/if}
+  <button class="btn btn-primary btn-block" data-testid="btn-scan" onclick={onscan}>Scan to {paying ? 'Pay' : 'Charge'}</button>
+  <button class="btn btn-secondary btn-block" data-testid="btn-type" onclick={type}>Type to {paying ? 'Pay' : 'Charge'}</button>
+  {#if err}<p class="alert alert-error" role="alert" data-testid="type-offline">{err}</p>{/if}
 </section>
 
 <style>
-  h1 { text-align: center; }
-  img { display: block; margin: 0 auto; max-width: 100%; width: 260px; }
-  p { text-align: center; font-size: 0.9rem; }
-  .err { color: #b3261e; }
-  .btns { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
-  .btns .alt { background: none; border: 1px solid #1e7a3a; color: #1e7a3a; }
+  h1, .muted { text-align: center; }
+  img { display: block; margin: 0 auto; width: 260px; max-width: 100%; }
 </style>

@@ -259,7 +259,6 @@
     flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin: -6px -6px -6px var(--sp-2); padding: 0;
     border-radius: 999px; border: 1px solid var(--cg-border-strong); background: var(--cg-surface); color: var(--cg-navy); cursor: pointer;
   }
-  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); margin-top: var(--sp-2); }
 
   .footer { padding: var(--sp-5) var(--gutter) var(--sp-2); text-align: center; border-top: 1px solid var(--cg-border); }
   .footer-links { list-style: none; padding: 0; margin: 0 auto var(--sp-2); max-width: 44rem; display: flex; flex-wrap: wrap; justify-content: center; }

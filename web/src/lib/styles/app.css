@@ -73,6 +73,10 @@ a { color: var(--cg-green); text-decoration: none; }
 .page-head h1 { font-size: var(--fs-xl); }
 .page-head p { color: var(--cg-text-muted); }
 .muted { color: var(--cg-text-muted); }
+.page-narrow { width: 100%; max-width: 560px; margin: 0 auto; padding: var(--sp-4) var(--gutter); display: grid; gap: var(--sp-4); align-content: start; }
+.page-narrow h1 { font-size: var(--fs-xl); }
+.pad { padding: var(--sp-5); }
+.demo-banner { padding: 4px 16px; text-align: center; font-weight: 700; letter-spacing: 0.1em; background: #f5b301; color: var(--cg-text); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 /* Buttons */
@@ -90,11 +94,13 @@ a { color: var(--cg-green); text-decoration: none; }
 .btn-primary { background: var(--cg-green); color: #fff; }
 .btn-secondary { background: var(--cg-surface); color: var(--cg-text); border-color: var(--cg-border-strong); }
 .btn-ghost { background: transparent; color: var(--cg-text); }
+.btn-danger { background: var(--cg-error); color: #fff; }
 @media (hover: hover) {
   .btn-primary:hover:not(:disabled) { background: var(--cg-green-hover); }
   .btn-secondary:hover:not(:disabled), .btn-ghost:hover:not(:disabled) { background: var(--cg-surface-2); }
 }
 .btn-block { display: flex; width: 100%; }
+.btns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--sp-3); } /* side by side, as wide as each other */
 .link { color: var(--cg-green); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .link-button { background: none; border: 0; padding: 0; min-height: var(--tap); color: var(--cg-green); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
 
@@ -125,6 +131,8 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; margin:
 .check { display: flex; align-items: flex-start; gap: var(--sp-3); min-height: var(--tap); padding: 10px 0; font-size: var(--fs-base); font-weight: 400; cursor: pointer; }
 .check input { margin-top: 1px; }
 .field > label.check { font-size: var(--fs-base); font-weight: 400; }
+.check-list .check { align-items: center; border-bottom: 1px solid var(--cg-border); }
+.check-list .check input { margin-top: 0; }
 
 /* 2-4 mutually exclusive options shown at once: native radios, drawn as one segmented control. */
 .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; gap: 4px; background: var(--cg-surface-2); border-radius: var(--r-sm); }

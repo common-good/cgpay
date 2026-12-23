@@ -16,19 +16,18 @@ Background:
   And click "btn-signin"
   And click "btn-acct-menu"
   And click "menu-accounts"
-  And select "account": "Citre"
 
 Rule: A manager's company account opens to Charge, locked
 
 Scenario: Choosing the company opens the scanner, locked
-  When click "btn-use"
+  When click "acct-Citre"
   Then on page "scan"
   And these "app_tokens" rows:
   | uid | lockedTo |
   | Bea | Cit      |
 
 Scenario: The locked home screen offers charging and receiving, and asks for a manager for the rest
-  Given click "btn-use"
+  Given click "acct-Citre"
   When click "btn-back"
   Then on page "home"
   And see "btn-scan"
@@ -41,13 +40,13 @@ Scenario: The locked home screen offers charging and receiving, and asks for a m
   And see not "manager-mode"
 
 Scenario: The app opens locked again
-  Given click "btn-use"
+  Given click "acct-Citre"
   When store app opens
   Then on page "scan"
 
 Scenario: A charge leaves the cash register on its own home screen
   Given camera shows "Dee"
-  When click "btn-use"
+  When click "acct-Citre"
   And input:
   | input-amount | input-description |
   | 12.50        | food!             |
@@ -63,21 +62,21 @@ Scenario: A charge leaves the cash register on its own home screen
 Rule: Pay / Refund and the account picture ask for a manager
 
 Scenario: Pay / Refund asks for a manager
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   When click "btn-pay"
   Then see "manager-signin"
   And on page "home"
 
 Scenario: The account picture asks for a manager
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   When click "btn-acct-menu"
   Then see "manager-signin"
   And see not "acct-menu"
 
 Scenario: Cancel leaves it locked
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   When click "btn-cancel-manager"
@@ -87,7 +86,7 @@ Scenario: Cancel leaves it locked
 Rule: A manager's card or the signed-in member's password unlocks it, and it goes on to what was pressed
 
 Scenario: The signed-in member's own card unlocks everything
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And camera shows "Bea"
@@ -101,7 +100,7 @@ Scenario: The signed-in member's own card unlocks everything
   | Bea | Cit      | Bea        |
 
 Scenario: The password unlocks and opens the menu
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -111,7 +110,7 @@ Scenario: The password unlocks and opens the menu
   And see "menu-settings"
 
 Scenario: An unlock from Pay / Refund goes on to paying
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-pay"
   And click "btn-password"
@@ -121,7 +120,7 @@ Scenario: An unlock from Pay / Refund goes on to paying
   And see "manager-mode"
 
 Scenario: A wrong password does not unlock
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -132,7 +131,7 @@ Scenario: A wrong password does not unlock
   And see not "manager-mode"
 
 Scenario: The card of someone who does not manage the company does not unlock
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And camera shows "Dee"
@@ -147,7 +146,7 @@ Scenario: Another manager's card unlocks the company alone
   Given these "u_relations" rows:
   | main | other | permission |
   | Cit  | Dee   | manage     |
-  And click "btn-use"
+  And click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And camera shows "Dee"
@@ -163,7 +162,7 @@ Scenario: Another manager's live session cannot change account
   Given these "u_relations" rows:
   | main | other | permission |
   | Cit  | Dee   | manage     |
-  And click "btn-use"
+  And click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And camera shows "Dee"
@@ -178,7 +177,7 @@ Scenario: Another manager's live session cannot change account
 Rule: Manager Mode ends after a payment, on Exit, or after two minutes untouched
 
 Scenario: Closing the settings leaves Manager Mode on
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -191,7 +190,7 @@ Scenario: Closing the settings leaves Manager Mode on
   And see "nav-dashboard"
 
 Scenario: A charge leaves Manager Mode on
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -209,7 +208,7 @@ Scenario: A charge leaves Manager Mode on
   And see "manager-mode"
 
 Scenario: A payment ends Manager Mode
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-pay"
   And click "btn-password"
@@ -229,7 +228,7 @@ Scenario: A payment ends Manager Mode
   | Cit  | Dee  | Bea  | 12.50 | refund! |
 
 Scenario: Exit locks it again
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -243,7 +242,7 @@ Scenario: Exit locks it again
   | Bea | Cit      |               |
 
 Scenario: After a card unlock from Pay / Refund, the scanner does not take the manager's card as the one to pay
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-pay"
   And camera shows "Bea"
@@ -253,7 +252,7 @@ Scenario: After a card unlock from Pay / Refund, the scanner does not take the m
   And see "manager-mode"
 
 Scenario: Manager Mode shows on the scanner too
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-pay"
   And click "btn-password"
@@ -263,7 +262,7 @@ Scenario: Manager Mode shows on the scanner too
   And see "manager-countdown"
 
 Scenario: Two minutes untouched lock it again
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -279,7 +278,7 @@ Scenario: Two minutes untouched lock it again
   | Bea | Cit      |               |
 
 Scenario: A touch keeps it unlocked another two minutes
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -293,7 +292,7 @@ Scenario: A touch keeps it unlocked another two minutes
   Then see "manager-mode"
 
 Scenario: Five minutes after the sign-in lock it again, even in use
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -310,7 +309,7 @@ Scenario: Five minutes after the sign-in lock it again, even in use
   And see "btn-scan"
 
 Scenario: A touch on the Manager Mode banner does not keep it unlocked
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -326,7 +325,7 @@ Scenario: A touch on the Manager Mode banner does not keep it unlocked
 Rule: A live-site session opened from the cash register lasts only while it is unlocked
 
 Scenario: The live site shows Manager Mode, and Exit goes back to the app, locked
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -345,7 +344,7 @@ Scenario: The live site shows Manager Mode, and Exit goes back to the app, locke
   | Bea | Cit      |               |
 
 Scenario: The live site goes back to the app after two minutes untouched
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -362,7 +361,7 @@ Scenario: The live site goes back to the app after two minutes untouched
   | Bea | Cit      |               |
 
 Scenario: The live site goes back to the app when the unlock has ended on the server
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -379,7 +378,7 @@ Scenario: The live site goes back to the app when the unlock has ended on the se
   Then on page "scan"
 
 Scenario: A member-site page goes back to the app when the unlock has ended on the server
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -399,7 +398,7 @@ Scenario: A member-site page goes back to the app when the unlock has ended on t
 Rule: Offline, a manager's card unlocks if it unlocked this device online before
 
 Scenario: A card that unlocked online before unlocks offline
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And camera shows "Bea"
@@ -414,7 +413,7 @@ Scenario: A card that unlocked online before unlocks offline
   And see not "menu-accounts"
 
 Scenario: A payment after an offline card unlock is sent when the connection returns
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And camera shows "Bea"
@@ -450,7 +449,7 @@ Scenario: A payment after an offline card unlock is sent when the connection ret
   | Cit  | Dee  | Bea  | 12.50 | refund! |
 
 Scenario: A card that never unlocked online does not unlock offline
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And network off
   And click "btn-acct-menu"
@@ -461,7 +460,7 @@ Scenario: A card that never unlocked online does not unlock offline
 Rule: The owner-operated setting turns the lock off on this device
 
 Scenario: A manager turns the lock off
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -479,7 +478,7 @@ Scenario: A manager turns the lock off
   And signed in as "Cit"
 
 Scenario: The owner-operated setting survives a change of account
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -492,12 +491,10 @@ Scenario: The owner-operated setting survives a change of account
   When click "btn-back"
   And click "btn-acct-menu"
   And click "menu-accounts"
-  And select "account": "Bea Two"
-  And click "btn-use"
+  And click "acct-Bea Two"
   And click "btn-acct-menu"
   And click "menu-accounts"
-  And select "account": "Citre"
-  And click "btn-use"
+  And click "acct-Citre"
   Then on page ""
   And signed in as "Cit"
   And these "app_tokens" rows:
@@ -507,7 +504,7 @@ Scenario: The owner-operated setting survives a change of account
 Rule: A self-serve cash register lets customers scan their own card and pay the company
 
 Scenario: A manager turns self-serve on
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"
@@ -524,7 +521,7 @@ Scenario: A manager turns self-serve on
   And see not "btn-scan"
 
 Scenario: A customer scans their own card and pays, with no profile shown and no summary
-  Given click "btn-use"
+  Given click "acct-Citre"
   And click "btn-back"
   And click "btn-acct-menu"
   And click "btn-password"

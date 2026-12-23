@@ -23,24 +23,19 @@
 
 <svelte:head><title>Feedback</title></svelte:head>
 
-<section class="page">
+<main class="page-narrow">
   <h1>Feedback</h1>
   {#if sent}
     <p data-testid="feedback-sent">Thank you! Your message is on its way to Common Good.</p>
   {:else}
-    <form data-testid="feedback-form" onsubmit={send}>
-      <label for="message">What would you like to tell us? Ideas, praise and problems are all welcome.</label>
-      <textarea id="message" data-testid="input-message" rows="6" bind:value={message} required></textarea>
-      {#if err}<p class="err" role="alert" data-testid="feedback-error">{err}</p>{/if}
+    <form class="stack" data-testid="feedback-form" onsubmit={send}>
+      <div class="field">
+        <label for="message">What would you like to tell us? Ideas, praise and problems are all welcome.</label>
+        <textarea id="message" data-testid="input-message" rows="6" bind:value={message} required></textarea>
+        {#if err}<p class="field-err" role="alert" data-testid="feedback-error">{err}</p>{/if}
+      </div>
       {#if extra.log}<p class="muted" data-testid="log-note">The app's recent log goes with your message, to help us fix any problem. It holds no passwords or card codes.</p>{/if}
-      <button data-testid="btn-send" type="submit" disabled={busy}>Send</button>
+      <button class="btn btn-primary" data-testid="btn-send" type="submit" disabled={busy}>Send</button>
     </form>
   {/if}
-</section>
-
-<style>
-  .page { max-width: 560px; margin: 0 auto; padding: 16px; }
-  form { display: flex; flex-direction: column; gap: 8px; }
-  textarea { font: inherit; padding: 12px; border: 1px solid #9aa39d; border-radius: 8px; }
-  .err { color: #b3261e; }
-</style>
+</main>
