@@ -128,9 +128,9 @@ Scenario: A visitor describes a company, opens a personal account, and goes on t
   And click "btn-set-password"
   Then on page "settings/fund"
   And these "signups" rows:
-  | fullName        | email                | flags        | steps                    | stepsLeft                                                    | signedBy        | manager         |
-  | Zelda Phasezero | zelda.p0@example.com |              | signup verifyemail agree | verifyid contact preferences donate fund                     | Zelda Phasezero |                 |
-  | Jan's Bakery    | jb@example.com       | confirmed,co | signup agree             | fund contact backing photo donate company crumbs verifyemail | Zelda Phasezero | Zelda Phasezero |
+  | fullName        | email                | flags        | steps                    | stepsLeft                                | signedBy        | manager         |
+  | Zelda Phasezero | zelda.p0@example.com |              | signup verifyemail agree | verifyid contact preferences donate fund | Zelda Phasezero |                 |
+  | Jan's Bakery    | jb@example.com       | confirmed,co | signup agree             | fund contact donate company verifyemail  | Zelda Phasezero | Zelda Phasezero |
 
 Rule: A visitor who came by an invitation's link is linked to the member who invited them
 
