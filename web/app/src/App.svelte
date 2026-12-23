@@ -24,7 +24,7 @@
   import { endOf, isRegister, lock, release, selfServe, sendLock, setOwnerOperated, setSelfServe, touch, unlockBy, unlocked, type Scope } from './lib/register'
   import { settings, setSetting, type Settings as Sets } from './lib/settings'
   import { cardKind, type Card } from './lib/qr'
-  import { isDemo, LEGACY, live, mismatch, switchTo, target } from './lib/env'
+  import { isDemo, keepsEmail, LEGACY, live, mismatch, switchTo, target } from './lib/env'
   import Signin from './Signin.svelte'
   import Accounts from './Accounts.svelte'
   import Settings from './Settings.svelte'
@@ -74,6 +74,7 @@
     { id: 'settings', label: 'This device', onclick: () => open('settings') },
     { id: 'card', label: 'Print your card', onclick: () => liveTo('card') },
     { id: 'feedback', label: 'Feedback', onclick: async () => liveTo('feedback', await logHash()) },
+    ...(!demo && keepsEmail() ? [{ id: 'email', label: 'Show email', onclick: () => liveTo('show-email') }] : []),
     { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
   ])
   const locked = $derived(screen === 'home' && register && !scope) // a cash register's home is its own, until a manager unlocks it

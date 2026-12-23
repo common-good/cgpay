@@ -12,7 +12,7 @@ vi.mock('../../app/src/storage', () => ({
 const ls = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k) })
 
-const { env, isDemo, mismatch, target, switchTo, signedInFor, dropShelved, liveOf, restoreEnv, resetEnv, START } = await import('../../app/src/lib/env')
+const { env, isDemo, keepsEmail, mismatch, target, switchTo, signedInFor, dropShelved, liveOf, restoreEnv, resetEnv, START } = await import('../../app/src/lib/env')
 const { cardKind } = await import('../../app/src/lib/qr')
 const { secret } = await import('../../app/src/lib/secure')
 
@@ -167,5 +167,12 @@ describe('the hosts a build lets its WebView open', () => {
   })
   it('lets a test build open test and demo only', async () => {
     expect(await allowed('test')).toEqual(['test.commongood.earth', '*.test.commongood.earth', 'demo.commongood.earth', '*.demo.commongood.earth'])
+  })
+})
+
+describe('keepsEmail', () => {
+  it('is true while the app is in test or dev, not in demo', () => {
+    expect(keepsEmail()).toBe(true) // START is test here
+    for (const [e, yes] of [['dev', true], ['demo', false], ['staging', false], ['beta', false], ['main', false]] as const) { ls.set('env', e); expect(keepsEmail()).toBe(yes) }
   })
 })

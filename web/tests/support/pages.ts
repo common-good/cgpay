@@ -427,6 +427,27 @@ export default {
     } else throw new Error(`${at}: say "legacy app", "form" or "bundled screens".`)
   },
 
+  /** Define a variable as the 6 digits in the newest email, read on the Show email page in a tab of its own. */
+  async setVarFromEmail(app: App, name: string) {
+    const p = await app.page.context().newPage()
+    await p.goto('/show-email')
+    await expect(async () => { await p.getByTestId('email-1').click(); await expect(p.getByTestId('email-body')).toBeVisible({ timeout: 500 }) }, 'the newest email opens').toPass()
+    const code = (await p.frameLocator('[data-testid="email-body"]').locator('body').innerText()).match(/\b\d{6}\b/)?.[0]
+    if (!code) throw new Error(`var "${name}" is the code in the newest email: it has no 6-digit code.`)
+    app.vars.set(name, code)
+    await p.close()
+  },
+
+  /** The email open on the Show email page has this text. */
+  async soEmailShows(app: App, what: string) { await expect(app.page.frameLocator('[data-testid="email-body"]').getByText(text(app, what)).first(), `email shows "${what}"`).toBeVisible() },
+
+  /** The open email's frame allows no scripts, and no access to the page around it. */
+  async soEmailRunsNoScripts(app: App) {
+    const box = app.page.getByTestId('email-body')
+    await expect(box, 'email runs no scripts').toHaveAttribute('sandbox', /./)
+    await expect(box, 'email runs no scripts').not.toHaveAttribute('sandbox', /allow-(scripts|same-origin)/)
+  },
+
   /** Something is visible: an element if the text looks like an element id, otherwise literal text. */
   async soSee(app: App, what: string) {
     const v = text(app, what)
