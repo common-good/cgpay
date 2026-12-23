@@ -12,6 +12,7 @@ import { photoInput, savePhoto } from '$lib/server/photo'
 import { saveVerify, verifyInput } from '$lib/server/verifyid'
 import { saveSsn, ssnInput } from '$lib/server/ssn-step'
 import { companyInput, saveCompany } from '$lib/server/company-step'
+import { saveBacking, saveCrumbs } from '$lib/server/share-steps'
 import { getAcct } from '$lib/server/acct-data'
 import type { WhoamiUser } from '$lib/server/php-whoami'
 import { StepError } from '$lib/server/steps'
@@ -28,7 +29,9 @@ async function acct(uid: number) {
 
 // A saver returns false to stay on the page, or a message for the dashboard when the member is not in setup
 const SAVE: Record<string, (u: WhoamiUser, b: Body) => Promise<void | boolean | string>> = {
+  backing: async (u, b) => saveBacking(await acct(u.uid), u.agent, b),
   contact: async (u, b) => saveContact(await acct(u.uid), u.agent, u.admin, contactInput(b)),
+  crumbs: async (u, b) => saveCrumbs(await acct(u.uid), u.agent, b),
   donate: async (u, b) => saveGift(await acct(u.uid), giftInput(b)),
   fund: async (u, b) => saveFund(await acct(u.uid), u.agent, u.sponsored, fundInput(b)),
   photo: async (u, b) => savePhoto(await acct(u.uid), photoInput(b)),

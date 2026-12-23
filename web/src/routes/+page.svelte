@@ -11,6 +11,12 @@
   import { STEP_TITLES, stepHref } from '$lib/steps'
 
   let { data }: { data: PageData } = $props()
+  const ASKS = { // what the dashboard asks an active account for: page, title, why
+    photo: ['/settings/photo', 'Add your photo', 'for sellers to see when you pay with your QR code or card.'],
+    logo: ['/settings/photo', "Add your company's picture or logo", 'for customers to see when they pay you.'],
+    crumbs: ['/community/crumbs', 'Share when you receive', 'by giving a small percentage of each payment to your community.'],
+    backing: ['/settings/backing', 'Make a backing promise', 'so your community can make investments, loans and grants.']
+  }
 
   let loading = $state(true)
   let error = $state<string | null>(null)
@@ -148,9 +154,10 @@
   </a>
 {/snippet}
 
-{#snippet photoCard()}
-  <a class="alert alert-info setup" href="/settings/photo" data-testid="photo-card">
-    <span><strong>Add your photo</strong>, for sellers to see when you pay with your QR code or card.</span>
+{#snippet askCard()}
+  {@const [href, title, why] = ASKS[data.ask as keyof typeof ASKS]}
+  <a class="alert alert-info setup" {href} data-testid="{data.ask}-card">
+    <span><strong>{title}</strong>, {why}</span>
     <Icon name="chevron" size={20} />
   </a>
 {/snippet}
@@ -166,7 +173,7 @@
       <div class="alert alert-error" role="alert"><Icon name="alert" size={20} /><p><strong>Something went wrong</strong><br />{error}</p></div>
     </main>
   {:else if info}
-    <Dashboard {info} top={data.setup ? setupCard : data.askPhoto ? photoCard : undefined} cardHref={data.card ? '/card' : undefined} notice={message} ondismiss={() => message = null} {link}
+    <Dashboard {info} top={data.setup ? setupCard : data.ask ? askCard : undefined} cardHref={data.card ? '/card' : undefined} notice={message} ondismiss={() => message = null} {link}
       payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
   {/if}
 </div>
