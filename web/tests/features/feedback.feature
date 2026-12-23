@@ -46,3 +46,28 @@ Scenario: A member opens Feedback with no connection
   And click "menu-feedback"
   Then text "msg": "Not available: the internet cannot be reached right now."
   And on page "home"
+
+Scenario: The connection goes after a slow answer, and a member opens Feedback
+  Given signed in as "Bea"
+  And in the store app
+  And server takes 2 seconds to answer "info"
+  When store app opens its home
+  Then on page "home"
+
+  When network off
+  And click "btn-acct-menu"
+  And click "menu-feedback"
+  Then text "msg": "Not available: the internet cannot be reached right now."
+
+Scenario: A member opens Feedback with no connection and nothing kept on the phone
+  Given signed in as "Bea"
+  And in the store app
+  And server answers "info" with an error page
+  When store app opens its home
+  Then see "no-dash"
+
+  When network off
+  And click "btn-acct-menu"
+  And click "menu-feedback"
+  Then text "notice": "Not available: the internet cannot be reached right now."
+  And see not "no-dash"

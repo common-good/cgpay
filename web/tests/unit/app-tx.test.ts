@@ -276,9 +276,15 @@ describe('sendTransfer', () => {
 
 describe('dashData', () => {
   it('keeps what the server says, and gives it back as of then when the server cannot be reached', async () => {
-    answer('{"name":"Citre","balance":12}')
+    answer('{"name":"Citre","balance":12,"txs":[]}')
     expect(await dashData(d)).toMatchObject({ info: { name: 'Citre', balance: 12 }, live: true })
     vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch') })
+    expect(await dashData(d)).toMatchObject({ info: { name: 'Citre', balance: 12 }, live: false })
+  })
+  it('takes an error page with status 200 for no answer, and keeps what it had', async () => {
+    answer('{"name":"Citre","balance":12,"txs":[]}')
+    await dashData(d)
+    answer('<html><body>Fatal error</body></html>')
     expect(await dashData(d)).toMatchObject({ info: { name: 'Citre', balance: 12 }, live: false })
   })
   it('gives nothing offline when nothing was kept', async () => {

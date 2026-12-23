@@ -77,6 +77,7 @@
   ])
   const locked = $derived(screen === 'home' && register && !scope) // a cash register's home is its own, until a manager unlocks it
   const dashHome = $derived(screen === 'home' && !locked)
+  const loading = $derived(dashHome && dash === undefined) // the home, before the server's answer (or what was kept) is in
   $effect(() => { if (dashHome) refreshDash() })
   async function refreshDash() { dash = device ? await dashData(device) : null }
   let txView = $state<Tx>()
@@ -472,17 +473,17 @@
     notice={told ?? (notice ? { kind: 'info', text: notice } : null)} ondismiss={() => { told = null; notice = '' }} top={dashTop} banner={managerBanner}
     onscan={start} onlive={liveTo} onundo={dash.live ? undoTx : undefined} ontransfer={transfer} oncancel={dash.live ? cancelTransfers : undefined} />
 {:else}
-  <Frame {screen} {demo} name={screen === 'home' ? acct?.name || device?.name || 'Your account' : ''} photo={acct?.photo ?? null} items={locked ? [] : homeItems} gate={locked ? () => ask('menu') : undefined}
+  <Frame screen={loading ? 'loading' : screen} {demo} name={screen === 'home' ? acct?.name || device?.name || 'Your account' : ''} photo={acct?.photo ?? null} items={locked ? [] : homeItems} gate={locked ? () => ask('menu') : undefined}
     bind:acctOpen={menuOpen} banner={managerBanner} onback={screen === 'home' || screen === 'moving' ? undefined : back}>
     {#if screen === 'home'}<!-- not the dashboard: a locked cash register, no account the app can act for, or nothing kept from the server and no connection -->
       {#if notice}<p class="alert alert-info" data-testid="notice">{notice}</p>{/if}
       {@render homeTop()}
-      {#if locked || dash !== undefined}<p data-testid="acct">{device || locked ? `Account: ${device?.name ?? acct?.name}` : 'This account cannot use the app yet.'}</p>{/if}
+      {#if !loading}<p data-testid="acct">{device || locked ? `Account: ${device?.name ?? acct?.name}` : 'This account cannot use the app yet.'}</p>{/if}
       {#if locked}
         {#if device}<Register {device} {self} onscan={() => start('charge')} onpay={() => ask('pay')} />{/if}
-      {:else if dash !== undefined}
+      {:else if !loading}
         {#if device}
-          <p class="alert alert-info" data-testid="no-dash">{UNAVAILABLE}</p>
+          {#if notice !== UNAVAILABLE}<p class="alert alert-info" data-testid="no-dash">{UNAVAILABLE}</p>{/if}
           <button class="btn btn-primary btn-block" data-testid="btn-pay" onclick={() => start('pay')}>Pay</button>
           <button class="btn btn-primary btn-block" data-testid="btn-receive" onclick={() => start('charge')}>Charge</button>
         {:else}<button class="btn btn-primary btn-block" data-testid="btn-finish-setup" onclick={() => liveTo('')}>Finish setting it up</button>{/if}
