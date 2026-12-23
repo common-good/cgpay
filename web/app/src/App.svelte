@@ -4,8 +4,6 @@
   import { needsUpdate, updateNow } from './lib/update'
   import { clockOff, loadClock, now } from './lib/clock'
   import { batteryLow } from './lib/battery'
-  import Feedback from './Feedback.svelte'
-  import CloseAccount from './CloseAccount.svelte'
   import { KeepAwake } from '@capacitor-community/keep-awake'
   import { Capacitor } from '@capacitor/core'
   import type { Device } from '$lib/app-shell'
@@ -16,6 +14,8 @@
   import { transferNotice, undoNotice, type InfoTx, type UndoResult } from '$lib/info'
   import type { Notice } from '$lib/components/Dashboard.svelte'
   import Home from './Home.svelte'
+  import Frame from './Frame.svelte'
+  import Register from './Register.svelte'
   import { claimCode, claimNonce, enterUrl, keep, movedCode, movedParam, refresh, signOut, token, type Signed } from './lib/auth'
   import { Browser } from '@capacitor/browser'
   import { choose, current, member, several, type Account } from './lib/accounts'
@@ -23,7 +23,6 @@
   import { settings, setSetting, type Settings as Sets } from './lib/settings'
   import { cardKind, type Card } from './lib/qr'
   import { isDemo, LEGACY, live, mismatch, switchTo, target } from './lib/env'
-  import AcctMenu from '$lib/components/AcctMenu.svelte'
   import Signin from './Signin.svelte'
   import Accounts from './Accounts.svelte'
   import Settings from './Settings.svelte'
@@ -45,7 +44,7 @@
   const sent = Number(hash.get('acct')) || 0
   history.replaceState(null, '', location.pathname)
 
-  type Screen = 'signin' | 'home' | 'tx-start' | 'scan' | 'switch' | 'tx' | 'accounts' | 'settings' | 'unlock' | 'feedback' | 'close' | 'moving'
+  type Screen = 'signin' | 'home' | 'tx-start' | 'scan' | 'switch' | 'tx' | 'accounts' | 'settings' | 'unlock' | 'moving'
   let device = $state<Device | null>(null)
   let acct = $state<Account | null>(null) // the account chosen on this phone (null before a token sign-in)
   let unlocking: 'accounts' | 'settings' = 'accounts' // what the password opens
@@ -72,10 +71,11 @@
     ...(scope === 'company' ? [] : [{ id: 'accounts', label: 'Change account', onclick: () => open('accounts') }]), // another manager's unlock opens only the company
     { id: 'settings', label: 'This device', onclick: () => open('settings') },
     { id: 'card', label: 'Print your card', onclick: () => liveTo('card') },
-    { id: 'feedback', label: 'Feedback', onclick: () => screen = 'feedback' },
+    { id: 'feedback', label: 'Feedback', onclick: () => liveTo('feedback') },
     { id: 'signout', label: 'Sign out', onclick: () => queued ? confirming = true : leave() }
   ])
-  const dashHome = $derived(screen === 'home' && (!register || !!scope)) // a cash register's home is its own, unless a manager has unlocked it
+  const locked = $derived(screen === 'home' && register && !scope) // a cash register's home is its own, until a manager unlocks it
+  const dashHome = $derived(screen === 'home' && !locked)
   $effect(() => { if (dashHome) refreshDash() })
   async function refreshDash() { dash = device ? await dashData(device) : null }
   let txView = $state<Tx>()
@@ -479,6 +479,30 @@
   <Home kept={dash} name={acct?.name ?? device.name} photo={acct?.photo ?? null} items={homeItems} bind:acctOpen={menuOpen}
     notice={told ?? (notice ? { kind: 'info', text: notice } : null)} ondismiss={() => { told = null; notice = '' }} top={homeTop} banner={managerBanner}
     onscan={start} onlive={liveTo} onundo={dash.live ? undoTx : undefined} ontransfer={transfer} oncancel={dash.live ? cancelTransfers : undefined} />
+{:else if locked || (dashHome && dash !== undefined)}<!-- not the dashboard: a locked cash register, no account the app can act for, or nothing kept from the server and no connection -->
+  <Frame name={acct?.name || device?.name || 'Your account'} photo={acct?.photo ?? null} items={locked ? [] : homeItems} gate={locked ? () => ask('menu') : undefined} bind:acctOpen={menuOpen} banner={managerBanner}>
+    {#if demo}<p class="demo" data-testid="demo-mark">DEMO</p>{/if}
+    {@render appNotices()}
+    {#if notice}<p class="alert alert-info" data-testid="notice">{notice}</p>{/if}
+    {#if otherAcct && !locked}{@render acctWarning()}{/if}
+    {@render refusalBox()}
+    {#if queued}<p class="alert alert-info" data-testid="queued">{queued} transaction{queued == 1 ? '' : 's'} waiting to send</p>{/if}
+    <p data-testid="acct">{device || locked ? `Account: ${device?.name ?? acct?.name}` : 'This account cannot use the app yet.'}</p>
+    {#if locked}
+      {#if device}<Register {device} {self} onscan={() => start('charge')} onpay={() => ask('pay')} />{/if}
+    {:else}
+      {#if device}
+        <p class="alert alert-info" data-testid="no-dash">{UNAVAILABLE}</p>
+        <button class="btn btn-primary btn-block" data-testid="btn-pay" onclick={() => start('pay')}>Pay</button>
+        <button class="btn btn-primary btn-block" data-testid="btn-receive" onclick={() => start('charge')}>Charge</button>
+      {:else}<button class="btn btn-primary btn-block" data-testid="btn-finish-setup" onclick={() => liveTo('')}>Finish setting it up</button>{/if}
+      {#if last}<button class="btn btn-secondary btn-block" data-testid="btn-undo-last" onclick={() => undoing = true}>Undo: ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}</button>{/if}
+      {@render dialogs()}
+    {/if}
+  </Frame>
+  {#if locked && asking}
+    <ManagerSignin {busy} {owner} error={unlockError} onscan={() => { intent = 'unlock'; seen = ''; screen = 'scan' }} onpassword={p => doUnlock({ password: p })} oncancel={() => { asking = false; after = '' }} />
+  {/if}
 {:else}
 <main data-screen={screen}>
   {#if demo}<p class="demo" data-testid="demo-mark">DEMO</p>{/if}
@@ -493,12 +517,8 @@
     <Unlock onunlocked={passwordIn} />
   {:else if screen === 'accounts'}
     <Accounts ondone={chosen} />
-  {:else if screen === 'feedback'}
-    <Feedback />
   {:else if screen === 'settings'}
-    <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} onclose={signedIn && !register ? () => screen = 'close' : undefined} />
-  {:else if screen === 'close'}
-    <CloseAccount oncancel={() => screen = 'settings'} onleave={() => leave()} onlive={to => goLive(to)} />
+    <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} onclose={signedIn && !register ? () => liveTo('close-account') : undefined} />
   {:else if screen === 'tx-start' && device}
     <TxStart {device} {intent} onscan={() => screen = 'scan'} ontype={() => goLive(`tx/${intent}`)} />
   {:else if screen === 'scan'}
@@ -507,34 +527,6 @@
     <Switch {qr} {to} {onswitched} onreuse={async () => { await switchTo(to); await arrived() }} oncancel={() => { screen = 'scan' }} />
   {:else if screen === 'tx' && device}
     <Tx bind:this={txView} {device} {intent} {qr} manager={scope ? manager : null} self={self && !scope && intent === 'charge'} tips={!!acct?.tips} onfail={fail} onrescan={() => screen = 'scan'} ondone={txDone} />
-  {:else if screen === 'home' && register && !scope}
-    <div class="head"><h1>CGPay</h1><AcctMenu name={acct?.name ?? device?.name ?? ''} photo={acct?.photo} items={[]} gate={() => ask('menu')} /></div>
-    {#if notice}<p class="notice" data-testid="notice">{notice}</p>{/if}
-    {@render refusalBox()}
-    {#if queued}<p data-testid="queued">{queued} transaction{queued == 1 ? '' : 's'} waiting to send</p>{/if}
-    <p data-testid="acct">Account: {device?.name ?? acct?.name}</p>
-    {#if device && self}<button data-testid="btn-self-pay" onclick={() => start('charge')}>Scan your card to pay {device.name}</button>
-    {:else if device}<TxStart {device} intent="charge" onscan={() => start('charge')} onpay={() => ask('pay')} />{/if}
-    {#if asking}
-      <ManagerSignin {busy} {owner} error={unlockError} onscan={() => { intent = 'unlock'; seen = ''; screen = 'scan' }} onpassword={p => doUnlock({ password: p })} oncancel={() => { asking = false; after = '' }} />
-    {/if}
-  {:else if dashHome && dash !== undefined}<!-- no dashboard to show: no account the app can act for, or nothing kept from the server and no connection -->
-    <div class="head">
-      <h1>CGPay</h1>
-      {#if signedIn}<AcctMenu bind:open={menuOpen} name={acct?.name ?? device?.name ?? ''} photo={acct?.photo} items={homeItems} />{/if}
-    </div>
-    {#if notice}<p class="notice" data-testid="notice">{notice}</p>{/if}
-    {#if otherAcct}{@render acctWarning()}{/if}
-    {@render refusalBox()}
-    {#if queued}<p data-testid="queued">{queued} transaction{queued == 1 ? '' : 's'} waiting to send</p>{/if}
-    <p data-testid="acct">{device ? `Account: ${device.name}` : 'This account cannot use the app yet.'}</p>
-    {#if device}
-      <p class="notice" data-testid="no-dash">{UNAVAILABLE}</p>
-      <button data-testid="btn-pay" onclick={() => start('pay')}>Pay</button>
-      <button data-testid="btn-receive" onclick={() => start('charge')}>Charge</button>
-    {:else}<button data-testid="btn-finish-setup" onclick={() => liveTo('')}>Finish setting it up</button>{/if}
-    {#if last}<button class="out" data-testid="btn-undo-last" onclick={() => undoing = true}>Undo: ${money(Math.abs(+last.tx.amount))} {+last.tx.amount < 0 ? 'to' : 'from'} {last.name}</button>{/if}
-    {@render dialogs()}
   {/if}
 </main>
 {/if}
@@ -550,14 +542,13 @@
   .update button { padding: 14px; border-radius: 8px; background: #1e7a3a; color: #fff; border: 0; font: inherit; }
   :global(body) { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: #f5f7f4; color: #1a1f1c; }
   main[data-screen] { padding: max(16px, env(safe-area-inset-top)) 16px 16px; max-width: 480px; margin: 0 auto; }
+  main[data-screen='signin'] { padding: 0; min-height: 100dvh; display: flex; flex-direction: column; }
   h1 { color: #0946A6; font-size: 1.5rem; }
-  .head { display: flex; align-items: center; justify-content: space-between; }
-  main[data-screen] :global(button), .warn :global(button) { font: inherit; padding: 14px; border-radius: 8px; border: 0; background: #1e7a3a; color: #fff; }
+  main[data-screen]:not([data-screen='signin']) :global(button), .warn :global(button) { font: inherit; padding: 14px; border-radius: 8px; border: 0; background: #1e7a3a; color: #fff; }
   .demo { margin: 0 0 8px; padding: 4px; text-align: center; font-weight: 700; letter-spacing: 0.2em; background: #f5b301; color: #1a1f1c; border-radius: 6px; }
   .back { background: none; color: #0946A6; padding: 4px 0; }
   .out { background: none; color: #0946A6; }
   .notice { padding: 12px; border-radius: 8px; background: #ecf7ef; border: 1px solid #b7dfc3; }
   .err { color: #b91c1c; }
   .warn { margin-top: 16px; padding: 12px; border: 1px solid #fecaca; background: #fef2f2; border-radius: 8px; }
-  .foot { margin-top: 32px; font-size: 0.75rem; color: #5a615e; word-break: break-all; }
 </style>

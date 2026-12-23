@@ -1,4 +1,7 @@
 // QR code formats, ported from the legacy app's utils.js: <fmt><region><acct><agent><cardCode>, where the format character says how long each part is.
+import QRCode from 'qrcode'
+import type { Device } from '$lib/app-shell'
+
 const DIG36 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const REGION_LENS = '111111112222222233333333333344444444'
 const ACCT_LENS = '222233332222333322223333444444445555'
@@ -24,6 +27,9 @@ export function qrUrl(id: string, real: boolean) {
   const i = f(id), regLen = +REGION_LENS[i]
   return `HTTP://${id.substring(1, 1 + regLen)}.${real ? 'RC2.ME' : 'RC4.ME'}/${id[0]}${id.substring(1 + regLen)}`
 }
+
+/** The picture of the code an account shows to be paid: it names just the account. */
+export const receiveQr = (d: Device) => QRCode.toDataURL(qrUrl(mainId(d.accountId), d.real), { width: 310 })
 
 const norm = (qr: string) => qr.replace(/^[^/]*\/\/[^/]*\//, s => s.toUpperCase()) // a scanner may hand over the address part in lowercase; the card code after it is case-sensitive
 
