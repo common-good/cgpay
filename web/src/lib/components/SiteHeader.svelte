@@ -9,7 +9,7 @@
   import AcctMenu, { type Item } from './AcctMenu.svelte'
 
   // The header of the web app and the store app: the brand, the menu (a panel behind a button on phones) and the account picture with its menu.
-  // Without a name (signed out) it shows only the brand. open: the menu panel is open; acctOpen: the account menu is.
+  // Without a name (signed out) it shows only the brand and any links, with no menu. open: the menu panel is open; acctOpen: the account menu is.
   type Props = { name?: string, links?: NavLink[], items?: Item[], photo?: string | null, gate?: () => void, open?: boolean, acctOpen?: boolean }
   let { name = '', links = [], items = [], photo = null, gate, open = $bindable(false), acctOpen = $bindable(false) }: Props = $props()
   $effect(() => { if (open) return lockScroll() })
@@ -41,6 +41,7 @@
     <AcctMenu {name} {photo} {items} {gate} bind:open={acctOpen} />
   {:else}
     <div class="spacer"></div>
+    {#each links as l}<a class="visitor" href={l.href} data-testid={l.testid}>{l.label}</a>{/each}
   {/if}
 </nav>
 {#if open}<button type="button" class="menu-backdrop" aria-label="Close menu" onclick={() => open = false}></button>{/if}
@@ -69,6 +70,7 @@
   .nav-links a.active { color: var(--cg-on-navy); }
   .nav-links a.active::after { content: ''; position: absolute; left: var(--sp-3); right: var(--sp-3); bottom: 4px; height: 2px; border-radius: 2px; background: currentColor; }
   @media (hover: hover) { .nav-links a:hover { color: var(--cg-on-navy); background: var(--cg-navy-soft); text-decoration: none; } }
+  .visitor { color: var(--cg-on-navy); font-size: var(--fs-sm); }
   .nav-disabled { background: none; border: 0; opacity: 0.55; cursor: not-allowed; }
   .account { display: flex; align-items: center; gap: var(--sp-3); }
   .hi { font-size: var(--fs-sm); }

@@ -12,6 +12,8 @@ const urls: Record<string, string | undefined> = { [START]: import.meta.env.VITE
 /** The env the app is in now: a pointer in localStorage so it can be read at once, and also kept with the tokens (restoreEnv), since a phone can clear a WebView's storage and leave the Keychain alone. */
 export const env = (): string => { try { return localStorage.getItem('env') || START } catch { return START } }
 export const isDemo = () => env() === 'demo'
+/** Whether the env's server sends no email but shows it on the website (Show email). */
+export const keepsEmail = () => ['test', 'dev'].includes(env())
 
 /** The env a token is for: each server tags its tokens with its stage ("demo." on demo; beta's say "main."), so only demo's tell which env. */
 const envOfToken = (t: string) => t.startsWith('demo.') ? 'demo' : t.includes('.') ? START : undefined

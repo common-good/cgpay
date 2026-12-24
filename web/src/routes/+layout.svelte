@@ -8,7 +8,7 @@
   import { onMount } from 'svelte'
   import { menuPath } from '$lib/menu'
   import { inApp, appUrl } from '$lib/app-shell'
-  import { isDemoSite } from '$lib/demo'
+  import { isDemoSite, keepsEmail } from '$lib/demo'
   import { type Item } from '$lib/components/AcctMenu.svelte'
   import SiteHeader, { type NavLink } from '$lib/components/SiteHeader.svelte'
   import ManagerBanner from '$lib/components/ManagerBanner.svelte'
@@ -49,18 +49,22 @@
     return ''
   })
 
+  const showEmail = keepsEmail(phpBase) ? [{ id: 'email', label: 'Show email', href: '/show-email' }] : [] // test and dev send no email but show it
+
   // In the store app, changing account, This device and signing out belong to the app's own screens (they work offline and keep the app's token in step).
   const acctItems = $derived<Item[]>(app ? [
     { id: 'accounts', label: 'Change account', href: appUrl({ screen: 'accounts' }, env.PUBLIC_APP_URL) },
     { id: 'settings', label: 'This device', href: appUrl({ screen: 'settings' }, env.PUBLIC_APP_URL) },
     { id: 'card', label: 'Print your card', href: '/card' }, // in this page, not a new tab: the app's WebView would open that outside the app, signed out
     { id: 'feedback', label: 'Feedback', href: appUrl({ screen: 'feedback' }, env.PUBLIC_APP_URL) }, // the app sends the member on to /feedback with its log
+    ...showEmail,
     { id: 'signout', label: 'Sign out', href: appUrl({ screen: 'signout' }, env.PUBLIC_APP_URL) }
   ] : [
     ...(data.user?.register ? [] : [{ id: 'accounts', label: 'Change account', href: '/change-account' }]),
     { id: 'device', label: 'This device', href: '/device' },
     { id: 'card', label: 'Print your card', href: '/card', newTab: true },
     { id: 'feedback', label: 'Feedback', href: '/feedback' },
+    ...showEmail,
     { id: 'signout', label: 'Sign out', onclick: signOut }
   ])
 
@@ -78,6 +82,7 @@
     ...data.user.menu.map(label => ({ label, href: label === 'Dashboard' && menuHref(label) ? '/' : menuHref(label), active: label === activeLabel })),
     ...(data.user.sponsored ? [{ label: 'Grants', href: '/grants', active: activeLabel === 'Grants' }] : [])
   ] : [])
+  const visitorLinks: NavLink[] = showEmail.map(({ label, href }) => ({ label, href, testid: 'nav-email' })) // signed out there is no profile menu
 
   const built = $derived.by(() => {
     if (!appVersion.builtAt) return null
@@ -107,7 +112,7 @@
 {#if isDemoSite(phpBase)}<div class="demo-banner" data-testid="demo-banner">DEMO: no money here is real</div>{/if}
 {#if until}<ManagerBanner {until} onexit={back} />{/if}
 {#if showHeader}
-  <SiteHeader name={data.user && !isLogin ? data.user.name : ''} links={navLinks} items={acctItems} photo={phpBase ? phpBase.replace(/\/$/, '') + '/account-thumb' : null} bind:open={menuOpen} />
+  <SiteHeader name={data.user && !isLogin ? data.user.name : ''} links={data.user && !isLogin ? navLinks : visitorLinks} items={acctItems} photo={phpBase ? phpBase.replace(/\/$/, '') + '/account-thumb' : null} bind:open={menuOpen} />
 {/if}
 
 <div class="shell-main"><PhpMessages messages={data.messages ?? []} />{@render children()}</div>
