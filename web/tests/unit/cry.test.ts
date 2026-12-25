@@ -110,7 +110,7 @@ describe('cgconf', () => {
 
   it('keeps only C, H, P, S and V', () => {
     setCryConf({ ...fx.cryHows, V: ['xor pp', 'vvvvvvvv', 'vvvv'], R: ['rot scram', 'rrrr', 'rrrr'] })
-    expect(cryHow('P').hows).toEqual(['rot', 'b64'])
+    expect(cryHow('P').hows).toEqual(['scram', 'rot', 'xor', 'aes-256-ctr', 'b64'])
     expect(cryHow('V').hows).toEqual(['xor', 'pp'])
     expect(() => cryHow('R' as 'P').hows).toThrow('config.json has no db.encryption.R')
   })
@@ -131,7 +131,7 @@ describe('cgconf', () => {
     vi.resetModules()
     envState.CG_CONFIG_PATH = conf(fx.cryHows)
     const c = await import('../../src/lib/server/cgconf')
-    expect(c.cryHow('S').hows).toEqual(['xor'])
+    expect(c.cryHow('S').hows).toEqual(['rot', 'aes-256-ctr', 'scram', 'camellia-256-ofb', 'xor'])
 
     vi.resetModules()
     envState.CG_CONFIG_PATH = '/nonexistent/config.json'
