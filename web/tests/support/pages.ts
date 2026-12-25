@@ -415,7 +415,7 @@ export default {
     }
     if (app.storeApp && !path) await expect(app.page, 'on page "" (left the bundled screens)').not.toHaveURL(new RegExp(`^${escapeRegExp(BUNDLED)}`), { timeout: 15_000 })
     await expect(app.page, `on page "${path}"`).toHaveURL(here, { timeout: 15_000 })
-    await soLoaded(app, `on page "${path}"`, p => p === '/' + path)
+    await soLoaded(app, `on page "${path}"`, p => p === '/' + path.split('?')[0])
   },
 
   // A page on the PHP member site, by its path below PUBLIC_PHP_BASE_URL.
