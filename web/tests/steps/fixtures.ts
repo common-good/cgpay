@@ -1,12 +1,12 @@
 import { test as base, createBdd, defineParameterType } from 'playwright-bdd'
-import type { Page, APIResponse } from '@playwright/test'
+import type { Page, APIResponse, Response } from '@playwright/test'
 import { TestDb } from '../support/test-db'
 import { Vars, parseValue } from '../support/vars'
 import { writeCameraVideo } from '../support/camera'
 import resetCodes from '../support/reset-codes'
 
 // What the steps work with: the page, the test database, the scenario's variables, and the time the scenario started (unix seconds).
-export type App = { page: Page, testDb: TestDb, vars: Vars, now: number, reply?: Record<string, unknown>, storeApp?: boolean, offline?: boolean, mfa?: string, who?: string, acting?: string, appToken?: string, lastFetch?: APIResponse, posted?: Record<string, Record<string, unknown>> }
+export type App = { page: Page, testDb: TestDb, vars: Vars, now: number, reply?: Record<string, unknown>, storeApp?: boolean, offline?: boolean, mfa?: string, who?: string, acting?: string, appToken?: string, lastFetch?: APIResponse, posted?: Record<string, Record<string, unknown>>, failed?: string[], loads?: Promise<void>[] }
 
 type Fixtures = { testDb: TestDb, app: App }
 
@@ -36,9 +36,18 @@ export const test = base.extend<Fixtures>({
     // The store app's sign-in answers with an MFA handle when the member must give the emailed passcode; the test endpoint can read the passcode from it.
     page.on('request', r => { const op = r.method() === 'POST' && new URL(r.url()).pathname.match(/^\/api\/(.+)$/)?.[1]; if (op) (app.posted ??= {})[op] = r.postDataJSON() ?? {} })
     page.on('response', async res => { if (/\/api\/(app\/(signin|card)|login)$/.test(res.url())) app.mfa = (await res.json().catch(() => null))?.mfa ?? app.mfa })
+    // Pages that failed on the server, by path, for "on page": a page with a 5xx status, or page data from a load that threw (SvelteKit answers that with status 200).
+    page.on('response', res => { app.loads = [...(app.loads ?? []), failedLoad(page, res).catch(() => null).then(p => { if (p) (app.failed ??= []).push(p) })] })
     await use(app)
   }
 })
+
+async function failedLoad(page: Page, res: Response) {
+  const u = new URL(res.url()), data = u.pathname.endsWith('/__data.json')
+  if (!data && (res.request().resourceType() !== 'document' || res.frame() !== page.mainFrame())) return null
+  const bad = res.status() >= 500 || (data && (await res.text().catch(() => '')).includes('"type":"error"'))
+  return bad ? (data ? u.pathname.slice(0, -'/__data.json'.length) || '/' : u.pathname) : null
+}
 
 export const { Given, When, Then } = createBdd(test)
 

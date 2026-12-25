@@ -41,6 +41,14 @@ async function setField(app: App, id: string, value: unknown) {
 /** Tap the amount pad's keys: digits, c (clear) and b (backspace). */
 async function tapPad(app: App, keys: string) { for (const k of keys) await app.page.getByTestId('pad-' + k).click() }
 
+// The page here did not fail on the server (see failed in fixtures.ts). Each check starts afresh.
+async function soLoaded(app: App, at: string, here: (path: string) => boolean) {
+  await Promise.all(app.loads ?? [])
+  const failed = (app.failed ?? []).filter(here)
+  app.failed = app.loads = []
+  expect(failed, `${at}: the page failed on the server`).toEqual([])
+}
+
 async function checkSignedIn(app: App, who: string) {
   if (who === 'nobody') return await expect(hi(app), `signed in as "nobody"`).toHaveCount(0)
   await expect(hi(app), `signed in as "${who}"`).toHaveText(`Hi, ${isNickname(who) ? acct(who).fullName : who}`, { timeout: 15_000 }) // a full name for an account made in the scenario
@@ -152,8 +160,10 @@ export default {
 
   // Wait until it is enabled first: Playwright's own wait on a disabled button sometimes loses the click, the mouse events never
   // reaching the page (the signup button, enabled when the captcha's token arrives: 6 clicks lost in 20, none in 40 this way).
+  // An item of the PHP site's header menus opens its menu first (as when hovering), and is clicked in the menu that opens.
   async click(app: App, id: string) {
-    const el = app.page.getByTestId(id)
+    const all = app.page.getByTestId(id), el = all.filter({ visible: true }), menu = app.page.locator('.popmenu').filter({ has: all })
+    if (await menu.count() && !await el.count()) await menu.first().locator('xpath=following-sibling::a').hover()
     await expect(el, `click "${id}"`).toBeEnabled({ timeout: 15_000 })
     await el.click()
   },
@@ -405,11 +415,13 @@ export default {
     }
     if (app.storeApp && !path) await expect(app.page, 'on page "" (left the bundled screens)').not.toHaveURL(new RegExp(`^${escapeRegExp(BUNDLED)}`), { timeout: 15_000 })
     await expect(app.page, `on page "${path}"`).toHaveURL(here, { timeout: 15_000 })
+    await soLoaded(app, `on page "${path}"`, p => p === '/' + path)
   },
 
   // A page on the PHP member site, by its path below PUBLIC_PHP_BASE_URL.
   async soOnPhpPage(app: App, path: string) {
     await expect(app.page, `on PHP page "${path}"`).toHaveURL(new RegExp(`/cgmembers/${escapeRegExp(path)}$`), { timeout: 15_000 })
+    await soLoaded(app, `on PHP page "${path}"`, p => p.endsWith(`/cgmembers/${path}`))
   },
 
   /** The Pay and Charge buttons lead to the legacy app ("legacy app"), node's Pay and Charge form ("form") or the store app's bundled screens ("bundled screens"). */
