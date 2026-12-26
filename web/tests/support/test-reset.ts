@@ -3,6 +3,7 @@ import { uidOf } from './accounts'
 import { R_REGION_MAX, uidRegion } from '../../src/lib/server/acct-ids'
 import { accountRows } from './test-accounts'
 import { phpDb } from './raw-db'
+import { unserialize } from '../../src/lib/server/phpser'
 export { cgConfigPath } from './raw-db'
 
 // The "initialize" test op done from node: puts the standard test accounts back to their starting state before every scenario,
@@ -12,6 +13,7 @@ type Rows = Record<string, unknown>[]
 export type Q = (sql: string, args?: unknown[]) => Promise<Rows & mysql.ResultSetHeader>
 const IN = `BETWEEN ${uidOf('Abe')} AND ${uidOf('Ida')}`
 const DEMO_CTTY = -2 // the community the test accounts belong to (defs.inc)
+const B_UP = 1 // a community's flag bit: running (defs.inc)
 const OURS = `uid ${IN} OR uid=${DEMO_CTTY}`
 export const OWN: Record<string, string> = { users: OURS, u_photo: OURS, u_company: OURS, admins: OURS, u_relations: `main ${IN} OR other ${IN}` }
 const MORE = 'r_boxes sessions r_ips grants reset_codes app_tokens app_codes tx_disputes app_migrations device_trust signin_codes tin_checks tin_log'.split(' ') // all keyed by uid
@@ -22,6 +24,8 @@ const query = (c: mysql.Pool | mysql.PoolConnection): Q => async (sql, args = []
 
 /** Queries as PHP's DB user. */
 export const phpQ = () => query(phpDb())
+
+export const cgUid = async (q: Q) => { const [r] = await q("SELECT value FROM variable WHERE name = 'cgf_uid'"); return r ? String(unserialize(String(r.value))) : '0' } // PHP's CGID
 
 /**
  * Reset the test accounts. One transaction, so a request left over from the last scenario cannot slip a row in between the deletes and the inserts;
@@ -46,7 +50,7 @@ export async function reset() {
 
 /**
  * What resetTestAccts() does once it has its copy: delete the test accounts' transactions (soft first, as db\del does, then for good),
- * invoices (soft), txs2 rows (kept in x_txs2), every row of theirs in OWN and MORE and the changes logged for them, then put the copy back and turn demo off.
+ * invoices (soft), txs2 rows (kept in x_txs2), every row of theirs in OWN and MORE and the changes logged for them, forget the staff alerts sent, then put the copy back, keep Common Good's community running and turn demo off.
  */
 async function resetIn(q: Q, rows: Record<string, Rows>) {
   const now = Math.floor(Date.now() / 1000)
@@ -63,7 +67,8 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
   await q(`DELETE FROM r_honors WHERE uid ${IN}`)
   await q(`DELETE FROM r_user_industries WHERE uid ${IN}`)
   await q(`DELETE FROM r_invites WHERE inviter ${IN}`)
-  await q(`DELETE FROM flood WHERE event LIKE 'failed_login_attempt_%'`) // the test database only: failed sign-ins (by address, and by account from an address) would otherwise pile up across scenarios
+  await q(`DELETE FROM flood WHERE event LIKE 'failed_login_attempt_%' OR event = 'cgpay_tell'`) // the test database only: failed sign-ins (by address, and by account from an address) and node's notices to the staff (5 an hour) would otherwise pile up across scenarios
+  await q('DELETE FROM staff_alerts') // the test database only: PHP emails a staff alert only once in 2 days, so a scenario run again would find no email
 
   for (const [t, ts] of Object.entries(rows)) for (const { ...row } of ts) {
     if (t === 'admins') delete row.id // a counter only, and a row outside the test accounts may hold it by now
@@ -73,6 +78,8 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
   // cgmembers-frame's feature tests leave accounts of their own (NEWZZB, ...) with the same addresses (b@example.com), and the contact page refuses an address another account has
   const region = -uidRegion(uidOf('Abe')), emails = rows.users.map(r => r.email).filter(Boolean)
   await q(`UPDATE users SET email = NULL WHERE email IN (?) AND uid BETWEEN ? AND ? AND NOT (uid ${IN})`, [emails, region, region + R_REGION_MAX - 1])
+  // PHP's setupBasicAccounts() (when it remakes a test DB outside its own test reset) leaves Common Good's community not running, and PHP then refuses every payment and invoice to Common Good
+  await q(`UPDATE users c JOIN users g ON g.community = c.uid SET c.flags = c.flags | ${1 << B_UP} WHERE g.uid = ?`, [await cgUid(q)])
   await setVar(q, 'testDemo', 0)
 }
 
