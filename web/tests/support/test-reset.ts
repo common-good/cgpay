@@ -3,6 +3,7 @@ import { uidOf } from './accounts'
 import { R_REGION_MAX, uidRegion } from '../../src/lib/server/acct-ids'
 import { accountRows } from './test-accounts'
 import { phpDb } from './raw-db'
+import { unserialize } from '../../src/lib/server/phpser'
 export { cgConfigPath } from './raw-db'
 
 // The "initialize" test op done from node: puts the standard test accounts back to their starting state before every scenario,
@@ -12,6 +13,7 @@ type Rows = Record<string, unknown>[]
 export type Q = (sql: string, args?: unknown[]) => Promise<Rows & mysql.ResultSetHeader>
 const IN = `BETWEEN ${uidOf('Abe')} AND ${uidOf('Ida')}`
 const DEMO_CTTY = -2 // the community the test accounts belong to (defs.inc)
+const B_UP = 1 // a community's flag bit: running (defs.inc)
 const OURS = `uid ${IN} OR uid=${DEMO_CTTY}`
 export const OWN: Record<string, string> = { users: OURS, u_photo: OURS, u_company: OURS, admins: OURS, u_relations: `main ${IN} OR other ${IN}` }
 const MORE = 'r_boxes sessions r_ips grants reset_codes app_tokens app_codes tx_disputes app_migrations device_trust signin_codes tin_checks tin_log'.split(' ') // all keyed by uid
@@ -22,6 +24,9 @@ const query = (c: mysql.Pool | mysql.PoolConnection): Q => async (sql, args = []
 
 /** Queries as PHP's DB user. */
 export const phpQ = () => query(phpDb())
+
+/** PHP's CGID: Common Good's own account. */
+export const cgUid = async (q: Q) => { const [r] = await q("SELECT value FROM variable WHERE name = 'cgf_uid'"); return r ? String(unserialize(String(r.value))) : '0' }
 
 /**
  * Reset the test accounts. One transaction, so a request left over from the last scenario cannot slip a row in between the deletes and the inserts;
@@ -73,6 +78,8 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
   // cgmembers-frame's feature tests leave accounts of their own (NEWZZB, ...) with the same addresses (b@example.com), and the contact page refuses an address another account has
   const region = -uidRegion(uidOf('Abe')), emails = rows.users.map(r => r.email).filter(Boolean)
   await q(`UPDATE users SET email = NULL WHERE email IN (?) AND uid BETWEEN ? AND ? AND NOT (uid ${IN})`, [emails, region, region + R_REGION_MAX - 1])
+  // PHP's setupBasicAccounts() (when it remakes a test DB outside its own test reset) leaves Common Good's community not running, and PHP then refuses every payment and invoice to Common Good
+  await q(`UPDATE users c JOIN users g ON g.community = c.uid SET c.flags = c.flags | ${1 << B_UP} WHERE g.uid = ?`, [await cgUid(q)])
   await setVar(q, 'testDemo', 0)
 }
 
