@@ -50,7 +50,7 @@ export async function reset() {
 
 /**
  * What resetTestAccts() does once it has its copy: delete the test accounts' transactions (soft first, as db\del does, then for good),
- * invoices (soft), txs2 rows (kept in x_txs2), every row of theirs in OWN and MORE and the changes logged for them, then put the copy back, keep Common Good's community running and turn demo off.
+ * invoices (soft), txs2 rows (kept in x_txs2), every row of theirs in OWN and MORE and the changes logged for them, forget the staff alerts sent, then put the copy back, keep Common Good's community running and turn demo off.
  */
 async function resetIn(q: Q, rows: Record<string, Rows>) {
   const now = Math.floor(Date.now() / 1000)
@@ -67,7 +67,8 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
   await q(`DELETE FROM r_honors WHERE uid ${IN}`)
   await q(`DELETE FROM r_user_industries WHERE uid ${IN}`)
   await q(`DELETE FROM r_invites WHERE inviter ${IN}`)
-  await q(`DELETE FROM flood WHERE event LIKE 'failed_login_attempt_%'`) // the test database only: failed sign-ins (by address, and by account from an address) would otherwise pile up across scenarios
+  await q(`DELETE FROM flood WHERE event LIKE 'failed_login_attempt_%' OR event = 'cgpay_tell'`) // the test database only: failed sign-ins (by address, and by account from an address) and node's notices to the staff (5 an hour) would otherwise pile up across scenarios
+  await q('DELETE FROM staff_alerts') // the test database only: PHP emails a staff alert only once in 2 days, so a scenario run again would find no email
 
   for (const [t, ts] of Object.entries(rows)) for (const { ...row } of ts) {
     if (t === 'admins') delete row.id // a counter only, and a row outside the test accounts may hold it by now
