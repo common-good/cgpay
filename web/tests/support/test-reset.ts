@@ -25,8 +25,7 @@ const query = (c: mysql.Pool | mysql.PoolConnection): Q => async (sql, args = []
 /** Queries as PHP's DB user. */
 export const phpQ = () => query(phpDb())
 
-/** PHP's CGID: Common Good's own account. */
-export const cgUid = async (q: Q) => { const [r] = await q("SELECT value FROM variable WHERE name = 'cgf_uid'"); return r ? String(unserialize(String(r.value))) : '0' }
+export const cgUid = async (q: Q) => { const [r] = await q("SELECT value FROM variable WHERE name = 'cgf_uid'"); return r ? String(unserialize(String(r.value))) : '0' } // PHP's CGID
 
 /**
  * Reset the test accounts. One transaction, so a request left over from the last scenario cannot slip a row in between the deletes and the inserts;
@@ -51,7 +50,7 @@ export async function reset() {
 
 /**
  * What resetTestAccts() does once it has its copy: delete the test accounts' transactions (soft first, as db\del does, then for good),
- * invoices (soft), txs2 rows (kept in x_txs2), every row of theirs in OWN and MORE and the changes logged for them, then put the copy back and turn demo off.
+ * invoices (soft), txs2 rows (kept in x_txs2), every row of theirs in OWN and MORE and the changes logged for them, then put the copy back, keep Common Good's community running and turn demo off.
  */
 async function resetIn(q: Q, rows: Record<string, Rows>) {
   const now = Math.floor(Date.now() / 1000)
