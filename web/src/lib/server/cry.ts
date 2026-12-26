@@ -36,6 +36,16 @@ function rot(s: Buffer, n: number) {
   return Buffer.from(s.map((c, i) => (c << bits) + (s[(i + 1) % s.length] >> (8 - bits))))
 }
 
+// PHP strScramble: swap each byte with one at a key-chosen place; unscrambling makes the same swaps in reverse order.
+function scram(s: Buffer, key: Buffer, un: boolean) {
+  s = Buffer.from(s)
+  for (let i0 = 0; i0 < s.length; i0++) {
+    const i = un ? s.length - i0 - 1 : i0, j = key[i % key.length] % s.length, c = s[i]
+    s[i] = s[j]; s[j] = c
+  }
+  return s
+}
+
 // Any openssl cipher named in the config (u\crypt): key cut to 32 bytes and IV to the cipher's IV length,
 // both zero-padded as openssl pads them for PHP. PHP returns standard base64 (with padding).
 function aes(s: Buffer, how: string, key: Buffer, iv: Buffer, de: boolean) {
@@ -60,11 +70,13 @@ function pp(s: Buffer, pw: Buffer) {
   return publicEncrypt({ key, padding: constants.RSA_PKCS1_PADDING }, Buffer.concat([s, randomBytes(PP_TRASH_LEN)]))
 }
 
-function run(t: CryType, s: Buffer, de: boolean) {
-  const { hows, pw, iv } = cryHow(t)
+// Apply the config's steps for type t (or the given ones: tests undo V's steps before pp with this).
+export function run(t: CryType, s: Buffer, de: boolean, hows = cryHow(t).hows) {
+  const { pw, iv } = cryHow(t)
   for (const how of de ? [...hows].reverse() : hows) {
     if (how === 'xor') s = xor(s, Buffer.concat([pw, iv]))
     else if (how === 'rot') s = rot(s, pw.readUInt32BE(0) * (de ? -1 : 1))
+    else if (how === 'scram') s = scram(s, Buffer.concat([pw, iv]), de)
     else if (how === 'pp' && t === 'V' && !de) s = pp(s, pw)
     else if (how === 'b64') s = de ? Buffer.from(s.toString('latin1'), 'base64url') : Buffer.from(s.toString('base64url'), 'latin1')
     else s = aes(s, how, pw, iv, de)

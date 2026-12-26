@@ -16,14 +16,15 @@ define('PHONE_PUNC', $m[1]); // defs.inc cannot load without the site's config
 use CG\Util as u;
 
 $key = fn($t, $what, $len) => u\b64encode(substr(hash('sha512', "cgpay TEST key, not secret: $t $what", TRUE), 0, $len));
-$steps = ['C' => 'xor b64', 'H' => 'aes-256-ctr', 'P' => 'rot b64', 'S' => 'xor'];
+// Every kind of step, scram in several places: a site's config may use any of them in any order.
+$steps = ['C' => 'scram xor b64', 'H' => 'xor scram aes-256-ctr', 'P' => 'scram rot xor aes-256-ctr b64', 'S' => 'rot aes-256-ctr scram camellia-256-ofb xor'];
 foreach ($steps as $t => $how) $cryHows[$t] = [$how, $key($t, 'pw', 36), $key($t, 'iv', 18)];
 
 // V: a throwaway RSA key pair made fresh each run. Its private key goes into the fixture so the test can check node's output.
 $pk = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
 openssl_pkey_export($pk, $vPriv);
 $vPub = u\unfmtKey(openssl_pkey_get_details($pk)['key']);
-$cryHows['V'] = ['xor pp', u\b64encode($vPub), $key('V', 'iv', 18)];
+$cryHows['V'] = ['xor scram rot pp', u\b64encode($vPub), $key('V', 'iv', 18)];
 
 $all = implode('', array_map('chr', range(0, 255)));
 $ins = ['a', 'ab', 'abc', 'hello world', 'abe.one@example.com', '+14135550001', '12345', "Jos\u{e9} caf\u{e9} \u{2713}",
