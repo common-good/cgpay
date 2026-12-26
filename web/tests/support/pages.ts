@@ -263,8 +263,15 @@ export default {
       const ua = navigator.userAgent + ' CGPayApp'
       Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => ua })
     })
-    if (path.includes('#')) await app.page.goto('about:blank') // from one app screen to another only the # changes, which would not reload the app
-    await app.page.goto(BUNDLED + path)
+    const go = async (url: string) => { // a navigation the last step started (such as the dashboard after a transaction) may still be on its way
+      try { await app.page.goto(url) } catch (er) {
+        if (!/interrupted by another navigation/.test(String(er))) throw er
+        await app.page.waitForLoadState()
+        await app.page.goto(url)
+      }
+    }
+    if (path.includes('#')) await go('about:blank') // from one app screen to another only the # changes, which would not reload the app
+    await go(BUNDLED + path)
     app.storeApp = true
   },
 

@@ -3,7 +3,7 @@ import { uidRegion, mainQid, R_REGION_MAX } from '../../src/lib/server/acct-ids'
 import { BITS, RISKS, STEPS, REL_FLAGS, DATA_FLDS, SECURE_FLDS, VSECURE_FLDS, stepNum } from '../../src/lib/cg-defs'
 import { cry, decry, CRYPT_FLAG } from '../../src/lib/server/cry'
 import { serialize, unserialize, type PhpVal } from '../../src/lib/server/phpser'
-import { setVar, phpTx, firstUnused, type Q } from './test-reset'
+import { setVar, phpTx, firstUnused, cgUid, type Q } from './test-reset'
 import { updateAcct } from '../../src/lib/server/acct-data'
 import { hashPassword } from '../../src/lib/server/password'
 
@@ -40,7 +40,6 @@ const map = (rs: Rows, f: (r: Record<string, unknown>) => Record<string, unknown
 const inRange = (...uids: unknown[]) => uids.every(u => Number(u) >= -uidRegion(MIN) && Number(u) <= MAX)
 
 const CG_FLDS = ['payer', 'payee', 'from', 'to'] // where the reader says "CG" for Common Good's account
-const cgUid = async (q: Q) => { const [r] = await q("SELECT value FROM variable WHERE name = 'cgf_uid'"); return r ? String(unserialize(String(r.value))) : '0' } // PHP's CGID
 
 /**
  * The test accounts' records in a table, as PHP's "rows" op gives them (txs calls actorId actorUid), plus relations with their permission
