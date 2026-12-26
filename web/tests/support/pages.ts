@@ -41,11 +41,12 @@ async function setField(app: App, id: string, value: unknown) {
 /** Tap the amount pad's keys: digits, c (clear) and b (backspace). */
 async function tapPad(app: App, keys: string) { for (const k of keys) await app.page.getByTestId('pad-' + k).click() }
 
-// The page here did not fail on the server (see failed in fixtures.ts). Each check starts afresh.
+// The page here did not fail on the server (see fixtures.ts). Playwright may report a page's reply after the address change,
+// so wait for one for this page, but not long: a page reached without a server load has none. Each check starts afresh.
 async function soLoaded(app: App, at: string, here: (path: string) => boolean) {
-  await Promise.all(app.loads ?? [])
+  await expect.poll(() => (app.seen ?? []).some(here), { timeout: 1000 }).toBe(true).catch(() => {})
   const failed = (app.failed ?? []).filter(here)
-  app.failed = app.loads = []
+  app.failed = app.seen = []
   expect(failed, `${at}: the page failed on the server`).toEqual([])
 }
 

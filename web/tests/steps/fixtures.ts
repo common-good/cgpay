@@ -6,7 +6,7 @@ import { writeCameraVideo } from '../support/camera'
 import resetCodes from '../support/reset-codes'
 
 // What the steps work with: the page, the test database, the scenario's variables, and the time the scenario started (unix seconds).
-export type App = { page: Page, testDb: TestDb, vars: Vars, now: number, reply?: Record<string, unknown>, storeApp?: boolean, offline?: boolean, mfa?: string, who?: string, acting?: string, appToken?: string, lastFetch?: APIResponse, posted?: Record<string, Record<string, unknown>>, failed?: string[], loads?: Promise<void>[] }
+export type App = { page: Page, testDb: TestDb, vars: Vars, now: number, reply?: Record<string, unknown>, storeApp?: boolean, offline?: boolean, mfa?: string, who?: string, acting?: string, appToken?: string, lastFetch?: APIResponse, posted?: Record<string, Record<string, unknown>>, failed?: string[], seen?: string[] }
 
 type Fixtures = { testDb: TestDb, app: App }
 
@@ -36,20 +36,30 @@ export const test = base.extend<Fixtures>({
     // The store app's sign-in answers with an MFA handle when the member must give the emailed passcode; the test endpoint can read the passcode from it.
     page.on('request', r => { const op = r.method() === 'POST' && new URL(r.url()).pathname.match(/^\/api\/(.+)$/)?.[1]; if (op) (app.posted ??= {})[op] = r.postDataJSON() ?? {} })
     page.on('response', async res => { if (/\/api\/(app\/(signin|card)|login)$/.test(res.url())) app.mfa = (await res.json().catch(() => null))?.mfa ?? app.mfa })
-    // Pages that failed on the server, by path, for "on page"
-    page.on('response', res => { app.loads = [...(app.loads ?? []), failedLoad(page, res).catch(() => null).then(p => { if (p) (app.failed ??= []).push(p) })] })
+    // Each page and page data reply, by path, and those that failed on the server, for "on page". Page data is read here, before
+    // the page gets it, because a reply's body is not always still readable from a response event.
+    const saw = (path: string, bad: boolean) => { (app.seen ??= []).push(path); if (bad) (app.failed ??= []).push(path) }
+    page.on('response', res => { if (isPage(page, res)) saw(new URL(res.url()).pathname, res.status() >= 500) })
+    await page.route('**/__data.json*', async route => {
+      const res = await route.fetch(), body = await res.text(), { 'content-length': _, 'content-encoding': __, ...headers } = res.headers()
+      saw(new URL(route.request().url()).pathname.slice(0, -'/__data.json'.length) || '/', res.status() >= 500 || dataFailed(body))
+      await route.fulfill({ response: res, body, headers })
+    })
     await use(app)
   }
 })
 
-// The path of a page that failed on the server (null if it did not): a page with a 5xx status, or page data from a load
-// that threw (SvelteKit answers that with status 200; a streamed reply's first line holds the nodes; a thrown error has no status).
-async function failedLoad(page: Page, res: Response) {
-  const u = new URL(res.url()), data = u.pathname.endsWith('/__data.json'), path = data ? u.pathname.slice(0, -'/__data.json'.length) || '/' : u.pathname
-  if (!data && (res.request().resourceType() !== 'document' || res.frame() !== page.mainFrame())) return null
-  if (res.status() >= 500) return path
-  const nodes: ({ type?: string, status?: number } | null)[] = data ? JSON.parse((await res.text()).split('\n')[0]).nodes ?? [] : []
-  return nodes.some(n => n?.type === 'error' && !(Number(n.status) < 500)) ? path : null
+function isPage(page: Page, res: Response) {
+  try { return res.request().resourceType() === 'document' && res.frame() === page.mainFrame() } catch { return false }
+}
+
+// Page data from a load that threw: SvelteKit answers that with status 200 and an error node (in the first line of a streamed
+// reply; a thrown error has no status).
+function dataFailed(body: string) {
+  try {
+    const nodes: ({ type?: string, status?: number } | null)[] = JSON.parse(body.split('\n')[0]).nodes ?? []
+    return nodes.some(n => n?.type === 'error' && !(Number(n.status) < 500))
+  } catch { return false }
 }
 
 export const { Given, When, Then } = createBdd(test)
