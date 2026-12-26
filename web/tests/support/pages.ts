@@ -46,7 +46,7 @@ async function tapPad(app: App, keys: string) { for (const k of keys) await app.
 async function soLoaded(app: App, at: string, here: (path: string) => boolean) {
   await expect.poll(() => (app.seen ?? []).some(here), { timeout: 1000 }).toBe(true).catch(() => {})
   const failed = (app.failed ?? []).filter(here)
-  app.failed = app.seen = []
+  app.failed = []; app.seen = []
   expect(failed, `${at}: the page failed on the server`).toEqual([])
 }
 
