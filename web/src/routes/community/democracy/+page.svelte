@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { fmtDay, plain } from '$lib/democracy'
+  import { EVENT_TYPES, fmtDay, plain } from '$lib/democracy'
   import { phpUrl } from '$lib/utils'
   import type { CtEvent } from '$lib/server/democracy'
 
   let { data } = $props()
-  const TYPES = { I: 'In person', V: 'Vote', G: 'Grading', P: 'Call for proposals' }
   // Votes have their results here; grading results are still a PHP page; the other kinds have none.
   const results = (e: CtEvent) => e.type === 'V' ? `/community/democracy/results/${e.id}` : e.type === 'G' ? phpUrl(`community/events/do=results&eid=${e.id}`) : ''
-  const edit = (args: string) => phpUrl(`community/events/event/do=${args}`)
+  const edit = (id: number | string) => `/community/democracy/event/${id}`
 </script>
 
 <svelte:head><title>Community Democracy - Common Good</title></svelte:head>
@@ -18,9 +17,9 @@
       <li class="event">
         <div class="row-text">
           <span class="row-title" data-testid="{id}-{i + 1}">{e.event}</span>
-          <span class="row-sub">{TYPES[e.type] ?? 'Event'}, {fmtDay(e.start)} to {fmtDay(e.end)}</span>
+          <span class="row-sub">{EVENT_TYPES[e.type] ?? 'Event'}, {fmtDay(e.start)} to {fmtDay(e.end)}</span>
         </div>
-        {#if data.voter && data.admin}<a class="link" href={edit(`edit&eid=${e.id}`)} data-testid="btn-edit-{id}-{i + 1}">Edit</a>{/if}
+        {#if data.voter && data.admin}<a class="link" href={edit(e.id)} data-testid="btn-edit-{id}-{i + 1}">Edit</a>{/if}
         {#if id === 'past' && results(e)}<a class="link" href={results(e)} data-testid="btn-results-{i + 1}">Results</a>{/if}
       </li>
     {/each}
@@ -42,7 +41,7 @@
       <section class="card pad stack" data-testid="current">
         <div class="row-text">
           <h2 data-testid="current-event">{e.event}</h2>
-          <p class="muted">{TYPES[e.type] ?? 'Event'}, {open ? 'open now' : `from ${fmtDay(e.start)}`} to {fmtDay(e.end)}</p>
+          <p class="muted">{EVENT_TYPES[e.type] ?? 'Event'}, {open ? 'open now' : `from ${fmtDay(e.start)}`} to {fmtDay(e.end)}</p>
         </div>
         {#if e.details}<p class="details" data-testid="current-details">{plain(e.details)}</p>{/if}
         {#if open && (e.type === 'V' || e.type === 'G')}
@@ -52,7 +51,7 @@
             <a class="btn btn-primary" href={phpUrl('community/events/vote=1')} data-testid="btn-vote">{e.type === 'V' ? 'Vote' : 'Grade the proposals'}</a>
           {/if}
         {/if}
-        {#if data.admin}<a class="link" href={edit(`edit&eid=${e.id}`)} data-testid="btn-edit-current">Edit</a>{/if}
+        {#if data.admin}<a class="link" href={edit(e.id)} data-testid="btn-edit-current">Edit</a>{/if}
       </section>
     {:else}
       <p data-testid="no-current">There are no upcoming events scheduled in your community at this time.</p>
@@ -66,7 +65,7 @@
     <h2>Past events</h2>
     {#if data.past.length}{@render rows(data.past, 'past')}
     {:else}<p data-testid="no-past">There have not yet been any events in your community.</p>{/if}
-    {#if data.admin}<a class="btn btn-secondary" href={edit('add')} data-testid="btn-add-event">Add an event</a>{/if}
+    {#if data.admin}<a class="btn btn-secondary" href="/community/democracy/event" data-testid="btn-add-event">Add an event</a>{/if}
   {/if}
 </main>
 

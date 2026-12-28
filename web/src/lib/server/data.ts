@@ -73,6 +73,22 @@ export const ALLOWLIST: Record<string, { ops: Op[]; columns: string[]; keys?: st
   r_proxies: {
     ops: ['insert', 'update'],
     columns: ['person', 'proxy', 'priority']
+  },
+  // Same review. Democratic events, their questions and the options (event-edit.ts). PHP's code only reads these now, except a question's result.
+  r_events: {
+    ops: ['insert', 'update'],
+    columns: ['ctty', 'type', 'event', 'details', 'start', 'end'],
+    keys: ['id']
+  },
+  r_questions: {
+    ops: ['insert', 'update', 'remove'],
+    columns: ['event', 'type', 'text', 'detail', 'linkDiscussion', 'budget', 'optOrder', 'created'],
+    keys: ['id']
+  },
+  r_options: {
+    ops: ['insert', 'update', 'remove'],
+    columns: ['question', 'text', 'detail', 'displayOrder', 'minimum', 'maximum', 'mandatory', 'modified', 'created'],
+    keys: ['id']
   }
 }
 

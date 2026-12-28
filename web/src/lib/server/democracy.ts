@@ -12,7 +12,7 @@ const UID_SUPER = 1 // defs.inc: has every admin permission
 export type EventType = 'I' | 'V' | 'G' | 'P' // in person, vote, grade proposals, request for proposals
 export type CtEvent = { id: number, type: EventType, event: string, details: string, start: number, end: number }
 
-const toEvent = (r: RowDataPacket): CtEvent => ({ id: Number(r.id), type: r.type, event: r.event ?? '', details: r.details ?? '', start: Number(r.start), end: Number(r.end) })
+export const toEvent = (r: RowDataPacket): CtEvent => ({ id: Number(r.id), type: r.type, event: r.event ?? '', details: r.details ?? '', start: Number(r.start), end: Number(r.end) })
 const now = () => Math.floor(Date.now() / 1000)
 
 /** PHP's $mya->vote: the account is ok and every step of the "vote" task is done. */
@@ -24,7 +24,7 @@ export async function cttyOf(uid: number) {
 }
 
 /** The agent holds this admin permission, while acting for an admin account (PHP's adminCan). */
-async function adminCan(a: Acct, agent: number, k: string) {
+export async function adminCan(a: Acct, agent: number, k: string) {
   if (!hasBit(a.flags, 'admin')) return false
   if (agent === UID_SUPER) return true
   const [[r]] = await pool.query<RowDataPacket[]>('SELECT CAST(can AS CHAR) can FROM admins WHERE uid = ?', [agent])

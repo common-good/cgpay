@@ -26,7 +26,8 @@ const WHERES: Record<string, string> = {
   u_company: `uid ${OURS} ORDER BY uid`, u_relations: `(main ${OURS} OR other ${OURS}) ORDER BY reid`, u_photo: `uid ${OURS} ORDER BY uid`,
   tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`,
   signin_codes: `uid ${IN} ORDER BY id`, device_trust: `uid ${IN} ORDER BY id`, tin_checks: `uid ${IN} ORDER BY uid`, r_invites: `inviter ${IN} ORDER BY id`, r_user_industries: `uid ${IN} ORDER BY uid, iid`,
-  r_proxies: `person ${IN} ORDER BY person, priority`
+  r_proxies: `person ${IN} ORDER BY person, priority`,
+  r_events: `id >= ${EVENT_IDS[0]} ORDER BY id`, r_questions: `event >= ${EVENT_IDS[0]} ORDER BY id`, r_options: `question IN (SELECT id FROM r_questions WHERE event >= ${EVENT_IDS[0]}) ORDER BY question, displayOrder, id`
 }
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
   txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,backing,backingDate,backingNext,crumbs,signed,signedBy,jid,city,state,zip,latitude,longitude,risks,email,phone,secure,vsecure', // decrypted below
@@ -101,11 +102,14 @@ export function passcode(handle: string): string {
   return JSON.parse(decry('P', CRYPT_FLAG + handle)).nonce
 }
 
-/** Democratic events (default: a vote in the test accounts' community) and their questions. Give an event an id in EVENT_IDS, so the reset can remove it. */
-export async function insertEvents(q: Q, table: 'r_events' | 'r_questions', rs: Rows) {
+const EVENT_KEYS = { r_events: 'id', r_questions: 'event', r_options: 'question', r_ballots: 'question' }
+export type EventTable = keyof typeof EVENT_KEYS
+
+/** Democratic events (default: a vote in the test accounts' community), their questions, options and ballots. Give an event, and a question with options or ballots, an id in EVENT_IDS, so the reset can remove them. */
+export async function insertEvents(q: Q, table: EventTable, rs: Rows) {
   for (const r of rs) {
-    const eid = Number(table === 'r_events' ? r.id : r.event)
-    if (!(eid >= EVENT_IDS[0] && eid <= EVENT_IDS[1])) throw new Error(`test op insert ${table}: give the event an id from ${EVENT_IDS.join(' to ')}`)
+    const id = Number(r[EVENT_KEYS[table]])
+    if (!(id >= EVENT_IDS[0] && id <= EVENT_IDS[1])) throw new Error(`test op insert ${table}: ${EVENT_KEYS[table]} has to be from ${EVENT_IDS.join(' to ')}`)
     await q(`INSERT INTO ${table} SET ?`, [table === 'r_events' ? { ctty: DEMO_CTTY, type: 'V', ...r } : r])
   }
 }
