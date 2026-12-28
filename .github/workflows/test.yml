@@ -57,6 +57,7 @@ jobs:
       DB_PASSWORD: 'ci'
       DB_NAME: 'ci'
       PHP_SSO_SECRET: 'ci-dummy-secret'
+      VOTE_SECRET: 'ci-dummy-vote-secret'
       PHP_SSO_COOKIE_NAME: 'SESSci'
       PUBLIC_PHP_BASE_URL: 'http://localhost/cg/cgmembers'
       PUBLIC_TURNSTILE_SITEKEY: '1x00000000000000000000AA'

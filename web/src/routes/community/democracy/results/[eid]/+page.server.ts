@@ -1,7 +1,7 @@
 import { error, redirect } from '@sveltejs/kit'
 import type { PageServerLoad } from './$types'
 import { getAcct } from '$lib/server/acct-data'
-import { resultsView } from '$lib/server/democracy'
+import { resultsView } from '$lib/server/vote-count'
 
 export const load: PageServerLoad = async ({ parent, params }) => {
   const { user } = await parent()

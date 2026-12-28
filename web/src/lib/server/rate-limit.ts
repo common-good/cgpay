@@ -34,7 +34,8 @@ export function sweep(now: number = Date.now()) {
 
 export const bucketCount = () => buckets.size
 
-export function rateLimit(key: string, now: number = Date.now()): RateLimitResult {
+/** max: attempts allowed per window, for things people rightly do more often than sign in. */
+export function rateLimit(key: string, now: number = Date.now(), max = MAX_HITS): RateLimitResult {
   let b = buckets.get(key)
   if (!b) {
     if (buckets.size >= MAX_BUCKETS) sweep(now)
@@ -50,7 +51,7 @@ export function rateLimit(key: string, now: number = Date.now()): RateLimitResul
   b.hits = b.hits.filter(t => t > now - WINDOW_MS)
   b.hits.push(now)
 
-  if (b.hits.length > MAX_HITS) {
+  if (b.hits.length > max) {
     b.blockedUntil = now + BLOCK_MS
     b.hits = []
     return { ok: false, retryAfterSec: Math.ceil(BLOCK_MS / 1000) }

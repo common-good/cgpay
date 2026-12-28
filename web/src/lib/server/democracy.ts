@@ -1,4 +1,4 @@
-// The community's democratic events and their results, read only. Voting, grading and event editing are still PHP's
+// The community's democratic events, read only (voting: ballots.ts, results: vote-count.ts, editing: event-edit.ts). Grading is still PHP's
 // (cgmembers/rcredits/forms/events.inc). Mirrors formEvents there: who may look, which event is current, whose history shows.
 
 import type { RowDataPacket } from 'mysql2'
@@ -39,14 +39,4 @@ export async function eventsView(a: Acct, agent: number) {
   const all = rows.map(toEvent), t = now(), coming = all.filter(e => e.end > t).reverse()
   const why = hasBit(a.flags, 'co') ? 'co' : a.uid !== agent ? 'other' : ''
   return { ctty: ctty.name, voter: true as const, now: t, current: coming[0] ?? null, coming: coming.slice(1), past: all.filter(e => e.end <= t), why, agent, admin: await adminCan(a, agent, 'manageVote') }
-}
-
-/** A past vote of the account's own community, with each question's result as PHP stored it (HTML; '' if never tallied); null if there is none. */
-export async function resultsView(a: Acct, eid: number) {
-  if (!isVoter(a)) return null
-  const ctty = await cttyOf(a.uid)
-  const [[r]] = await pool.query<RowDataPacket[]>("SELECT * FROM r_events WHERE id = ? AND ctty = ? AND type = 'V' AND end <= ?", [eid, ctty.id, now()])
-  if (!r) return null
-  const [qs] = await pool.query<RowDataPacket[]>('SELECT text, result FROM r_questions WHERE event = ? ORDER BY id', [eid])
-  return { ctty: ctty.name, event: toEvent(r), questions: qs.map(q => ({ text: String(q.text ?? ''), result: String(q.result ?? '') })) }
 }

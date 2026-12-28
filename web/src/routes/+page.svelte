@@ -4,6 +4,7 @@
   import { env } from '$env/dynamic/public'
   import type { PageData } from './$types'
   import Icon from '$lib/components/Icon.svelte'
+  import ShareVotes from '$lib/components/ShareVotes.svelte'
   import Dashboard, { type Notice } from '$lib/components/Dashboard.svelte'
   import { transferNotice, undoNotice, type InfoResponse, type InfoTx, type UndoResult } from '$lib/info'
   import { phpUrl } from '$lib/utils'
@@ -18,6 +19,7 @@
     backing: ['/settings/backing', 'Make a backing promise', 'so your community can make investments, loans and grants.']
   }
 
+  let answered = $state(false) // the question about sharing votes
   let loading = $state(true)
   let error = $state<string | null>(null)
   let info = $state<InfoResponse | null>(null)
@@ -162,6 +164,10 @@
   </a>
 {/snippet}
 
+{#snippet top()}
+  {#if data.setup}{@render setupCard()}{:else if data.ask}{@render askCard()}{/if}
+  {#if data.askSharing && !answered}<ShareVotes ask onanswer={() => answered = true} />{/if}
+{/snippet}
 
 <svelte:window onpageshow={onPageShow} onvisibilitychange={onVisible} />
 
@@ -173,7 +179,7 @@
       <div class="alert alert-error" role="alert"><Icon name="alert" size={20} /><p><strong>Something went wrong</strong><br />{error}</p></div>
     </main>
   {:else if info}
-    <Dashboard {info} top={data.setup ? setupCard : data.ask ? askCard : undefined} cardHref={data.card ? '/card' : undefined} notice={message} ondismiss={() => message = null} {link}
+    <Dashboard {info} {top} cardHref={data.card ? '/card' : undefined} notice={message} ondismiss={() => message = null} {link}
       payHref={transactionUrl('pay')} receiveHref={transactionUrl('charge')} transferHref={link('get')} onundo={undo} ontransfer={transfer} oncancel={cancelTransfers} />
   {/if}
 </div>

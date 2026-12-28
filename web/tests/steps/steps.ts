@@ -50,6 +50,7 @@ GWhen('store app opens its home', async ({ app }) => t.storeAppOpens(app, '/#scr
 GWhen('Stripe answers for {string} with row:', async ({ app }, who: string, table: DataTable) => t.stripeAnswers(app, who, table))
 GWhen('submit PHP form values:', async ({ app }, table: DataTable) => t.submitPhpForm(app, table))
 GWhen('the daily IRS run', async ({ app }) => t.irsDaily(app))
+GWhen('the hourly vote count', async ({ app }) => t.countVotes(app))
 GWhen('the IRS is down', async ({ app }) => t.irsDown(app, true))
 GWhen('the IRS is up', async ({ app }) => t.irsDown(app, false))
 GWhen('these {string} rows:', async ({ app }, name: string, table: DataTable) => t.setThese(app, name, table))

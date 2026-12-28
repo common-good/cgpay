@@ -26,6 +26,7 @@ const REQUIRED_ENV = {
   DB_NAME: 'n',
   PHP_SSO_SECRET: 's',
   PHP_SSO_COOKIE_NAME: 'SESSabc',
+  VOTE_SECRET: 'v',
   PUBLIC_PHP_BASE_URL: 'http://localhost/cg/cgmembers',
   PUBLIC_TURNSTILE_SITEKEY: '1x00000000000000000000AA',
 }

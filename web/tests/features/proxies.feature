@@ -101,3 +101,104 @@ Scenario: A new member chooses proxies and goes on to the next step
   | person | proxy | priority |
   | Dee    | Bea   | 1        |
   | Dee    | Flo   | 2        |
+
+Rule: A proxy's votes stay private unless the proxy shares them
+
+Scenario: A member who can be chosen as a proxy is asked once, and shares
+  Given signed in as "Dee"
+  When on page ""
+  And click "btn-share-yes"
+  Then see not "share-card"
+  And these "users" rows:
+  | uid | shareVotes |
+  | Dee | 1          |
+
+  When reload
+  Then see "balance"
+  And see not "share-card"
+
+Scenario: A member sees how a proxy who shares voted, but not the alternate who does not, nor any comment
+  Given signed in as "Bea"
+  And these "users" rows:
+  | uid | steps    | shareVotes |
+  | Bea | 16777215 | 0          |
+  | Dee | 16777215 | 1          |
+  | Flo | 16777215 | 0          |
+  And these "r_events" rows:
+  | id     | event       | start   | end     |
+  | 900001 | Annual Vote | %now-1d | %now+2d |
+  And these "r_questions" rows:
+  | id     | event  | type | text      |
+  | 900011 | 900001 | Y    | Shall we? |
+  And these "r_options" rows:
+  | id     | question |
+  | 900021 | 900011   |
+  And these "votes" rows:
+  | question | voter | option | grade | text      |
+  | 900011   | Dee   | 900021 | 1     | Oh please |
+  | 900011   | Flo   | 900021 | 0     |           |
+  And these "r_proxies" rows:
+  | person | proxy | priority |
+  | Bea    | Dee   | 1        |
+  | Bea    | Flo   | 2        |
+  When on page "community/democracy/vote/900011"
+  And click "btn-shared-1"
+  Then text "shared-1": "See how Dee Four, your proxy, voted yes"
+  And see not "shared-2"
+  And see not "Oh please"
+
+  When on page "settings/proxies"
+  And select "proxy1": "Dee Four (shares votes)"
+  And select "proxy2": "Hal Ate"
+  And click "btn-save"
+  Then on page ""
+  And these "r_proxies" rows:
+  | person | proxy | priority |
+  | Bea    | Dee   | 1        |
+  | Bea    | Hal   | 2        |
+
+Scenario: A member keeps votes private, then changes that on the Proxies page
+  Given signed in as "Dee"
+  When on page ""
+  And click "btn-share-no"
+  Then see not "share-card"
+  And these "users" rows:
+  | uid | shareVotes |
+  | Dee | 0          |
+
+  When on page "settings/proxies"
+  Then unchecked "shareVotes"
+
+  When click "shareVotes"
+  And reload
+  Then checked "shareVotes"
+  And these "users" rows:
+  | uid | shareVotes |
+  | Dee | 1          |
+
+Scenario: Nobody is asked, or answers, for a company
+  Given signed in as "Bea"
+  And acting as "Cit"
+  When on page ""
+  Then see "balance"
+  And see not "share-card"
+
+  When post "democracy/share":
+  | share |
+  | true  |
+  Then reply row:
+  | http | message                |
+  | 400  | Companies do not vote. |
+
+Rule: An emailed link leads to the proxies after signing in
+
+Scenario: A member follows an old emailed link, not signed in
+  Given signed in as "nobody"
+  When on PHP page "prox/page=Proxy&priority=1&allow=individual&qid=NEWZPB&ecode=x"
+  Then on page "login?to=/settings/proxies"
+
+  When input:
+  | identifier | password |
+  | Bea Two    | k        |
+  And click "btn-signin"
+  Then on page "settings/proxies"

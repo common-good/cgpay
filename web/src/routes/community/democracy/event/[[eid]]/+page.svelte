@@ -75,6 +75,12 @@
     {:else}<p data-testid="no-questions">There are no questions yet.</p>{/if}
     {#if !data.fixed && !data.over}<a class="btn btn-secondary" href="/community/democracy/event/{was.id}/question" data-testid="btn-add-question">Add a question</a>{/if}
   {/if}
+
+  {#if data.voting}
+    <h2>Who has voted</h2>
+    <p data-testid="voted">{data.voting.voted} of {data.voting.voted + data.voting.not.length} voting members have voted themselves. {data.over ? 'If anyone their proxies lead to voted, that person voted for the others.' : 'Nobody can see how.'}</p>
+    {#if data.voting.not.length}<details><summary data-testid="btn-not-voted">Who has not ({data.voting.not.length})</summary><p data-testid="not-voted">{data.voting.not.join(', ')}</p></details>{/if}
+  {/if}
 </main>
 
 <style>

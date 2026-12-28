@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ShareVotes from '$lib/components/ShareVotes.svelte'
   import StepShell from '$lib/components/StepShell.svelte'
   import { STEP_TITLES, goNext, saveStep } from '$lib/steps'
   import { proxiesErr } from '$lib/proxies'
@@ -28,7 +29,7 @@
       <option value={0}>(choose someone)</option>
       {#each groups as g (g.name)}
         <optgroup label={g.name}>
-          {#each g.people as p (p.uid)}<option value={p.uid}>{p.name}</option>{/each}
+          {#each g.people as p (p.uid)}<option value={p.uid}>{p.name}{p.shares ? ' (shares votes)' : ''}</option>{/each}
         </optgroup>
       {/each}
     </select>
@@ -52,8 +53,16 @@
     <p class="alert alert-info" data-testid="few-choices">You are outside any organized Common Good community, so your choices are limited until more people sign up in your area. You can change them before your community votes on anything.</p>
   {/if}
 
+  {#if data.choices.some(c => c.shares)}<p class="muted">"Shares votes" means that if you choose this person, you can see how they voted.</p>{/if}
+
   {@render pick('proxy1', 'Proxy', 'Who will vote on your behalf when you don\'t vote directly?')}
   {@render pick('proxy2', 'Alternate', 'Who will vote on your behalf if your proxy doesn\'t vote either?')}
 
   <p><small>You can change your choices at any time. If you don't see the people you want, choose someone else (or a placeholder) for now, and {data.ok ? '' : 'once your account is approved '}<a href={phpUrl('community/invite')}>invite</a> who you most want to represent you.</small></p>
 </StepShell>
+
+{#if data.sharing !== null && !data.progress}<div class="below"><ShareVotes on={data.sharing} /></div>{/if}
+
+<style>
+  .below { width: 100%; max-width: 480px; margin: 0 auto; padding: 0 var(--gutter); }
+</style>

@@ -27,7 +27,8 @@ const WHERES: Record<string, string> = {
   tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`,
   signin_codes: `uid ${IN} ORDER BY id`, device_trust: `uid ${IN} ORDER BY id`, tin_checks: `uid ${IN} ORDER BY uid`, r_invites: `inviter ${IN} ORDER BY id`, r_user_industries: `uid ${IN} ORDER BY uid, iid`,
   r_proxies: `person ${IN} ORDER BY person, priority`,
-  r_events: `id >= ${EVENT_IDS[0]} ORDER BY id`, r_questions: `event >= ${EVENT_IDS[0]} ORDER BY id`, r_options: `question IN (SELECT id FROM r_questions WHERE event >= ${EVENT_IDS[0]}) ORDER BY question, displayOrder, id`
+  r_events: `id >= ${EVENT_IDS[0]} ORDER BY id`, r_questions: `event >= ${EVENT_IDS[0]} ORDER BY id`, r_options: `question IN (SELECT id FROM r_questions WHERE event >= ${EVENT_IDS[0]}) ORDER BY question, displayOrder, id`,
+  r_ballots: `question IN (SELECT id FROM r_questions WHERE event >= ${EVENT_IDS[0]}) ORDER BY question, voter`
 }
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
   txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,backing,backingDate,backingNext,crumbs,signed,signedBy,jid,city,state,zip,latitude,longitude,risks,email,phone,secure,vsecure', // decrypted below

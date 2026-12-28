@@ -8,6 +8,7 @@ process.env.TZ = 'America/New_York'
 
 // The steps read settings from .env (the session cookie's name, and DB_* and PHP_SSO_SECRET for the data steps). Values already exported win.
 try { process.loadEnvFile('.env') } catch { /* no .env: CI, or everything is exported */ }
+process.env.VOTE_SECRET ||= 'e2e-vote-secret' // the ballot steps and the server have to agree on one
 // Ports of the preview server and the legacy app. Concurrent local test slots each set their own (E2E_PORT, E2E_PWA_PORT in .env).
 const PORT = process.env.E2E_PORT ?? '4173'
 const PWA = process.env.E2E_PWA_PORT ?? '3000'
@@ -68,6 +69,7 @@ export default defineConfig({
     env: {
       E2E_RATE_LIMIT_MAX: '1000',
       E2E_FAKE_USER: '1',
+      VOTE_SECRET: process.env.VOTE_SECRET,
       E2E_FAKE_STRIPE: '1', // Stripe Identity in memory; scenarios send its answers as signed webhook calls (E2E_STRIPE_SECRET in tests/support/api.ts)
       STRIPE_IDENTITY_WEBHOOK_SECRET: 'whsec_e2e',
       E2E_FAKE_IRS: '1', // IRS TIN Matching in memory (irs.ts): it answers by the SSN's last 4 digits
