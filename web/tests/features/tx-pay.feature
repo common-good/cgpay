@@ -21,6 +21,22 @@ Scenario: A member pays another member, picking a suggestion
   | uid1 | uid2 | amt | for2  |
   | Bea  | Dee  | 10  | lunch |
 
+Scenario: A member on a slow phone presses Pay twice before the page's scripts have loaded
+  Given signed in as "Bea"
+  And scripts take 3 seconds to load
+  And on page "tx/pay"
+  When input:
+  | input-who | input-amount | input-description |
+  | Dee Four  | 10           | lunch             |
+  And click "btn-submit"
+  And click "btn-submit"
+  Then see "btn-yes"
+  And count "txs" is 0
+
+  When click "btn-yes"
+  Then on page ""
+  And count "txs" is 1
+
 Scenario: Picking a suggestion does not go on to the confirmation, even with the amount typed first
   Given signed in as "Bea"
   And on page "tx/pay"

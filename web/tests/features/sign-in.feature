@@ -29,6 +29,16 @@ Scenario: A member signs in
   Then on page ""
   And signed in as "Bea"
 
+Scenario: A member on a slow phone signs in before the page's scripts have loaded
+  Given scripts take 3 seconds to load
+  And on page "login"
+  When input:
+  | identifier | password |
+  | Bea Two    | k        |
+  And click "btn-signin"
+  Then on page ""
+  And signed in as "Bea"
+
 Scenario: Someone tries to sign in with a wrong password
   When input:
   | identifier | password |
