@@ -78,7 +78,7 @@ Scenario: Every link a member sees in the menus opens its page
 
   Given on PHP page "history"
   When click "menu-community-events"
-  Then on PHP page "empty"
+  Then on page "community/democracy"
 
   Given on PHP page "history"
   When click "menu-community-agreement"
@@ -134,7 +134,7 @@ Scenario: Every link a member sees in the menus opens its page
 
   Given on PHP page "history"
   When click "menu-settings-proxies"
-  Then on PHP page "settings/proxies"
+  Then on page "settings/proxies"
 
   Given on PHP page "history"
   When click "menu-settings-close"

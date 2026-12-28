@@ -13,6 +13,7 @@ import { photoInput, savePhoto } from '$lib/server/photo'
 import { saveVerify, verifyInput } from '$lib/server/verifyid'
 import { saveSsn, ssnInput } from '$lib/server/ssn-step'
 import { companyInput, saveCompany } from '$lib/server/company-step'
+import { saveProxies } from '$lib/server/proxies'
 import { saveBacking, saveCrumbs } from '$lib/server/share-steps'
 import { resendVerify, saveAgree } from '$lib/server/signup-steps'
 import { getAcct } from '$lib/server/acct-data'
@@ -39,6 +40,7 @@ const SAVE: Record<string, (u: WhoamiUser, b: Body, ssid?: string) => Promise<vo
   fund: async (u, b) => saveFund(await acct(u.uid), u.agent, u.sponsored, fundInput(b)),
   photo: async (u, b) => savePhoto(await acct(u.uid), photoInput(b)),
   preferences: (u, b) => savePrefs(u.uid, u.agent, bools(b, PREF_KEYS)),
+  proxies: async (u, b) => saveProxies(await acct(u.uid), b),
   ssn: async (u, b) => saveSsn(await acct(u.uid), u.agent, ssnInput(b)),
   company: async (u, b) => saveCompany(await acct(u.uid), companyInput(b)),
   verifyemail: (u, b, ssid) => resendVerify(u.uid, ssid, b),

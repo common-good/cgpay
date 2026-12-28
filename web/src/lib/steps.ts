@@ -6,9 +6,9 @@ import { phpUrl } from './utils'
 export const STEP_TITLES: Record<string, string> = {
   verifyemail: 'Verify your email', verifyid: 'Verify your identity', ssn: 'Verify your identity', fund: 'Connect your bank account',
   contact: 'Contact information', agree: 'The Common Good Agreement', donate: 'Donate', preferences: 'Account preferences',
-  company: 'Company information', photo: 'Photo', backing: 'Backing promise', crumbs: 'Share when you receive'
+  company: 'Company information', photo: 'Photo', backing: 'Backing promise', crumbs: 'Share when you receive', proxies: 'Proxies'
 }
-export const NODE_STEPS = ['agree', 'backing', 'company', 'contact', 'crumbs', 'donate', 'fund', 'photo', 'preferences', 'ssn', 'verifyemail', 'verifyid']
+export const NODE_STEPS = ['agree', 'backing', 'company', 'contact', 'crumbs', 'donate', 'fund', 'photo', 'preferences', 'proxies', 'ssn', 'verifyemail', 'verifyid']
 
 export const stepHref = (step: string) => NODE_STEPS.includes(step) ? `/${STEP_URL[step]}` : phpUrl(STEP_URL[step])
 
