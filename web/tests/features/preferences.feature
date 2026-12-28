@@ -13,6 +13,7 @@ Scenario: A new member saves preferences and goes on to the next step
   When on page "settings/preferences"
   And click "roundup"
   And click "statements-paper"
+  And click "paper-free"
   And click "btn-save"
   Then on page "community/donate"
   And these "users" rows:
@@ -124,6 +125,117 @@ Scenario: Choosing electronic statements with the keyboard asks for consent too
   And press "ArrowUp"
   Then see "irs-disclaimer"
   And unchecked "statements-electronic"
+
+Rule: A member who wants printed statements goes electronic after all, donates the monthly cost, or gets them at no charge
+
+Scenario: A member asks for printed statements but does not choose how
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | paper | steps |
+  | Dee | 1  | 0     | 0     |
+  When on page "settings/preferences"
+  Then see not "paper-ways"
+
+  When click "statements-paper"
+  Then see "paper-ways"
+  And unchecked "paper-not"
+  And unchecked "paper-donate"
+  And unchecked "paper-free"
+
+  When click "btn-save"
+  Then error "Choose one of the three options for printed statements."
+
+Scenario: A member asks for printed statements and accepts electronic ones after all
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | paper | steps |
+  | Dee | 1  | 1     | 0     |
+  When on page "settings/preferences"
+  And click "paper-not"
+  Then see "irs-disclaimer"
+
+  When click "btn-consent"
+  Then checked "statements-electronic"
+  And see not "paper-ways"
+
+  When click "btn-save"
+  Then on page ""
+  And these "users" rows:
+  | uid | paper |
+  | Dee | 0     |
+
+Scenario: A member donates the monthly cost of printed statements
+  Given signed in as "Bea"
+  And these "users" rows:
+  | uid | paper |
+  | Bea | 0     |
+  When on page "settings/preferences"
+  And click "statements-paper"
+  And click "paper-donate"
+  And click "btn-save"
+  Then on page ""
+  And see "notice-info"
+  And these "users" rows:
+  | uid | paper |
+  | Bea | 1     |
+  And these "tx_timed" rows:
+  | from | to | amount | period | purpose                         |
+  | Bea  | CG | 10     | month  | donation for printed statements |
+
+  When on page "settings/preferences"
+  Then checked "paper-donate"
+
+  When click "btn-save"
+  Then on page ""
+  And count "tx_timed" is 1
+
+Scenario: A new member's donation for printed statements waits until the account is active, and the donate step leaves it alone
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft               |
+  | Dee | 0  | 0      | 0         | 0     | person | preferences donate fund |
+  When on page "settings/preferences"
+  And click "statements-paper"
+  And click "paper-donate"
+  Then see not "need-bank"
+
+  When click "btn-save"
+  Then on page "community/donate"
+  And see not "gift-was"
+  And these "tx_requests" rows:
+  | payer | payee | amount |
+  | Dee   | CG    | 10     |
+
+  When click "btn-save"
+  Then on page "settings/fund"
+  And these "tx_timed" rows:
+  | from | to | amount | period | purpose                         | end   |
+  | Dee  | CG | 10     | month  | donation for printed statements | %null |
+  | Dee  | CG | 50     | year   | donation                        | %null |
+
+Scenario: A member stops donating but keeps the printed statements
+  Given signed in as "Bea"
+  And these "users" rows:
+  | uid | paper |
+  | Bea | 1     |
+  And these "tx_timed" rows:
+  | action | from | to | amount | period | purpose                         | start |
+  | pay    | Bea  | CG | 10     | month  | donation for printed statements | %now  |
+  When on page "settings/preferences"
+  Then checked "paper-donate"
+
+  When click "paper-free"
+  And click "btn-save"
+  Then on page ""
+  And these "users" rows:
+  | uid | paper |
+  | Bea | 1     |
+  And these "tx_timed" rows:
+  | from | purpose                         | end  |
+  | Bea  | donation for printed statements | %now |
+
+  When on page "settings/preferences"
+  Then checked "paper-free"
 
 Rule: The food assistance question explains itself in a popup
 

@@ -8,6 +8,7 @@
   let roundup = $state(data.values.roundup)
   let snap = $state(data.values.snap)
   let paper = $state<boolean | null>(data.chosen ? data.values.paper : null) // null: not chosen yet (no default)
+  let donate = $state<boolean | null>(data.values.paper ? data.donates : null) // with printed statements: donate their cost, or get them at no charge
   let secret = $state(data.values.secret)
   let nosearch = $state(data.values.nosearch)
   let debt = $state(data.values.debt)
@@ -29,8 +30,10 @@
     e.preventDefault()
     error = null
     if (paper === null) { error = 'Choose how you want to receive statements.'; return }
+    if (paper && donate === null) { error = 'Choose one of the three options for printed statements.'; return }
     saving = true
     const body: Record<string, boolean> = { paper, secret, balFirst }
+    if (paper) body.donate = !!donate
     if (!data.co) Object.assign(body, { roundup, snap, nosearch })
     if (!data.underage && (data.debtOk || debt)) body.debt = debt
     const r = await saveStep('preferences', body)
@@ -57,7 +60,15 @@
   <fieldset class="field">
     <legend>Statements:</legend>
     <label><input type="radio" name="statements" data-testid="statements-electronic" checked={paper === false} onclick={electronic} /> I will accept electronic statements.</label>
-    <label><input type="radio" name="statements" data-testid="statements-paper" checked={paper === true} onchange={() => (paper = true)} /> I choose to receive printed statements by mail. <span>I agree to pay ${data.cost} per month to cover the postage and handling costs for this service.</span></label>
+    <label><input type="radio" name="statements" data-testid="statements-paper" checked={paper === true} onchange={() => (paper = true)} /> I choose to receive printed statements by mail.</label>
+    {#if paper}
+      <div class="ways" role="radiogroup" aria-label="Printed statements" data-testid="paper-ways">
+        <label><input type="radio" name="paperWay" data-testid="paper-not" onclick={electronic} /> I agree to accept electronic statements.</label>
+        <label><input type="radio" name="paperWay" data-testid="paper-donate" checked={donate === true} onchange={() => (donate = true)} /> I will donate ${data.cost} per month to cover the postage and handling costs for this service and agree to have this amount be drawn from my bank account.</label>
+        {#if donate && data.needBank}<p class="muted" data-testid="need-bank">You have not connected a bank account. Until you <a href={stepHref('fund')} target="_blank" rel="noopener">connect one</a>, the donation can come only from your Common Good balance.</p>{/if}
+        <label><input type="radio" name="paperWay" data-testid="paper-free" checked={donate === false} onchange={() => (donate = false)} /> I choose to receive printed statements by mail, despite the financial and labor cost that must then be covered by donations from my friends and neighbors.</label>
+      </div>
+    {/if}
   </fieldset>
 
   <button type="button" class="btn btn-link" data-testid="btn-advanced" onclick={() => (advanced = !advanced)}>{advanced ? 'Hide' : 'Show'} advanced options</button>
@@ -114,6 +125,8 @@
 </dialog>{/if}
 
 <style>
+  .ways p { margin: 0; }
+  .ways { display: grid; gap: var(--sp-2); margin-left: var(--sp-5); }
   .with-info { display: flex; align-items: center; }
   .info { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); margin: -10px 0; border: 0; padding: 0; background: none; color: var(--cg-info); cursor: pointer; }
   .dlg { width: min(460px, calc(100% - 32px)); max-height: 88vh; border: 0; border-radius: var(--r-md); padding: var(--sp-5); box-shadow: var(--shadow-2); color: var(--cg-text); font-size: var(--fs-sm); line-height: 1.45; }
