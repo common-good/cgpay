@@ -19,10 +19,10 @@ export class TestDb {
     return ops.update(table, rows)
   }
 
-  /** Add transactions or invoices between test accounts, made the way the PHP features make them (txs: uid1, uid2, amt, for1, for2; tx_requests: payer, payee, amount, purpose), invitations (r_invites: inviter, email, code), democratic events (r_events) with their questions (r_questions), or proxies (r_proxies: person, proxy, priority). */
-  insert(table: 'txs' | 'tx_requests' | 'r_invites' | 'r_events' | 'r_questions' | 'r_proxies', rows: Record<string, unknown>[]) {
-    return ({ txs: ops.insertTxs, tx_requests: ops.insertRequests, r_invites: ops.insertInvites, r_proxies: ops.insertProxies,
-      r_events: (q: Q, rs: typeof rows) => ops.insertEvents(q, 'r_events', rs), r_questions: (q: Q, rs: typeof rows) => ops.insertEvents(q, 'r_questions', rs) })[table](phpQ(), rows)
+  /** Add transactions or invoices between test accounts, made the way the PHP features make them (txs: uid1, uid2, amt, for1, for2; tx_requests: payer, payee, amount, purpose), invitations (r_invites: inviter, email, code), democratic events (r_events) with their questions (r_questions), options (r_options) and ballots (r_ballots), or proxies (r_proxies: person, proxy, priority). */
+  insert(table: 'txs' | 'tx_requests' | 'r_invites' | ops.EventTable | 'r_proxies', rows: Record<string, unknown>[]) {
+    const own = { txs: ops.insertTxs, tx_requests: ops.insertRequests, r_invites: ops.insertInvites, r_proxies: ops.insertProxies }
+    return table in own ? own[table as keyof typeof own](phpQ(), rows) : ops.insertEvents(phpQ(), table as ops.EventTable, rows)
   }
 
   /** Relate test accounts: each row has main, other and permission (a name like "manage"). Initialize removes them again. */

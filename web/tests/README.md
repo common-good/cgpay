@@ -22,6 +22,8 @@ tests/
 │   ├── rate-limit.test.ts         Rolling window + lockout semantics
 │   ├── sso-cookies.test.ts        SSO cookie writes expire old scopes; duplicate session cookies are healed (also against SvelteKit's real cookie jar)
 │   ├── magic.test.ts              Magic values: dates, random values, nicknames, variables
+│   ├── democracy.test.ts          Event days in the site's time zone, and what is wrong with an event or a question
+│   ├── proxies.test.ts            Proxy choices, event days and event text
 │   ├── vars-table.test.ts         Scenario variables and table shapes
 │   ├── compare-order.test.ts      Comparing data to a table; the order of steps.ts
 │   ├── steps-order.test.ts        steps.ts layout: sections, blank lines, alphabetical order
