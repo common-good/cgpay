@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProxyVotes from '$lib/components/ProxyVotes.svelte'
   import { plain, voteText } from '$lib/democracy'
 
   let { data } = $props()
@@ -15,6 +16,7 @@
   </header>
   <p>These are all the ballots, each under a code instead of a name. {#if data.code}Yours is <b data-testid="my-code">{data.code}</b>: only you are shown that. Check that it says what you voted.{:else}You did not vote on this question yourself.{/if}</p>
   <p class="muted">A ballot counts once for its voter and once for each person that voter was a proxy for. How many that is stays out of this list, because it could tell whose ballot it is.</p>
+  <ProxyVotes shared={data.shared} {type} options={data.options} />
   <div class="card scroll">
     <table data-testid="ballots">
       <thead><tr><th>Code</th>{#each data.options as o (o.id)}<th>{named ? plain(o.text) : 'Vote'}</th>{/each}</tr></thead>

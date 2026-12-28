@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProxyVotes from '$lib/components/ProxyVotes.svelte'
   import { canVeto, gradeParts, isBlank, plain, voteErr, type VoteIn } from '$lib/democracy'
   import { goNext, post } from '$lib/steps'
   import { BLANK } from '$lib/tally'
@@ -57,6 +58,8 @@
   {#if type === 'M'}<p class="muted">Grade each option from A (best) to E (worst). You can leave some without a grade.</p>
   {:else if type === 'B'}<p class="muted">There is {money(q.budget)} to budget. Say what percentage each option should get.</p>
   {:else if type === 'R'}<p class="muted">Choose the lowest and the highest amount you find acceptable, from {money(data.options[0].min)} to {money(data.options[0].max)}.</p>{/if}
+
+  <ProxyVotes shared={data.shared} {type} options={data.options} />
 
   <form class="stack" onsubmit={submit} novalidate>
     {#each data.options as o, i (o.id)}

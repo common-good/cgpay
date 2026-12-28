@@ -1,12 +1,14 @@
 // POST /api/democracy/ballot - a member votes on one question of the open vote.
+// POST /api/democracy/share {share: true or false} - a member lets the people they represent see their votes, or not.
 // POST /api/democracy/event, question or remove-question - a community's administrator saves an event or a question, or removes a question.
-// next is where to go then.
+// next is where to go then, or null to stay.
 
 import { error, json } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
 import { requireUser } from '$lib/server/auth'
 import { getAcct, type Acct } from '$lib/server/acct-data'
 import { rateLimit } from '$lib/server/rate-limit'
+import { saveSharing } from '$lib/server/proxies'
 import { StepError } from '$lib/server/steps'
 import { saveBallot } from '$lib/server/ballots'
 import { removeQuestion, saveEvent, saveQuestion } from '$lib/server/event-edit'
@@ -16,7 +18,8 @@ const HOME = '/community/democracy', eventPage = (id: unknown) => `${HOME}/event
 
 const BALLOTS = 60 // a member's votes per minute, at most
 
-const SAVE: Record<string, (a: Acct, agent: number, b: Body) => Promise<string>> = {
+const SAVE: Record<string, (a: Acct, agent: number, b: Body) => Promise<string | null>> = {
+  share: async (a, agent, b) => { await saveSharing(a, agent, b); return null },
   ballot: async (a, agent, b) => { const next = await saveBallot(a, agent, b); return `${HOME}/vote${next ? `/${next}` : '?done=1'}` },
   event: async (a, agent, b) => { const id = await saveEvent(a, agent, b); return !b.id && b.type === 'V' ? eventPage(id) : HOME }, // a new vote needs questions next
   question: async (a, agent, b) => { await saveQuestion(a, agent, b); return eventPage(b.event) },

@@ -52,10 +52,11 @@ async function questionOf(eid: number, qid: number) {
   return { question, options, asked: createHash('sha256').update(JSON.stringify([question, options])).digest('hex').slice(0, 16) } // asked: what the voter was asked, so an edit meanwhile is noticed
 }
 
-async function mine(uid: number, qid: number): Promise<{ id: string, votes: Said[] | null }> {
+/** A member's own votes on a question (null if none): only for them, and for those they share them with (proxies.ts). */
+export async function myVotes(uid: number, qid: number): Promise<Said[] | null> {
   const id = ballotId(secret(), qid, uid)
   const [[r]] = await pool.query<RowDataPacket[]>('SELECT votes FROM r_sealed_ballots WHERE id = ?', [id])
-  return { id, votes: r ? unseal(secret(), id, r.votes) : null }
+  return r ? unseal(secret(), id, r.votes) : null
 }
 
 /** One question of the open vote, with the options in this voter's order and the votes so far; null if there is no such question to vote on. */
@@ -64,7 +65,7 @@ export async function ballotView(a: Acct, agent: number, qid: number) {
   if (!e || whyNot(a, agent)) return null
   const q = await questionOf(e.id, qid)
   if (!q) return null
-  const all = await questionsOf(e.id, a.uid), n = all.findIndex(x => x.id === qid), { votes } = await mine(a.uid, qid)
+  const all = await questionsOf(e.id, a.uid), n = all.findIndex(x => x.id === qid), votes = await myVotes(a.uid, qid)
   const options = voterOrder(secret(), q.question.optOrder, qid, a.uid, q.options)
   const vote = (o: Option): VoteIn => { const v = votes?.find(v => v.option === o.id); return { option: o.id, grade: !v || v.grade === VETOED ? BLANK : v.grade, gradeMax: v?.gradeMax ?? BLANK, veto: !!v?.veto, text: v?.text ?? '' } }
   return { event: { name: e.event, end: e.end }, question: q.question, asked: q.asked, options, votes: options.map(vote), voted: !!votes, n: n + 1, of: all.length, prev: all[n - 1]?.id ?? null }

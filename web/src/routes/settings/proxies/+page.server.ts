@@ -11,5 +11,5 @@ export const load: PageServerLoad = async ({ parent }) => {
   const a = await getAcct(user.uid)
   if (!a) throw error(404, 'No such account.')
   if (hasBit(a.flags, 'co')) throw error(403, 'That page is for individual accounts only.')
-  return await proxiesView(a)
+  return await proxiesView(a, user.agent)
 }
