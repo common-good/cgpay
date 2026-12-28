@@ -15,6 +15,14 @@ const mac = (secret: string, use: string) => {
 /** The code a voter's ballot on a question is filed under. */
 export const ballotId = (secret: string, question: number, voter: number) => mac(secret, `ballot:${question}:${voter}`).toString('hex')
 
+/**
+ * The code a ballot is listed under once it is counted. Not the one it is filed under: someone who watched the database during the vote
+ * could tell from the times whose row is whose, and must not find those rows in the list.
+ */
+export const listCode = (secret: string, id: string) => mac(secret, `list:${id}`).toString('hex').slice(0, 12)
+
+const PAD = 1024 // stored ballots have lengths in steps of this many bytes, so the length does not tell which published votes and comments are in it
+
 /** The order in which this voter sees the options: N as listed, S shuffled, Z reversed for half of the voters. The same every time. */
 export function voterOrder<T extends { id: number }>(secret: string, how: string, question: number, voter: number, options: T[]) {
   const by = (id: number | string) => mac(secret, `order:${question}:${voter}:${id}`)
@@ -25,7 +33,8 @@ export function voterOrder<T extends { id: number }>(secret: string, how: string
 /** Encrypt a ballot. It opens only under its own code (id), so nobody can swap ballots in the database unnoticed. */
 export function seal(secret: string, id: string, votes: Said[]) {
   const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', mac(secret, 'votes'), iv).setAAD(Buffer.from(id))
-  const text = Buffer.concat([c.update(JSON.stringify(votes), 'utf8'), c.final()])
+  const said = Buffer.from(JSON.stringify(votes)), padded = Buffer.concat([said, Buffer.alloc((PAD - said.length % PAD) % PAD, ' ')])
+  const text = Buffer.concat([c.update(padded), c.final()])
   return Buffer.concat([iv, c.getAuthTag(), text]).toString('base64')
 }
 
