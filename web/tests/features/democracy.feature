@@ -131,5 +131,5 @@ Scenario: A vote manager sees the links to edit
   | id     | event       | start   | end     |
   | 900001 | Annual Vote | %now-1d | %now+1d |
   When on page "community/democracy"
-  Then link "btn-edit-current" goes to "php:community/events/event/do=edit&eid=900001"
-  And link "btn-add-event" goes to "php:community/events/event/do=add"
+  Then link "btn-edit-current" goes to "community/democracy/event/900001"
+  And link "btn-add-event" goes to "community/democracy/event"

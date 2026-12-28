@@ -13,7 +13,7 @@ type Rows = Record<string, unknown>[]
 export type Q = (sql: string, args?: unknown[]) => Promise<Rows & mysql.ResultSetHeader>
 const IN = `BETWEEN ${uidOf('Abe')} AND ${uidOf('Ida')}`
 export const DEMO_CTTY = -2 // the community the test accounts belong to (defs.inc)
-export const EVENT_IDS = [900001, 900099] // the events scenarios make
+export const EVENT_IDS = [900001, 900099] // ids for the events scenarios set up; those made in the pages come after
 const B_UP = 1 // a community's flag bit: running (defs.inc)
 const OURS = `uid ${IN} OR uid=${DEMO_CTTY}`
 export const OWN: Record<string, string> = { users: OURS, u_photo: OURS, u_company: OURS, admins: OURS, u_relations: `main ${IN} OR other ${IN}` }
@@ -69,8 +69,9 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
   await q(`DELETE FROM r_user_industries WHERE uid ${IN}`)
   await q(`DELETE FROM r_invites WHERE inviter ${IN}`)
   await q(`DELETE FROM r_proxies WHERE person ${IN}`)
-  await q('DELETE FROM r_questions WHERE event BETWEEN ? AND ?', EVENT_IDS)
-  await q('DELETE FROM r_events WHERE id BETWEEN ? AND ?', EVENT_IDS)
+  for (const t of ['r_options', 'r_ballots']) await q(`DELETE t FROM ${t} t JOIN r_questions q ON q.id = t.question WHERE q.event >= ?`, [EVENT_IDS[0]])
+  await q('DELETE FROM r_questions WHERE event >= ?', [EVENT_IDS[0]])
+  await q('DELETE FROM r_events WHERE id >= ?', [EVENT_IDS[0]])
   await q(`DELETE FROM flood WHERE event LIKE 'failed_login_attempt_%' OR event = 'cgpay_tell'`) // the test database only: failed sign-ins (by address, and by account from an address) and node's notices to the staff (5 an hour) would otherwise pile up across scenarios
   await q('DELETE FROM staff_alerts') // the test database only: PHP emails a staff alert only once in 2 days, so a scenario run again would find no email
 

@@ -12,7 +12,8 @@ export const NODE_STEPS = ['agree', 'backing', 'company', 'contact', 'crumbs', '
 
 export const stepHref = (step: string) => NODE_STEPS.includes(step) ? `/${STEP_URL[step]}` : phpUrl(STEP_URL[step])
 
-async function post(path: string, body: object): Promise<{ next: string | null } | { error: string }> {
+/** Post a form's fields. next is where to go then, or null to stay. */
+export async function post(path: string, body: object): Promise<{ next: string | null } | { error: string }> {
   try {
     const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     if (!res.ok) return { error: (await res.json().catch(() => ({})))?.message ?? `Could not save (${res.status}). Try again.` }
