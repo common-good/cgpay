@@ -23,10 +23,14 @@ export const QUESTION_TYPES = { M: 'Multiple choice', B: 'Budget', R: 'Range', Y
 export const OPT_ORDERS = { N: 'As listed', S: 'Shuffled for each voter', Z: 'Reversed for some voters' }
 export type OptionIn = { id: number, text: string, detail: string, min: number, max: number, mandatory: boolean }
 export type EventIn = { id: number, type: string, event: string, details: string, start: string, end: string }
-export type QuestionIn = { id: number, event: number, type: string, text: string, detail: string, linkDiscussion: string, budget: number, optOrder: string, options: OptionIn[] }
+export type QuestionIn = { id: number, event: number, type: string, text: string, detail: string, linkDiscussion: string, budget: number, vetoPct: number, optOrder: string, options: OptionIn[] }
 
 /** A question of this type has options of its own (a range, yes/no or essay question has just one, unnamed). */
 export const hasOptions = (type: string) => type === 'M' || type === 'B'
+
+/** In a question of this type, vetoes by this percentage of the voters rule something out: an option of a budget, an end of a range. */
+export const hasVetoLimit = (type: string) => type === 'B' || type === 'R'
+export const VETO_PCT = 5 // unless the question says otherwise
 
 const YEAR = 366 * 86400
 
@@ -52,6 +56,7 @@ export function questionErr(q: QuestionIn): string | null {
   if (q.linkDiscussion && !/^https?:\/\/\S+$/i.test(q.linkDiscussion)) return 'The discussion link has to start with http:// or https://.'
   if (q.type === 'B' && !(whole(q.budget) && q.budget > 0)) return 'Please say how much there is to budget.'
   if (q.type === 'R' && !(q.options.length === 1 && whole(q.options[0].min) && whole(q.options[0].max) && q.options[0].min < q.options[0].max)) return 'Please give the range a minimum and a higher maximum, in whole numbers.'
+  if (hasVetoLimit(q.type) && !(q.vetoPct >= 0.1 && q.vetoPct <= 100)) return 'The veto limit has to be from 0.1 to 100 percent of the voters.'
   if (!hasOptions(q.type)) return null
   if (!Object.hasOwn(OPT_ORDERS, q.optOrder)) return 'Please choose the order of the options.'
   if (q.options.length < 2) return 'Please give at least two options.'

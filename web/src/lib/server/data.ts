@@ -82,7 +82,7 @@ export const ALLOWLIST: Record<string, { ops: Op[]; columns: string[]; keys?: st
   },
   r_questions: {
     ops: ['insert', 'update', 'remove'],
-    columns: ['event', 'type', 'text', 'detail', 'linkDiscussion', 'budget', 'optOrder', 'created'],
+    columns: ['event', 'type', 'text', 'detail', 'linkDiscussion', 'budget', 'minVeto', 'optOrder', 'created'],
     keys: ['id']
   },
   r_options: {

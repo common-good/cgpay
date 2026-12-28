@@ -81,14 +81,14 @@ Scenario: A vote manager changes a budget question
   | 900022 | 900011   | Energy | 1            |
   When on page "community/democracy/event/900001/question/900011"
   And input:
-  | budget | min1 | max2 |
-  | 5000   | 600  | 3000 |
+  | budget | min1 | max2 | vetoPct |
+  | 5000   | 600  | 3000 | 7.5     |
   And click "mandatory1"
   And click "btn-save"
   Then on page "community/democracy/event/900001"
   And these "r_questions" rows:
-  | id     | budget |
-  | 900011 | 5000   |
+  | id     | budget | minVeto |
+  | 900011 | 5000   | 0.075   |
   And these "r_options" rows:
   | id     | text   | minimum | maximum | mandatory |
   | 900021 | Food   | 600     | 0       | 1         |

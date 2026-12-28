@@ -24,6 +24,7 @@ tests/
 │   ├── magic.test.ts              Magic values: dates, random values, nicknames, variables
 │   ├── democracy.test.ts          Event days in the site's time zone, and what is wrong with an event or a question
 │   ├── proxies.test.ts            Proxy choices, event days and event text
+│   ├── tally.test.ts              Counting votes: agreement with PHP's counts of random votes (tally-php.json), proxies, ties, vetoes, ranges
 │   ├── vars-table.test.ts         Scenario variables and table shapes
 │   ├── compare-order.test.ts      Comparing data to a table; the order of steps.ts
 │   ├── steps-order.test.ts        steps.ts layout: sections, blank lines, alphabetical order

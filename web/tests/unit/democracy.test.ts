@@ -30,13 +30,13 @@ describe('an event', () => {
 
 describe('a question', () => {
   const o = (text: string, more: Partial<OptionIn> = {}): OptionIn => ({ id: 0, text, detail: '', min: 0, max: 0, mandatory: false, ...more })
-  const q = (type: string, options: OptionIn[], more: Partial<QuestionIn> = {}): QuestionIn => ({ id: 0, event: 1, type, text: 'What?', detail: '', linkDiscussion: '', budget: type === 'B' ? 1000 : 0, optOrder: 'S', options, ...more })
+  const q = (type: string, options: OptionIn[], more: Partial<QuestionIn> = {}): QuestionIn => ({ id: 0, event: 1, type, text: 'What?', detail: '', linkDiscussion: '', budget: type === 'B' ? 1000 : 0, vetoPct: 5, optOrder: 'S', options, ...more })
   it('is fine as each type', () => {
     for (const x of [q('M', [o('a'), o('b')]), q('B', [o('a', { min: 400, mandatory: true }), o('b', { min: 5, max: 9 })]), q('R', [o('', { min: 1, max: 5 })]), q('Y', [o('')]), q('E', [o('')], { linkDiscussion: 'https://a.b/c' })]) expect(questionErr(x), x.type).toBeNull()
   })
   it('is refused with what is wrong', () => {
     const bad: [QuestionIn, string][] = [[q('X', []), 'type'], [q('Y', [], { text: '' }), 'write'], [q('Y', [], { linkDiscussion: 'javascript:alert(1)' }), 'http'], [q('B', [o('a'), o('b')], { budget: 0 }), 'how much'],
-      [q('R', [o('', { min: 5, max: 5 })]), 'range'], [q('R', []), 'range'], [q('M', [o('a')]), 'two options'], [q('M', [o('a'), o('')]), 'needs a name'], [q('M', [o('a'), o('A')]), 'same name'], [q('M', [o('a'), o('b')], { optOrder: '' }), 'order'],
+      [q('R', [o('', { min: 5, max: 5 })]), 'range'], [q('R', []), 'range'], [q('R', [o('', { min: 1, max: 5 })], { vetoPct: 0 }), 'veto limit'], [q('B', [o('a'), o('b')], { vetoPct: 101 }), 'veto limit'], [q('M', [o('a')]), 'two options'], [q('M', [o('a'), o('')]), 'needs a name'], [q('M', [o('a'), o('A')]), 'same name'], [q('M', [o('a'), o('b')], { optOrder: '' }), 'order'],
       [q('B', [o('a', { min: 9, max: 5 }), o('b')]), 'maximum'], [q('B', [o('a', { min: 1.5 }), o('b')]), 'whole'], [q('B', [o('a', { mandatory: true }), o('b')]), 'needs a minimum'], [q('B', [o('a', { min: 600, mandatory: true }), o('b', { min: 600, mandatory: true })]), 'more than the budget']]
     for (const [x, msg] of bad) expect(questionErr(x), msg).toContain(msg)
   })

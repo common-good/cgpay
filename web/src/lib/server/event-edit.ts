@@ -8,7 +8,7 @@ import { insert, remove, update } from './data'
 import { adminCan, cttyOf, toEvent } from './democracy'
 import { StepError } from './steps'
 import type { Acct } from './acct-data'
-import { dayStart, eventErr, hasOptions, questionErr, ymd, type EventIn, type OptionIn, type QuestionIn } from '../democracy'
+import { VETO_PCT, dayStart, eventErr, hasOptions, hasVetoLimit, questionErr, ymd, type EventIn, type OptionIn, type QuestionIn } from '../democracy'
 
 type Body = Record<string, unknown>
 const now = () => Math.floor(Date.now() / 1000)
@@ -51,7 +51,7 @@ export async function questionView(a: Acct, agent: number, eid: number, qid: num
   if (!q) return undefined
   const [os] = await pool.query<RowDataPacket[]>('SELECT * FROM r_options WHERE question = ? ORDER BY displayOrder, id', [qid])
   const options = os.map((o): OptionIn => ({ id: Number(o.id), text: o.text ?? '', detail: o.detail ?? '', min: Number(o.minimum), max: Number(o.maximum), mandatory: !!o.mandatory }))
-  return { ...base, question: { id: qid, event: eid, type: q.type, text: q.text ?? '', detail: q.detail ?? '', linkDiscussion: q.linkDiscussion ?? '', budget: Number(q.budget), optOrder: q.optOrder, options } as QuestionIn }
+  return { ...base, question: { id: qid, event: eid, type: q.type, text: q.text ?? '', detail: q.detail ?? '', linkDiscussion: q.linkDiscussion ?? '', budget: Number(q.budget), vetoPct: q.minVeto === null ? VETO_PCT : Math.round(Number(q.minVeto) * 1000) / 10, optOrder: q.optOrder, options } as QuestionIn }
 }
 
 /** Add or change an event; returns its id. An event that is over stays as it was, and a vote people have begun keeps its type and start. */
@@ -90,14 +90,14 @@ const optionIds = async (qid: number, eid: number) => {
 export async function saveQuestion(a: Acct, agent: number, b: Body) {
   const type = str(b.type), given = Array.isArray(b.options) ? b.options as Body[] : []
   const options = (hasOptions(type) ? given : [given[0] ?? {}]).map((o): OptionIn => ({ id: num(o?.id), text: hasOptions(type) ? str(o?.text) : '', detail: str(o?.detail), min: 'BR'.includes(type) ? num(o?.min) : 0, max: 'BR'.includes(type) ? num(o?.max) : 0, mandatory: type === 'B' && o?.mandatory === true }))
-  const q: QuestionIn = { id: num(b.id), event: num(b.event), type, text: str(b.text), detail: str(b.detail), linkDiscussion: str(b.linkDiscussion), budget: type === 'B' ? num(b.budget) : 0, optOrder: hasOptions(type) ? str(b.optOrder) : 'N', options }
+  const q: QuestionIn = { id: num(b.id), event: num(b.event), type, text: str(b.text), detail: str(b.detail), linkDiscussion: str(b.linkDiscussion), budget: type === 'B' ? num(b.budget) : 0, vetoPct: num(b.vetoPct ?? VETO_PCT), optOrder: hasOptions(type) ? str(b.optOrder) : 'N', options }
   await openEvent(a, agent, q.event)
   const err = questionErr(q)
   if (err) throw new StepError(err)
   const had = q.id ? await optionIds(q.id, q.event) : [], kept = options.map(o => o.id).filter(Boolean)
   if (kept.some(id => !had.includes(id)) || new Set(kept).size < kept.length) throw new StepError('The options have changed since you opened this page. Please reload it.')
 
-  const t = now(), row = { type, text: q.text, detail: q.detail, linkDiscussion: q.linkDiscussion, budget: q.budget, optOrder: q.optOrder }
+  const t = now(), row = { type, text: q.text, detail: q.detail, linkDiscussion: q.linkDiscussion, budget: q.budget, minVeto: hasVetoLimit(type) ? Math.round(q.vetoPct * 10) / 1000 : null, optOrder: q.optOrder }
   if (q.id) await update('r_questions', row, { id: q.id })
   const qid = q.id || (await insert('r_questions', { ...row, event: q.event, created: t })).insertId
   for (const id of had) if (!kept.includes(id)) await remove('r_options', { id })

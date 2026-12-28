@@ -1,12 +1,12 @@
 <script lang="ts">
   import Ask from '$lib/components/Ask.svelte'
-  import { OPT_ORDERS, QUESTION_TYPES, hasOptions, questionErr, type OptionIn, type QuestionIn } from '$lib/democracy'
+  import { OPT_ORDERS, QUESTION_TYPES, VETO_PCT, hasOptions, hasVetoLimit, questionErr, type OptionIn, type QuestionIn } from '$lib/democracy'
   import { goNext, post } from '$lib/steps'
 
   let { data } = $props()
   const blank = (): OptionIn => ({ id: 0, text: '', detail: '', min: 0, max: 0, mandatory: false })
   const was = data.question, title = was ? 'Edit question' : 'Add a question', eventPage = `/community/democracy/event/${data.event.id}`
-  const v = $state<QuestionIn>(was ? { ...was, options: was.options.map(o => ({ ...o })) } : { id: 0, event: data.event.id, type: '', text: '', detail: '', linkDiscussion: '', budget: 0, optOrder: 'S', options: [blank(), blank()] })
+  const v = $state<QuestionIn>(was ? { ...was, options: was.options.map(o => ({ ...o })) } : { id: 0, event: data.event.id, type: '', text: '', detail: '', linkDiscussion: '', budget: 0, vetoPct: VETO_PCT, optOrder: 'S', options: [blank(), blank()] })
   let error = $state<string | null>(null), saving = $state(false), asking = $state(false)
 
   /** What the form says, without options left entirely empty, or only the first one's numbers when the type has no options. */
@@ -72,6 +72,14 @@
       {#if v.type === 'B'}{@render number(v, 'budget', 'budget', 'How much there is to budget')}{/if}
       {#if v.type === 'R'}
         <div class="pair">{@render number(v.options[0], 'min', 'min1', 'Lowest amount')}{@render number(v.options[0], 'max', 'max1', 'Highest amount')}</div>
+      {/if}
+
+      {#if hasVetoLimit(v.type)}
+        <div class="field">
+          <label for="vetoPct">Veto limit (percent of the voters)</label>
+          <input id="vetoPct" data-testid="vetoPct" type="number" inputmode="decimal" min="0.1" max="100" step="0.1" bind:value={v.vetoPct} aria-describedby="vetoPct-hint" />
+          <small class="field-hint" id="vetoPct-hint">{v.type === 'B' ? 'An option gets nothing if this many people veto it, voting themselves or through a proxy.' : 'Shows which amounts this many people veto, voting themselves or through a proxy.'}</small>
+        </div>
       {/if}
 
       {#if hasOptions(v.type)}
