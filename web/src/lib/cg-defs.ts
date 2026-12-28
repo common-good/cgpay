@@ -75,6 +75,7 @@ export const CO_ASPECT = [4, 3]
 export const PERIODS = w('once day week month quarter year forever')
 export const PERIODLY = w('once daily weekly monthly quarterly yearly always')
 export const R_HIDE_CHANGES = w(R_MONEY_FLDS + ' pw2 vKeyPw ssnData changes init login access activated data secure vsecure stepsDone steps stepsLeft lastiCode pass oneTimePass notes picture photo thumb trust risk risks stats getAppData appData special last4bank lastip tickle payrollStart payrollEnd wentNeg') // fields whose changes are not logged
+export const A_LIST = w('ach activate changeUid chargeFrom close code deleteAcct deletePhoto editNotes editTx export followup generalInvite helpSignup makeCtty makeRules makeAdmin makeVAdmin manageAccts manageVote mutualAid nonmemberTx panel payFrom printCards printChecks recheckSsn reconcile region reverseBankTx seeAccts seeCanonic seeChanges seeDeposits seeSecure seeSsn seeTxInfo setCredit setStepDone showVotes stopCtty stopServer ten99 v verifyId whileDown') // admin permissions: the bit number in admins.can is the index
 export const REL_FLAGS = w('employee owner customer autopay r4 r5 r6 draw')
 export const REL_FLDS = w('main other otherNum permission code')
 export const CO_FLDS = w('coType website logo description shortDesc selling coFlags gross zips employees payrollStart payrollEnd staleNudge contact contactTitle mission activities checksIn checksOut founded target targetStart giftThanks')

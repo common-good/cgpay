@@ -458,14 +458,18 @@ export default {
     await p.close()
   },
 
-  /** The email open on the Show email page has this text. */
-  async soEmailShows(app: App, what: string) { await expect(app.page.frameLocator('[data-testid="email-body"]').getByText(text(app, what)).first(), `email shows "${what}"`).toBeVisible() },
+  /** What the open email says. */
+  async soEmailShows(app: App, what: string) { await this.soFrameShows(app, 'email-body', what) },
+  async soEmailRunsNoScripts(app: App) { await this.soFrameRunsNoScripts(app, 'email-body') },
 
-  /** The open email's frame allows no scripts, and no access to the page around it. */
-  async soEmailRunsNoScripts(app: App) {
-    const box = app.page.getByTestId('email-body')
-    await expect(box, 'email runs no scripts').toHaveAttribute('sandbox', /./)
-    await expect(box, 'email runs no scripts').not.toHaveAttribute('sandbox', /allow-(scripts|same-origin)/)
+  /** The frame with this id shows this text. */
+  async soFrameShows(app: App, id: string, what: string) { await expect(app.page.frameLocator(`[data-testid="${id}"]`).getByText(text(app, what)).first(), `frame "${id}" shows "${what}"`).toBeVisible() },
+
+  /** The frame with this id allows no scripts, and no access to the page around it. */
+  async soFrameRunsNoScripts(app: App, id: string) {
+    const box = app.page.getByTestId(id), at = `frame "${id}" runs no scripts`
+    await expect(box, at).toHaveAttribute('sandbox', /./)
+    await expect(box, at).not.toHaveAttribute('sandbox', /allow-(scripts|same-origin)/)
   },
 
   /** Something is visible: an element if the text looks like an element id, otherwise literal text. */

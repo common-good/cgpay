@@ -1,9 +1,9 @@
 import { uidOf } from './accounts'
 import { uidRegion, mainQid, R_REGION_MAX } from '../../src/lib/server/acct-ids'
-import { BITS, RISKS, STEPS, REL_FLAGS, DATA_FLDS, SECURE_FLDS, VSECURE_FLDS, stepNum } from '../../src/lib/cg-defs'
+import { A_LIST, BITS, RISKS, STEPS, REL_FLAGS, DATA_FLDS, SECURE_FLDS, VSECURE_FLDS, stepNum } from '../../src/lib/cg-defs'
 import { cry, decry, CRYPT_FLAG } from '../../src/lib/server/cry'
 import { serialize, unserialize, type PhpVal } from '../../src/lib/server/phpser'
-import { setVar, phpTx, firstUnused, cgUid, type Q } from './test-reset'
+import { DEMO_CTTY, EVENT_IDS, setVar, phpTx, firstUnused, cgUid, type Q } from './test-reset'
 import { updateAcct } from '../../src/lib/server/acct-data'
 import { hashPassword } from '../../src/lib/server/password'
 
@@ -15,7 +15,6 @@ const OURS = `BETWEEN ${-uidRegion(MIN)} AND ${MAX}` // the test accounts and th
 const B_MFA = 13, B_CO = 6 // defs.inc
 const CO_FLAGS = 'sellCG,flip,sponsored,ourOwn,,,,,,,,,ccOk,private,atm,,,,,,,,,,,,,,,fast,tip'.split(',') // defs.inc
 const PERMISSIONS = 'related read sell refund unused buy manage joint'.split(' ') // B_PERMISSIONS
-const A_LIST = 'ach activate changeUid chargeFrom close code deleteAcct deletePhoto editNotes editTx export followup generalInvite helpSignup makeCtty makeRules makeAdmin makeVAdmin manageAccts manageVote mutualAid nonmemberTx panel payFrom printCards printChecks recheckSsn reconcile region reverseBankTx seeAccts seeCanonic seeChanges seeDeposits seeSecure seeSsn seeTxInfo setCredit setStepDone showVotes stopCtty stopServer ten99 v verifyId whileDown'.split(' ') // admin permissions, defs.inc
 const TX_STATUSES: Record<string, number> = { canceled: -5, 'no such': -4, delayed: -3, denied: -2, open: -1, approved: 0, paid: 1 } // defs.inc
 const REQUEST_FLDS = 'nvid amount flags data payer payee purpose recursId reversesXid status goods created'.split(' ') // what doRequests() keeps
 const PERSONS = `uid BETWEEN ${-uidRegion(MIN)} AND ${MIN - 1} AND NOT (flags & ${1 << B_CO}) <> 0` // new personal accounts get the first free uids of the test accounts' region
@@ -26,7 +25,8 @@ const WHERES: Record<string, string> = {
   changes: `\`table\`='users' AND rid ${IN} ORDER BY id`,
   u_company: `uid ${OURS} ORDER BY uid`, u_relations: `(main ${OURS} OR other ${OURS}) ORDER BY reid`, u_photo: `uid ${OURS} ORDER BY uid`,
   tx_timed: `(\`from\` ${OURS} OR \`to\` ${OURS}) ORDER BY id`, r_honors: `uid ${OURS} ORDER BY id`,
-  signin_codes: `uid ${IN} ORDER BY id`, device_trust: `uid ${IN} ORDER BY id`, tin_checks: `uid ${IN} ORDER BY uid`, r_invites: `inviter ${IN} ORDER BY id`, r_user_industries: `uid ${IN} ORDER BY uid, iid`
+  signin_codes: `uid ${IN} ORDER BY id`, device_trust: `uid ${IN} ORDER BY id`, tin_checks: `uid ${IN} ORDER BY uid`, r_invites: `inviter ${IN} ORDER BY id`, r_user_industries: `uid ${IN} ORDER BY uid, iid`,
+  r_proxies: `person ${IN} ORDER BY person, priority`
 }
 const FIELDS: Record<string, string> = { // not the encrypted columns: they are not JSON-safe
   txs2: 'txid,amount,payee,created,completed,deposit,channel,xid', users: 'uid,name,fullName,flags,steps,data,activated,tickle,floor,balance,minimum,saveWeekly,backing,backingDate,backingNext,crumbs,signed,signedBy,jid,city,state,zip,latitude,longitude,risks,email,phone,secure,vsecure', // decrypted below
@@ -99,6 +99,23 @@ export async function insertInvites(q: Q, rs: Rows) {
 /** The passcode PHP emailed for a store app sign-in, from the sign-in's MFA handle (PHP's u\cryRay: P-encrypted JSON without its flag). */
 export function passcode(handle: string): string {
   return JSON.parse(decry('P', CRYPT_FLAG + handle)).nonce
+}
+
+/** Democratic events (default: a vote in the test accounts' community) and their questions. Give an event an id in EVENT_IDS, so the reset can remove it. */
+export async function insertEvents(q: Q, table: 'r_events' | 'r_questions', rs: Rows) {
+  for (const r of rs) {
+    const eid = Number(table === 'r_events' ? r.id : r.event)
+    if (!(eid >= EVENT_IDS[0] && eid <= EVENT_IDS[1])) throw new Error(`test op insert ${table}: give the event an id from ${EVENT_IDS.join(' to ')}`)
+    await q(`INSERT INTO ${table} SET ?`, [table === 'r_events' ? { ctty: DEMO_CTTY, type: 'V', ...r } : r])
+  }
+}
+
+/** Test accounts' proxies: person, proxy, priority (1 the proxy, 2 the alternate). */
+export async function insertProxies(q: Q, rs: Rows) {
+  for (const r of rs) {
+    if (!inRange(r.person)) throw new Error(`test op insert r_proxies: bad row ${JSON.stringify(r)}`)
+    await q('INSERT INTO r_proxies SET ?', [r])
+  }
 }
 
 /** Relate accounts (test accounts or ones a scenario signed up): each row has main, other and permission by name, as PHP's newRelation() makes them. */

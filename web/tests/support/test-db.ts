@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import { reset, phpQ } from './test-reset'
+import { reset, phpQ, type Q } from './test-reset'
 import * as ops from './test-ops'
 
 // The scenarios' test data, done in node as PHP's test endpoint (testops() in cgmembers rcredits/forms/api.inc) did it, signed in as PHP's own DB user:
@@ -19,9 +19,10 @@ export class TestDb {
     return ops.update(table, rows)
   }
 
-  /** Add transactions or invoices between test accounts, made the way the PHP features make them (txs: uid1, uid2, amt, for1, for2; tx_requests: payer, payee, amount, purpose), or invitations (r_invites: inviter, email, code). */
-  insert(table: 'txs' | 'tx_requests' | 'r_invites', rows: Record<string, unknown>[]) {
-    return ({ txs: ops.insertTxs, tx_requests: ops.insertRequests, r_invites: ops.insertInvites })[table](phpQ(), rows)
+  /** Add transactions or invoices between test accounts, made the way the PHP features make them (txs: uid1, uid2, amt, for1, for2; tx_requests: payer, payee, amount, purpose), invitations (r_invites: inviter, email, code), democratic events (r_events) with their questions (r_questions), or proxies (r_proxies: person, proxy, priority). */
+  insert(table: 'txs' | 'tx_requests' | 'r_invites' | 'r_events' | 'r_questions' | 'r_proxies', rows: Record<string, unknown>[]) {
+    return ({ txs: ops.insertTxs, tx_requests: ops.insertRequests, r_invites: ops.insertInvites, r_proxies: ops.insertProxies,
+      r_events: (q: Q, rs: typeof rows) => ops.insertEvents(q, 'r_events', rs), r_questions: (q: Q, rs: typeof rows) => ops.insertEvents(q, 'r_questions', rs) })[table](phpQ(), rows)
   }
 
   /** Relate test accounts: each row has main, other and permission (a name like "manage"). Initialize removes them again. */
