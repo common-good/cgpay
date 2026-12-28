@@ -71,6 +71,15 @@ Scenario: A member with MFA gets the passcode if skipping is turned off
   And signed in as "Bea"
   And count "app_tokens" is 2
 
+Scenario: An administrator's card is refused
+  An online server refuses an administrator's card. The local one takes it, so that these scenarios can use Abe's.
+  Given server is demo
+  And server refuses "card" with "admin-card"
+  When scan "Abe test card" to "charge"
+  And click "btn-switch"
+  Then error "An administrator cannot sign in by card. Sign in with your password instead."
+  And count "app_tokens" is 1
+
 Rule: In demo a real card goes back to the real environment, with the cardholder's password
 
 Scenario: A real card switches back

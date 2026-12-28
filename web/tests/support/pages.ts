@@ -341,6 +341,11 @@ export default {
     await app.page.context().route(`**/api/app/${endpoint}`, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>Fatal error</body></html>' }))
   },
 
+  /** From now on the live site refuses this /api/app endpoint with this error code, for a refusal the local server never gives. */
+  async serverRefuses(app: App, endpoint: string, error: string) {
+    await app.page.context().route(`**/api/app/${endpoint}`, r => r.fulfill({ status: 403, json: { error } }))
+  },
+
   /** From now on the live site takes this long to answer this /api/app endpoint (no answer, if the connection is gone by then). */
   async serverSlow(app: App, endpoint: string, seconds: number) {
     await app.page.context().route(`**/api/app/${endpoint}`, async r => {
