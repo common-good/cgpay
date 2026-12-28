@@ -14,7 +14,7 @@ import { proxiesErr } from '../proxies'
 
 const PLACEHOLDERS = [2, 3] // defs.inc DEFAULT_PROXIES: accounts that never vote, for a member with nobody to choose yet
 
-const SHARES = '%s:10:"shareVotes";i:1;%' // in the account's serialized data: the people they represent may see their votes
+const SHARES = '"shareVotes";(i:1|s:1:"1");' // in the account's serialized data: the people they represent may see their votes
 
 type Choice = { uid: number, name: string, group: string, shares: boolean }
 
@@ -32,7 +32,7 @@ async function choicesFor(uid: number, chosen: number[]) {
   const ctty = Number(me.community), region = uidRegion(ctty) === ctty
   const near = '((p.state = ? AND p.city = ?) OR p.zip = ?)', nearArgs = [me.state, me.city, me.zip]
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT a.id, p.fullName, a.data LIKE ? shares, p.city, s.abbreviation st, ${near} near,
+    `SELECT a.id, p.fullName, a.data REGEXP ? shares, p.city, s.abbreviation st, ${near} near,
        a.id IN (SELECT IF(inviter = ?, invitee, inviter) FROM r_invites WHERE (inviter = ? OR invitee = ?) AND invitee > 0) friend
      FROM accounts a JOIN upeople p ON p.id = a.id LEFT JOIN r_states s ON s.id = p.state
      WHERE a.id > 1 AND a.id <> ? AND NOT a.flags & ${bitMask('co')}
@@ -65,7 +65,7 @@ export type ProxyVote = { name: string, alternate: boolean, votes: { option: num
 export async function sharedVotes(uid: number, question: number): Promise<ProxyVote[]> {
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT r.proxy, r.priority, p.fullName FROM r_proxies r JOIN accounts a ON a.id = r.proxy JOIN upeople p ON p.id = a.id
-     WHERE r.person = ? AND r.priority IN (1, 2) AND a.data LIKE ? AND a.flags & ${bitMask('ok')} ORDER BY r.priority`, [uid, SHARES])
+     WHERE r.person = ? AND r.priority IN (1, 2) AND a.data REGEXP ? AND a.flags & ${bitMask('ok')} ORDER BY r.priority`, [uid, SHARES])
   const all = await Promise.all(rows.map(async r => ({ name: String(r.fullName ?? ''), alternate: Number(r.priority) === 2, votes: await myVotes(Number(r.proxy), question) })))
   return all.flatMap(({ votes, ...p }) => votes ? [{ ...p, votes: votes.map(v => ({ option: v.option, grade: v.grade, gradeMax: v.gradeMax ?? -1, veto: !!v.veto })) }] : [])
 }

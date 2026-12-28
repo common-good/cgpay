@@ -6,7 +6,7 @@ import { hasBit } from '$lib/cg-defs'
 
 export const load: PageServerLoad = async ({ parent }) => {
   const { user } = await parent()
-  if (!user) throw redirect(302, '/login')
+  if (!user) throw redirect(302, '/login?to=/settings/proxies') // the way in from an emailed link
   if (!user.manage) throw error(403, 'You cannot change this account\'s settings.')
   const a = await getAcct(user.uid)
   if (!a) throw error(404, 'No such account.')

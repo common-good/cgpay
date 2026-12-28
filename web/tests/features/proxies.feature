@@ -106,10 +106,24 @@ Rule: A proxy's votes stay private unless the proxy shares them
 
 Scenario: A member who can be chosen as a proxy is asked once, and shares
   Given signed in as "Dee"
+  When on page ""
+  And click "btn-share-yes"
+  Then see not "share-card"
   And these "users" rows:
-  | uid | steps    |
-  | Bea | 16777215 |
-  | Dee | 16777215 |
+  | uid | shareVotes |
+  | Dee | 1          |
+
+  When reload
+  Then see "balance"
+  And see not "share-card"
+
+Scenario: A member sees how a proxy who shares voted, but not the alternate who does not, nor any comment
+  Given signed in as "Bea"
+  And these "users" rows:
+  | uid | steps    | shareVotes |
+  | Bea | 16777215 | 0          |
+  | Dee | 16777215 | 1          |
+  | Flo | 16777215 | 0          |
   And these "r_events" rows:
   | id     | event       | start   | end     |
   | 900001 | Annual Vote | %now-1d | %now+2d |
@@ -127,22 +141,9 @@ Scenario: A member who can be chosen as a proxy is asked once, and shares
   | person | proxy | priority |
   | Bea    | Dee   | 1        |
   | Bea    | Flo   | 2        |
-  When on page ""
-  And click "btn-share-yes"
-  Then see not "share-card"
-  And these "users" rows:
-  | uid | shareVotes |
-  | Dee | 1          |
-
-  When reload
-  Then see "balance"
-  And see not "share-card"
-
-  When signed in as "Bea"
-  And on page "community/democracy/vote/900011"
+  When on page "community/democracy/vote/900011"
   And click "btn-shared-1"
-  Then see "See how Dee Four, your proxy, voted"
-  And see "yes"
+  Then text "shared-1": "See how Dee Four, your proxy, voted yes"
   And see not "shared-2"
   And see not "Oh please"
 
@@ -188,3 +189,16 @@ Scenario: Nobody is asked, or answers, for a company
   Then reply row:
   | http | message                |
   | 400  | Companies do not vote. |
+
+Rule: An emailed link leads to the proxies after signing in
+
+Scenario: A member follows an old emailed link, not signed in
+  Given signed in as "nobody"
+  When on PHP page "prox/page=Proxy&priority=1&allow=individual&qid=NEWZPB&ecode=x"
+  Then on page "login?to=/settings/proxies"
+
+  When input:
+  | identifier | password |
+  | Bea Two    | k        |
+  And click "btn-signin"
+  Then on page "settings/proxies"
