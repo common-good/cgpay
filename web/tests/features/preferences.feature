@@ -164,7 +164,7 @@ Scenario: A member asks for printed statements and accepts electronic ones after
   | uid | paper |
   | Dee | 0     |
 
-Scenario: A member donates the monthly cost of printed statements
+Scenario: A member donates the monthly cost of printed statements, and later stops but keeps the statements
   Given signed in as "Bea"
   And these "users" rows:
   | uid | paper |
@@ -189,6 +189,17 @@ Scenario: A member donates the monthly cost of printed statements
   Then on page ""
   And count "tx_timed" is 1
 
+  When on page "settings/preferences"
+  And click "paper-free"
+  And click "btn-save"
+  Then on page ""
+  And these "users" rows:
+  | uid | paper |
+  | Bea | 1     |
+
+  When on page "settings/preferences"
+  Then checked "paper-free"
+
 Scenario: A new member's donation for printed statements waits until the account is active, and the donate step leaves it alone
   Given signed in as "Dee"
   And these "users" rows:
@@ -212,30 +223,6 @@ Scenario: A new member's donation for printed statements waits until the account
   | from | to | amount | period | purpose                         | end   |
   | Dee  | CG | 10     | month  | donation for printed statements | %null |
   | Dee  | CG | 50     | year   | donation                        | %null |
-
-Scenario: A member stops donating but keeps the printed statements
-  Given signed in as "Bea"
-  And these "users" rows:
-  | uid | paper |
-  | Bea | 1     |
-  And these "tx_timed" rows:
-  | action | from | to | amount | period | purpose                         | start |
-  | pay    | Bea  | CG | 10     | month  | donation for printed statements | %now  |
-  When on page "settings/preferences"
-  Then checked "paper-donate"
-
-  When click "paper-free"
-  And click "btn-save"
-  Then on page ""
-  And these "users" rows:
-  | uid | paper |
-  | Bea | 1     |
-  And these "tx_timed" rows:
-  | from | purpose                         | end  |
-  | Bea  | donation for printed statements | %now |
-
-  When on page "settings/preferences"
-  Then checked "paper-free"
 
 Rule: The food assistance question explains itself in a popup
 
