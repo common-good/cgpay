@@ -90,8 +90,8 @@
               <textarea id="optdetail{i + 1}" data-testid="optdetail{i + 1}" rows="2" bind:value={o.detail}></textarea>
             </div>
             {#if v.type === 'B'}
-              <div class="pair">{@render number(o, 'min', `min${i + 1}`, 'Least to fund')}{@render number(o, 'max', `max${i + 1}`, 'Most to fund (0 for no limit)')}</div>
-              <label class="check"><input type="checkbox" data-testid="mandatory{i + 1}" bind:checked={o.mandatory} /> Must get at least the least amount</label>
+              <div class="pair">{@render number(o, 'min', `min${i + 1}`, 'Minimum')}{@render number(o, 'max', `max${i + 1}`, 'Maximum (0 for none)')}</div>
+              <label class="check"><input type="checkbox" data-testid="mandatory{i + 1}" bind:checked={o.mandatory} /> Has to get at least that much</label>
             {/if}
           </section>
         {/each}
@@ -121,7 +121,7 @@
   .page-narrow { max-width: 760px; }
   .page-head { margin: 0; }
   h2 { font-size: var(--fs-md); margin: 0; }
-  fieldset.stack { display: flex; }
+  fieldset.stack { display: flex; gap: var(--sp-4); }
   .option { border-top: 1px solid var(--cg-border); padding-top: var(--sp-4); }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); align-items: end; }
 </style>

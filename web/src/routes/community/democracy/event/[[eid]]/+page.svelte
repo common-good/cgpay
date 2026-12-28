@@ -81,5 +81,5 @@
   .page-narrow { max-width: 760px; }
   .page-head { margin: 0; }
   h2 { font-size: var(--fs-md); margin: 0; }
-  fieldset.stack { display: flex; }
+  fieldset.stack { display: flex; gap: var(--sp-4); }
 </style>
