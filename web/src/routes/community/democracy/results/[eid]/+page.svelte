@@ -7,7 +7,7 @@
   // PHP's page opens the comments and details with a script; here they are always open.
   const STYLE = `body { margin: 16px; font: 16px/1.5 system-ui, sans-serif; color: #1a1f1c; overflow-wrap: anywhere; } a.btn { display: none; }
     .well { padding-bottom: 16px; border-bottom: 1px solid #e1e6e1; } .comment, .detail { margin: 4px 0 8px 16px; color: #59615d; font-size: 14px; }
-    blockquote { margin: 12px 0; } table { border-collapse: collapse; } th, td { padding: 4px 8px; border: 1px solid #e1e6e1; text-align: right; }`
+    blockquote { margin: 12px 0; } table { border-collapse: collapse; overflow-wrap: normal; } th, td { padding: 4px 8px; border: 1px solid #e1e6e1; text-align: right; }`
   const page = $derived(`<base target="_top"><style>${STYLE}</style>${kept.map(q => q.result).join('\n')}`)
 </script>
 

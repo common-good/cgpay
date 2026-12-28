@@ -68,6 +68,11 @@ export const ALLOWLIST: Record<string, { ops: Op[]; columns: string[]; keys?: st
   r_user_industries: {
     ops: ['insert', 'remove'],
     columns: ['uid', 'iid']
+  },
+  // Same review. A member's choice of proxy (priority 1) and alternate (2) (proxies.ts), as Acct::proxy writes them.
+  r_proxies: {
+    ops: ['insert', 'update'],
+    columns: ['person', 'proxy', 'priority']
   }
 }
 

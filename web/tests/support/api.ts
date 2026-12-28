@@ -26,7 +26,8 @@ async function tin(app: App, op: string, data: object) {
 export default {
   /** Post the row to /api/<path>, signed in as whoever the browser is; the reply is kept for the Then steps. */
   async post(app: App, path: string, table: { raw(): string[][] }) {
-    const res = await app.page.request.post(`/api/${path}`, { data: tableData(table, 'row', app) as object })
+    const from = app.page.url(), headers: Record<string, string> = from.startsWith('http') ? { origin: new URL(from).origin } : {} // as a browser would
+    const res = await app.page.request.post(`/api/${path}`, { data: tableData(table, 'row', app) as object, headers })
     app.reply = { http: res.status(), ...flat(await res.json().catch(() => ({}))) }
   },
 
