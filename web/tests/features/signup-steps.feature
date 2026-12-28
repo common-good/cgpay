@@ -1,7 +1,7 @@
 Feature: The agreement and email check steps
   As a member, or the manager of a new company
-  I sign the Agreement and prove the email address, when signup did not already do it
-  So that the account can be activated
+  I sign the Agreement and prove the email address, when signup did not already do it, and hear when signup is complete
+  So that the account can be activated, and I know when I can use it
 
 Rule: The Agreement step is for a member who has not signed
 
@@ -54,3 +54,40 @@ Scenario: A member whose address is verified goes to the contact page
   Given signed in as "Dee"
   When on page "settings/verifyemail"
   Then on page "settings/contact"
+
+Rule: After the last step the dashboard says once that signup is complete, and whether the account is ready to use
+
+Scenario: A new member who needs no approval finishes signup, then changes a setting
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft   |
+  | Dee | 0  | 0      | 0         | 0     | person | preferences |
+  When on page "settings/preferences"
+  And click "statements-electronic"
+  And click "btn-consent"
+  And click "btn-save"
+  Then on page ""
+  And text "msg": "Your information has been saved. Your signup is complete, and your account is ready to use. You can now pay and receive payments. Thank you for joining us!"
+  And these "users" rows:
+  | uid | ok | member | task | stepsLeft |
+  | Dee | 1  | 1      |      |           |
+
+  When on page "settings/preferences"
+  And click "btn-save"
+  Then on page ""
+  And text "msg": "Your information has been saved."
+
+Scenario: A new member whom staff must approve finishes signup
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | federalId | steps | task   | stepsLeft   |
+  | Dee | 0  | 0      | 0         |           | 0     | person | preferences |
+  When on page "settings/preferences"
+  And click "statements-electronic"
+  And click "btn-consent"
+  And click "btn-save"
+  Then on page ""
+  And text "msg": "Your information has been saved. Your signup is complete. Your account will be ready to use as soon as a staff member approves it. You will get an email then."
+  And these "users" rows:
+  | uid | ok | member | task |
+  | Dee | 0  | 1      |      |
