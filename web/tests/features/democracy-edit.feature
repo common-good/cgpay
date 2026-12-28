@@ -136,10 +136,13 @@ Scenario: A vote manager looks at a question after someone began to vote
   Then see "fixed"
   And see not "btn-save"
 
-  When post "/api/democracy/question":
+  When post "democracy/question":
   | id     | event  | type | text          |
   | 900011 | 900001 | Y    | Shall we not? |
-  Then these "r_questions" rows:
+  Then reply row:
+  | http | message                                                        |
+  | 400  | People have begun to vote, so the questions cannot be changed. |
+  And these "r_questions" rows:
   | id     | text      |
   | 900011 | Shall we? |
 
@@ -153,10 +156,13 @@ Scenario: A member without the permission tries to edit
   When on page "community/democracy/event/900001"
   Then see "You cannot edit events for this community."
 
-  When post "/api/democracy/event":
+  When post "democracy/event":
   | id     | type | event  | start   | end     |
   | 900001 | V    | Hacked | %ymd+1d | %ymd+3d |
-  Then these "r_events" rows:
+  Then reply row:
+  | http | message                                    |
+  | 400  | You cannot edit events for this community. |
+  And these "r_events" rows:
   | id     | event       |
   | 900001 | Annual Vote |
 
@@ -171,10 +177,13 @@ Scenario: A vote manager tries to edit another community's event
   When on page "community/democracy/event/900001"
   Then see "There is no such event."
 
-  When post "/api/democracy/event":
+  When post "democracy/event":
   | id     | type | event  | start   | end     |
   | 900001 | V    | Hacked | %ymd+1d | %ymd+3d |
-  Then these "r_events" rows:
+  Then reply row:
+  | http | message                 |
+  | 400  | There is no such event. |
+  And these "r_events" rows:
   | id     | event  |
   | 900001 | Theirs |
 
