@@ -13,6 +13,7 @@
   const MESSAGES: Record<string, string> = {
     'bad-card': 'That card is not valid.', 'wrong-kind': 'That card cannot be used here.', 'bad-login': 'That password is not right.', 'password-needed': 'Enter the cardholder\'s password.',
     flooding: 'Too many attempts. Try again later.', 'bad-code': 'That code is not right.', expired: 'That code has expired. Scan the card again.', 'bad-handle': 'That code has expired. Scan the card again.',
+    'admin-card': 'An administrator cannot sign in by card. Sign in with your password instead.',
     'not-ok': 'This account cannot sign in yet.', 'weak-admin-password': 'Your administrator password is too weak. Please reset it.', offline: 'No connection. Connect to the internet to switch.'
   }
 
