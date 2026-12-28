@@ -48,7 +48,7 @@
           {#if data.why}
             <p class="alert alert-warn" data-testid="cannot-vote"><span>{data.why === 'co' ? 'Companies cannot vote.' : 'You cannot vote on behalf of someone else.'} <a class="link" href={phpUrl(`change-account/acct=${data.agent}`)} data-testid="btn-switch">Switch to your personal account</a></span></p>
           {:else}
-            <a class="btn btn-primary" href={phpUrl('community/events/vote=1')} data-testid="btn-vote">{e.type === 'V' ? 'Vote' : 'Grade the proposals'}</a>
+            <a class="btn btn-primary" href={e.type === 'V' ? '/community/democracy/vote' : phpUrl('community/events/vote=1')} data-testid="btn-vote">{e.type === 'V' ? 'Vote' : 'Grade the proposals'}</a>
           {/if}
         {/if}
         {#if data.admin}<a class="link" href={edit(e.id)} data-testid="btn-edit-current">Edit</a>{/if}

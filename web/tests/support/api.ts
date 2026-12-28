@@ -16,10 +16,10 @@ function flat(o: Record<string, unknown>, prefix = ''): Record<string, unknown> 
 
 const E2E_STRIPE_SECRET = 'whsec_e2e' // STRIPE_IDENTITY_WEBHOOK_SECRET of the test server (playwright.config.ts)
 
-// A call to the app's IRS TIN Matching endpoints, as PHP makes it (server to server, with the shared secret)
-async function tin(app: App, op: string, data: object) {
-  const res = await app.page.request.post(`/api/tin/${op}`, { headers: { 'x-cg-internal-token': process.env.PHP_SSO_SECRET ?? '' }, data })
-  if (!res.ok()) throw new Error(`/api/tin/${op} said ${res.status()} ${await res.text()}`)
+// A call to one of the app's endpoints as PHP makes it (server to server, with the shared secret)
+async function asPhp(app: App, path: string, data: object = {}) {
+  const res = await app.page.request.post(`/api/${path}`, { headers: { 'x-cg-internal-token': process.env.PHP_SSO_SECRET ?? '' }, data })
+  if (!res.ok()) throw new Error(`/api/${path} said ${res.status()} ${await res.text()}`)
   return await res.json()
 }
 
@@ -48,13 +48,16 @@ export default {
   },
 
   /** The test server's fake IRS (TIN Matching) does not answer, or answers again. */
-  async irsDown(app: App, down: boolean) { await tin(app, 'fake', { down }) },
+  async irsDown(app: App, down: boolean) { await asPhp(app, 'tin/fake', { down }) },
 
   /** The daily IRS run (PHP's cron starts it), with every check waiting for it due now. */
   async irsDaily(app: App) {
     await phpQ()(`UPDATE tin_checks SET nextAt=0 WHERE uid BETWEEN ${uidOf('Abe')} AND ${uidOf('Ida')}`)
-    app.reply = flat(await tin(app, 'daily', { wait: true }))
+    app.reply = flat(await asPhp(app, 'tin/daily', { wait: true }))
   },
+
+  /** PHP's hourly cron has node count the votes that have ended. */
+  async countVotes(app: App) { app.reply = await asPhp(app, 'democracy/close') },
 
   /** Define a variable as a field of the last reply (named as in reply row:), to send in a later post. */
   setVarFromReply(app: App, name: string, field: string) {

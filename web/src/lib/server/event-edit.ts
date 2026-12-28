@@ -8,6 +8,7 @@ import { insert, remove, update } from './data'
 import { adminCan, cttyOf, toEvent } from './democracy'
 import { StepError } from './steps'
 import type { Acct } from './acct-data'
+import { bitMask, stepNum, taskSteps } from '../cg-defs'
 import { VETO_PCT, dayStart, eventErr, hasOptions, hasVetoLimit, questionErr, ymd, type EventIn, type OptionIn, type QuestionIn } from '../democracy'
 
 type Body = Record<string, unknown>
@@ -27,16 +28,25 @@ async function eventOf(ctty: number, eid: number) {
 
 const begun = async (eid: number) => (await pool.query<RowDataPacket[]>('SELECT 1 FROM r_ballots b JOIN r_questions q ON q.id = b.question WHERE q.event = ? LIMIT 1', [eid]))[0].length > 0
 
+/** How many of a community's voting members voted themselves in an event, and the names of those who did not. */
+async function turnout(eid: number, ctty: number) {
+  const all = taskSteps('vote').reduce((m, k) => m | 1n << BigInt(stepNum(k)), 0n)
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT p.fullName, EXISTS(SELECT 1 FROM r_ballots b JOIN r_questions q ON q.id = b.question WHERE q.event = ? AND b.voter = a.id AND b.proxy = a.id) voted FROM accounts a JOIN upeople p ON p.id = a.id
+     WHERE a.community = ? AND a.flags & ${bitMask('ok')} AND NOT a.flags & ${bitMask('co')} AND a.steps & ${all} = ${all} ORDER BY p.fullName`, [eid, ctty])
+  return { voted: rows.filter(r => Number(r.voted)).length, not: rows.filter(r => !Number(r.voted)).map(r => String(r.fullName ?? '')) }
+}
+
 /** The event page: the event (null for a new one) and a vote's questions. undefined if there is no such event, null if it is not this person's to edit. */
 export async function eventView(a: Acct, agent: number, eid: number) {
   const ctty = await editable(a, agent)
   if (!ctty) return null
-  if (!eid) return { ctty: ctty.name, event: null, questions: [], fixed: false, over: false }
+  if (!eid) return { ctty: ctty.name, event: null, questions: [], fixed: false, over: false, voting: null }
   const e = await eventOf(ctty.id, eid)
   if (!e) return undefined
   const [qs] = await pool.query<RowDataPacket[]>('SELECT id, text, type FROM r_questions WHERE event = ? ORDER BY id', [eid])
   const { start, end, ...rest } = e
-  return { ctty: ctty.name, event: { ...rest, start: ymd(start), end: ymd(end) }, questions: qs.map(q => ({ id: Number(q.id), text: String(q.text ?? ''), type: String(q.type) })), fixed: await begun(eid), over: end <= now() }
+  return { ctty: ctty.name, event: { ...rest, start: ymd(start), end: ymd(end) }, questions: qs.map(q => ({ id: Number(q.id), text: String(q.text ?? ''), type: String(q.type) })), fixed: await begun(eid), over: end <= now(), voting: e.type === 'V' && start <= now() ? await turnout(eid, ctty.id) : null }
 }
 
 /** The question page: the question (null for a new one) with its options. undefined and null as for eventView. */

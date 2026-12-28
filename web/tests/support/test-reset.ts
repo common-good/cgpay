@@ -69,7 +69,7 @@ async function resetIn(q: Q, rows: Record<string, Rows>) {
   await q(`DELETE FROM r_user_industries WHERE uid ${IN}`)
   await q(`DELETE FROM r_invites WHERE inviter ${IN}`)
   await q(`DELETE FROM r_proxies WHERE person ${IN}`)
-  for (const t of ['r_options', 'r_ballots']) await q(`DELETE t FROM ${t} t JOIN r_questions q ON q.id = t.question WHERE q.event >= ?`, [EVENT_IDS[0]])
+  for (const t of ['r_options', 'r_ballots', 'r_sealed_ballots']) await q(`DELETE t FROM ${t} t JOIN r_questions q ON q.id = t.question WHERE q.event >= ?`, [EVENT_IDS[0]])
   await q('DELETE FROM r_questions WHERE event >= ?', [EVENT_IDS[0]])
   await q('DELETE FROM r_events WHERE id >= ?', [EVENT_IDS[0]])
   await q(`DELETE FROM flood WHERE event LIKE 'failed_login_attempt_%' OR event = 'cgpay_tell'`) // the test database only: failed sign-ins (by address, and by account from an address) and node's notices to the staff (5 an hour) would otherwise pile up across scenarios

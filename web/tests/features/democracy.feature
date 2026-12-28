@@ -19,7 +19,7 @@ Scenario: A voting member looks while a vote is open
   When on page "community/democracy"
   Then text "current-event": "Annual Vote"
   And text "current-details": "See the plan"
-  And link "btn-vote" goes to "php:community/events/vote=1"
+  And link "btn-vote" goes to "community/democracy/vote"
   And text "coming-1": "Spring Meet"
   And text "past-1": "Old Vote"
   And text "past-2": "Call Round 1"
@@ -100,7 +100,7 @@ Scenario: A voting member reads the results of a vote
   And frame "results" shows "What Color is Best?"
   And frame "results" shows "I like red"
   And frame "results" runs no scripts
-  And see "not-tallied"
+  And see "not-counted"
 
 Scenario: Nobody reads the results of an open vote or of another community's vote
   Given signed in as "Bea"

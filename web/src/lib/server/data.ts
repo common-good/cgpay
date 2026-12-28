@@ -74,7 +74,7 @@ export const ALLOWLIST: Record<string, { ops: Op[]; columns: string[]; keys?: st
     ops: ['insert', 'update'],
     columns: ['person', 'proxy', 'priority']
   },
-  // Same review. Democratic events, their questions and the options (event-edit.ts). PHP's code only reads these now, except a question's result.
+  // Same review. Democratic events, their questions and the options (event-edit.ts). PHP's code only reads these now, except the results of votes cast in PHP.
   r_events: {
     ops: ['insert', 'update'],
     columns: ['ctty', 'type', 'event', 'details', 'start', 'end'],
@@ -82,13 +82,22 @@ export const ALLOWLIST: Record<string, { ops: Op[]; columns: string[]; keys?: st
   },
   r_questions: {
     ops: ['insert', 'update', 'remove'],
-    columns: ['event', 'type', 'text', 'detail', 'linkDiscussion', 'budget', 'minVeto', 'optOrder', 'created'],
+    columns: ['event', 'type', 'text', 'detail', 'linkDiscussion', 'budget', 'minVeto', 'optOrder', 'result', 'created'],
     keys: ['id']
   },
   r_options: {
     ops: ['insert', 'update', 'remove'],
     columns: ['question', 'text', 'detail', 'displayOrder', 'minimum', 'maximum', 'mandatory', 'modified', 'created'],
     keys: ['id']
+  },
+  // Same review. Who voted (PHP's table) and, encrypted and without saying who, how (node's own) (ballots.ts).
+  r_ballots: {
+    ops: ['insert', 'remove'],
+    columns: ['question', 'voter', 'proxy', 'created']
+  },
+  r_sealed_ballots: {
+    ops: ['insert', 'update', 'remove'],
+    columns: ['id', 'question', 'votes']
   }
 }
 

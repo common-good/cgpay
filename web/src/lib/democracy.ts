@@ -1,3 +1,5 @@
+import { BLANK } from './tally'
+
 const day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' })
 
 /** A unix time as a date, like Mar 12, 2022. */
@@ -67,4 +69,50 @@ export function questionErr(q: QuestionIn): string | null {
   if (q.options.some(o => !whole(o.min) || !whole(o.max) || (o.max && o.max < o.min))) return 'An option\'s minimum and maximum have to be whole numbers, the maximum no less than the minimum.'
   if (q.options.some(o => o.mandatory && !o.min)) return 'An option that must be funded needs a minimum.'
   return q.options.reduce((s, o) => s + (o.mandatory ? o.min : 0), 0) > q.budget ? 'The options that must be funded need more than the budget.' : null
+}
+
+/** A ballot as the voter fills it in, one entry per option. grade: for a multiple choice question 0 (E) to 13 (A+), for a budget the percent times 10, for a range the lowest amount (gradeMax the highest), for yes or no 1 or 0. */
+export type VoteIn = { option: number, grade: number, gradeMax: number, veto: boolean, text: string }
+
+export const canVeto = (type: string) => 'MBR'.includes(type)
+const COMMENT_MAX = 2000, ESSAY_MAX = 10_000
+
+/** Nothing is filled in: the voter leaves this question to a proxy. */
+export const isBlank = (votes: VoteIn[]) => votes.every(v => v.grade === BLANK && !v.veto && !v.text)
+
+/** What is wrong with these votes on a question of this type, in the browser and again on the server. range: the options' minimum and maximum. */
+export function voteErr(type: string, votes: VoteIn[], range: { min: number, max: number }): string | null {
+  if (votes.some(v => v.text.length > (type === 'E' ? ESSAY_MAX : COMMENT_MAX))) return `Please keep each ${type === 'E' ? 'essay' : 'comment'} under ${(type === 'E' ? ESSAY_MAX : COMMENT_MAX).toLocaleString('en-US')} characters.`
+  if (votes.some(v => v.veto && !canVeto(type))) return 'You cannot veto on this question.'
+  if (votes.some(v => v.veto && !v.text)) return 'Please give your reason for each veto.'
+  const graded = votes.filter(v => v.grade !== BLANK && !(v.veto && type !== 'R')), ok = (max: number, min = 0) => graded.every(v => Number.isInteger(v.grade) && v.grade >= min && v.grade <= max)
+  switch (type) {
+    case 'M': return ok(13) ? null : 'Please choose a grade from the list.'
+    case 'Y': return ok(1) ? null : 'Please choose yes or no.'
+    case 'E': return graded.length ? 'An essay question has no grades.' : null
+    case 'B': {
+      if (!ok(1000)) return 'Please give each option from 0 to 100 percent.'
+      const total = graded.reduce((s, v) => s + v.grade, 0)
+      return total === 1000 || votes.every(v => v.veto) ? null : `Your percentages have to add up to 100. They add up to ${total / 10}.`
+    }
+    case 'R': return ok(range.max, range.min) && graded.length && graded.every(v => Number.isInteger(v.gradeMax) && v.gradeMax >= v.grade && v.gradeMax <= range.max) ? null : `Please choose a lowest and a highest amount, from ${range.min.toLocaleString('en-US')} to ${range.max.toLocaleString('en-US')}.`
+  }
+  return 'There is no such type of question.'
+}
+
+/** The parts of a stored grade: the letter's place (0 is E, 4 is A) and -1, 0 or 1 for a minus, nothing or a plus. */
+export const gradeParts = (grade: number) => { const i = Math.min(4, Math.round(grade / 3)); return { i, sign: grade - i * 3 } }
+
+/** One vote as text, as the list of all ballots shows it. */
+export function voteText(type: string, v: { grade: number, gradeMax: number, veto: boolean }) {
+  const n = (x: number) => x.toLocaleString('en-US'), range = `${n(v.grade)} to ${n(v.gradeMax)}`
+  if (v.veto) return type === 'R' && v.grade !== BLANK ? `veto beyond ${range}` : 'veto'
+  if (v.grade === BLANK) return '-'
+  return type === 'M' ? letter(v.grade) : type === 'B' ? `${v.grade / 10}%` : type === 'R' ? range : v.grade ? 'yes' : 'no'
+}
+
+/** A grade from 0 to 13 as a letter: 0 is E, 13 is A+. Averages are rounded to the nearest. */
+export function letter(grade: number) {
+  const { i, sign } = gradeParts(Math.round(grade))
+  return 'EDCBA'[i] + ['-', '', '+'][sign + 1]
 }

@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test'
 import { reset, phpQ, type Q } from './test-reset'
 import * as ops from './test-ops'
+import { insertVotes, voteRows } from './votes'
 
 // The scenarios' test data, done in node as PHP's test endpoint (testops() in cgmembers rcredits/forms/api.inc) did it, signed in as PHP's own DB user:
 // initialize (reset to the default test accounts), update, insert ("txs" or "tx_requests", between test accounts), relate, admins, rows, signups and
@@ -28,6 +29,10 @@ export class TestDb {
   /** Relate test accounts: each row has main, other and permission (a name like "manage"). Initialize removes them again. */
   relate(rows: Record<string, unknown>[]) { return ops.relate(phpQ(), rows) }
   admins(rows: Record<string, unknown>[]) { return ops.admins(phpQ(), rows) }
+
+  /** Members' votes, decrypted, one row per voter and option (votes.ts). */
+  votes() { return voteRows(phpQ()) }
+  insertVotes(rows: Record<string, unknown>[]) { return insertVotes(phpQ(), rows) }
 
   /** All the test accounts' records in a table (txs, tx_requests, grants, app_tokens, app_migrations, users without its encrypted columns, txs2, tx_disputes, or the changes made to the users), in key order. */
   rows(table: string): Promise<Record<string, unknown>[]> { return ops.rows(phpQ(), table) }
