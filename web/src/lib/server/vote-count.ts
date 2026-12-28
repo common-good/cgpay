@@ -4,7 +4,7 @@
 import type { RowDataPacket } from 'mysql2'
 import pool from './db'
 import { update } from './data'
-import { ballotId, unseal, type Said } from './sealed'
+import { ballotId, listCode, unseal, type Said } from './sealed'
 import { secret } from './ballots'
 import { cttyOf, isVoter, toEvent } from './democracy'
 import type { Acct } from './acct-data'
@@ -40,7 +40,7 @@ async function ballotsOn(question: number) {
     const id = ballotId(secret(), question, Number(voter)), votes = by.get(id)
     try { if (votes) res.push({ id, voter: Number(voter), votes: unseal(secret(), id, votes) }) } catch { /* it stays out of res */ }
   }
-  return { ballots: res.sort((a, b) => a.id < b.id ? -1 : 1), unread: who.length - res.length } // by code, which says nothing about who or when
+  return { ballots: res, unread: who.length - res.length }
 }
 
 /** Count one question. choices: from proxyChoices. */
@@ -73,12 +73,10 @@ export async function closeVotes(ctty?: number) {
   return { counted: qs.length - failed, failed }
 }
 
-const CODE = 12 // characters of a ballot's code to show
-
 /** The code by which a voter finds their own ballot in the list, or null if they did not vote on this question. */
 export async function myCode(question: number, uid: number) {
   const id = ballotId(secret(), question, uid), [[r]] = await pool.query<RowDataPacket[]>('SELECT 1 FROM r_sealed_ballots WHERE id = ?', [id])
-  return r ? id.slice(0, CODE) : null
+  return r ? listCode(secret(), id) : null
 }
 
 /** A past vote of the account's own community, or null if there is none. */
@@ -110,6 +108,6 @@ export async function ballotsView(a: Acct, eid: number, qid: number) {
   const v = await pastVote(a, eid)
   const [[q]] = v ? await pool.query<RowDataPacket[]>("SELECT text, type FROM r_questions WHERE id = ? AND event = ? AND result LIKE '{%'", [qid, eid]) : [[]]
   if (!v || !q) return null
-  const ballots = (await ballotsOn(qid)).ballots.map(b => ({ code: b.id.slice(0, CODE), votes: b.votes.map(({ option, grade, gradeMax, veto }) => ({ option, grade, gradeMax: gradeMax ?? BLANK, veto: !!veto })) }))
+  const ballots = (await ballotsOn(qid)).ballots.map(b => ({ code: listCode(secret(), b.id), votes: b.votes.map(({ option, grade, gradeMax, veto }) => ({ option, grade, gradeMax: gradeMax ?? BLANK, veto: !!veto })) })).sort((a, b) => a.code < b.code ? -1 : 1) // in the order of the codes, which says nothing about who or when
   return { event: v.event, question: { id: qid, text: String(q.text ?? ''), type: String(q.type) }, options: await optionsOf(qid), ballots, code: await myCode(qid, a.uid) }
 }

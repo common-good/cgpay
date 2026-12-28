@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ballotId, seal, unseal, voterOrder } from '../../src/lib/server/sealed'
+import { ballotId, listCode, seal, unseal, voterOrder } from '../../src/lib/server/sealed'
 import { letter, gradeParts, isBlank, voteErr, voteText, type VoteIn } from '../../src/lib/democracy'
 
 vi.mock('$env/dynamic/private', () => ({ env: { VOTE_SECRET: 's' } }))
@@ -20,6 +20,16 @@ describe('a sealed ballot', () => {
     expect(() => unseal('t', id, sealed)).toThrow()
     expect(() => unseal('s', ballotId('s', 5, 102), sealed)).toThrow()
     expect(() => unseal('s', id, bad.toString('base64'))).toThrow()
+  })
+  it('is listed under another code than it is filed under', () => {
+    expect(listCode('s', id)).toMatch(/^[0-9a-f]{12}$/)
+    expect(id).not.toContain(listCode('s', id))
+    expect(listCode('t', id)).not.toBe(listCode('s', id))
+  })
+  it('has the same length whatever the votes, up to a long comment', () => {
+    const length = (text: string) => seal('s', id, [{ option: 7, grade: 13, text }]).length
+    expect(new Set(['', 'x', 'It hurts the birds. '.repeat(40)].map(length)).size).toBe(1)
+    expect(unseal('s', id, seal('s', id, [{ option: 7, grade: 1, text: '\u00e9'.repeat(1500) }]))[0].text).toHaveLength(1500)
   })
   it('needs a secret', () => expect(() => ballotId('', 5, 101)).toThrow('VOTE_SECRET'))
 })
