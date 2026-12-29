@@ -73,6 +73,16 @@ Scenario: A new member types an amount that is not a number
   | uid | step_donate | stepsLeft   |
   | Dee | 0           | donate fund |
 
+Rule: The page explains why a gift must recur, without losing what the member has filled in
+
+Scenario: A new member asks why there is no one-time gift
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft   |
+  | Dee | 0  | 0      | 0         | 0     | person | donate fund |
+  When on page "community/donate"
+  Then link "why-no-once" opens "php:help/why-no-one-time-option" in a new tab
+
 Rule: An active member can give at any time, and the dashboard thanks them
 
 Scenario: An active member makes a recurring gift

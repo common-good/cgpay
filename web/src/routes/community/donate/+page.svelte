@@ -63,7 +63,7 @@
     <button type="button" class="btn btn-ghost" data-testid="btn-honor" onclick={() => (honoring = true)}>In honor or memory of someone</button>
   {/if}
   {#if !data.periods.some(([k]) => k === 'once')}
-    <p><small><a href={phpUrl('help/why-no-one-time-option')}>Why no option for a one-time donation?</a></small></p>
+    <p><small><a href={phpUrl('help/why-no-one-time-option')} target="_blank" rel="noopener" data-testid="why-no-once">Why no option for a one-time donation?</a></small></p>
   {/if}
 </StepShell>
 
