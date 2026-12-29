@@ -29,7 +29,7 @@ export function prefsView(a: Acct) {
       roundup: hasBit(a.flags, 'roundup'), snap: truthy(a.data.snap), paper: hasBit(a.flags, 'paper'), secret: hasBit(a.flags, 'secret'),
       nosearch: hasBit(a.flags, 'nosearch'), debt, balFirst: hasBit(a.flags, 'balFirst')
     } as Record<PrefKey, boolean>,
-    co, underage,
+    co, underage, depends: hasBit(a.flags, 'depends'),
     needBank: !hasRisk(a.risks, 'hasBank') && !stepsLeft(a).includes('fund'), // no bank account to draw on, nor a setup step to connect one
     debtOk: debt || (hasRisk(a.risks, 'hasBank') && hasBit(a.flags, 'refill')),
     limit: -a.floor,

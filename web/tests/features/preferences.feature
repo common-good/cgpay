@@ -52,6 +52,15 @@ Scenario: A new member sees no link to close the account
   Then see "step-progress"
   And see not "close-account"
 
+Scenario: A dependent account sees no link to close the account
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | depends |
+  | Dee | 1  | 1       |
+  When on page "settings/preferences"
+  Then see "btn-save"
+  And see not "close-account"
+
 Rule: A member who is already active can change preferences, and the changes are logged
 
 Scenario: An active member changes preferences

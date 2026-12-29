@@ -103,7 +103,7 @@
   {/if}
 
   {#snippet foot()}
-    {#if !data.progress}<p class="close"><a class="muted" href="/close-account" data-testid="close-account">Close this account</a></p>{/if}
+    {#if !data.progress && !data.depends}<p class="close"><a class="muted" href="/close-account" data-testid="close-account">Close this account</a></p>{/if}
   {/snippet}
 </StepShell>
 
