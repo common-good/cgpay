@@ -2,8 +2,8 @@
   import type { Snippet } from 'svelte'
   import { goNext, skipStep } from '$lib/steps'
 
-  type Props = { title: string, step?: string, progress?: { n: number, of: number } | null, error?: string | null, saving?: boolean, label?: string, onsubmit: (e: SubmitEvent) => void, children: Snippet }
-  let { title, step, progress = null, error = null, saving = false, label = 'Save', onsubmit, children }: Props = $props()
+  type Props = { title: string, step?: string, progress?: { n: number, of: number } | null, error?: string | null, saving?: boolean, label?: string, onsubmit: (e: SubmitEvent) => void, children: Snippet, foot?: Snippet }
+  let { title, step, progress = null, error = null, saving = false, label = 'Save', onsubmit, children, foot }: Props = $props()
   let skipping = $state(false), skipError = $state<string | null>(null)
 
   async function skip() {
@@ -33,6 +33,7 @@
         <button type="button" class="btn btn-ghost btn-block" data-testid="btn-skip" title="Leave this step for last" onclick={skip} disabled={saving || skipping}>Skip for now</button>
       {/if}
     </form>
+    {@render foot?.()}
   </div>
 </main>
 
