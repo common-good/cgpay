@@ -4,7 +4,7 @@
 
 import type { RowDataPacket } from 'mysql2/promise'
 import pool from './db'
-import { B_GIFT, COMPANY_GIFT, GIFT_LEVELS, INDIVIDUAL_GIFT, PERIODLY, PERIODS, hasBit } from '../cg-defs'
+import { B_GIFT, COMPANY_GIFT, GIFT_LEVELS, INDIVIDUAL_GIFT, PERIODLY, PERIODS, STATEMENT_GIFT, hasBit } from '../cg-defs'
 import { amount } from '../fund-validation'
 import { unserialize } from './phpser'
 import { inTx, stepDone, type Acct } from './acct-data'
@@ -23,11 +23,16 @@ export async function cgId() {
   return id
 }
 
-// The member's recurring gift to Common Good still running, if any (PHP's memberGift)
+const RUNNING = "FROM tx_timed WHERE action = 'pay' AND `from` = ? AND `to` = ? AND end IS NULL"
+
+// The member's recurring gift to Common Good still running, if any, besides the one for printed statements (PHP's memberGift)
 async function recurring(uid: number, cg: number) {
-  const [r] = await q("SELECT id, period, amount FROM tx_timed WHERE action = 'pay' AND `from` = ? AND `to` = ? AND end IS NULL ORDER BY id LIMIT 1", [uid, cg])
+  const [r] = await q(`SELECT id, period, amount ${RUNNING} AND purpose <> ? ORDER BY id LIMIT 1`, [uid, cg, STATEMENT_GIFT])
   return r ? { id: Number(r.id), period: String(r.period), amount: Number(r.amount) } : null
 }
+
+/** Whether the account's monthly donation for its printed statements is running (PHP's statementRule). */
+export const statementGiftOn = async (uid: number) => (await q(`SELECT id ${RUNNING} AND purpose = ? LIMIT 1`, [uid, await cgId(), STATEMENT_GIFT])).length > 0
 
 // The periods a gift may have: a one-time gift only for an active account that already has a recurring gift (PHP's memberGift)
 const periods = (a: Acct, has: boolean) => PERIODS.map((k, i) => [k, PERIODLY[i]] as [string, string])
