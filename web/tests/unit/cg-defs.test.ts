@@ -118,7 +118,7 @@ describe.skipIf(!have)('cg-defs module matches PHP defs.inc', () => {
   })
 
   it('gifts', () => {
-    for (const k of ['INDIVIDUAL_GIFT', 'COMPANY_GIFT', 'B_GIFT'] as const) expect(D[k], k).toBe(php[k])
+    for (const k of ['INDIVIDUAL_GIFT', 'COMPANY_GIFT', 'B_GIFT', 'STATEMENT_GIFT'] as const) expect(D[k], k).toBe(php[k])
     expect(D.PERIODS).toEqual(words(php.PERIODS))
     const src = readFileSync(defsPath, 'utf8'), block = src.slice(src.indexOf("define('GIFT_LEVELS'"), src.indexOf(']);', src.indexOf("define('GIFT_LEVELS'")))
     const levels = [...block.matchAll(/^\s*(-?\d+) => t\('([^']+)'\)/gm)].map(m => [Number(m[1]), m[2]])

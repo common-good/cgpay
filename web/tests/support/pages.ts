@@ -341,6 +341,14 @@ export default {
     await app.page.context().route(`**/api/app/${endpoint}`, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>Fatal error</body></html>' }))
   },
 
+  /** From now on the site's pages show this long before their scripts run, as on a slow phone. */
+  async scriptsSlow(app: App, seconds: number) {
+    await app.page.context().route('**/_app/immutable/**/*.js', async r => {
+      await new Promise(ok => setTimeout(ok, seconds * 1000))
+      await r.fallback().catch(() => {}) // the page may be gone by then
+    })
+  },
+
   /** From now on the live site refuses this /api/app endpoint with this error code, for a refusal the local server never gives. */
   async serverRefuses(app: App, endpoint: string, error: string) {
     await app.page.context().route(`**/api/app/${endpoint}`, r => r.fulfill({ status: 403, json: { error } }))

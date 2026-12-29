@@ -64,6 +64,7 @@ export const GIFT_LEVELS: [number, string][] = [[2500, 'Slate .... $2,500'], [10
   [100, 'Two Bricks . $100'], [50, 'One Brick ... $50'], [25, 'Half Brick .. $25'], [-1, 'Water ... (other)']]
 export const INDIVIDUAL_GIFT = 50
 export const COMPANY_GIFT = 250
+export const STATEMENT_GIFT = 'donation for printed statements' // purpose of the monthly gift that covers an account's paper statements
 export const B_GIFT = 10 // a transaction flag (tx_timed.flags), not an account flag
 // Photo sizes (the card photo, its thumb, and a company's larger picture)
 export const R_PHOTO_WIDTH = 300
