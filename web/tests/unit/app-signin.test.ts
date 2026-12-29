@@ -64,6 +64,13 @@ describe('signinByCard', () => {
     expect(addressFailed).toHaveBeenCalledTimes(1)
   })
 
+  it('signs in no administrator that PHP refuses by card, and does not count the card as bad', async () => {
+    appPhp.mockResolvedValueOnce({ status: 403, data: { error: 'admin-card' } })
+    expect(await signinByCard({ qr: 'Q', skipMfa: true }, IP)).toEqual({ status: 403, data: { error: 'admin-card' } })
+    expect(appSignin).not.toHaveBeenCalled()
+    expect(addressFailed).not.toHaveBeenCalled()
+  })
+
   it('looks at no card from an address that failed too often', async () => {
     addressBlocked.mockResolvedValueOnce(true)
     expect(await signinByCard({ qr: 'Q', password: 'pw' }, IP)).toEqual({ status: 429, data: { error: 'flooding' } })

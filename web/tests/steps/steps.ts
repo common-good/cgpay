@@ -39,6 +39,7 @@ GWhen('server answers {string} again', async ({ app }, endpoint: string) => t.se
 GWhen('server answers {string} with an error page', async ({ app }, endpoint: string) => t.serverErrorPage(app, endpoint))
 GWhen('server is demo', async ({ app }) => t.serverIsDemo(app, true))
 GWhen('server is not demo', async ({ app }) => t.serverIsDemo(app, false))
+GWhen('server refuses {string} with {string}', async ({ app }, endpoint: string, error: string) => t.serverRefuses(app, endpoint, error))
 GWhen('server takes {int} seconds to answer {string}', async ({ app }, seconds: number, endpoint: string) => t.serverSlow(app, endpoint, seconds))
 GWhen('signed in as {string}', async ({ app }, who: string) => t.signedIn(app, who))
 GWhen('signup code emailed to {string}', async ({ app }, email: string) => t.signupCodeEmailed(app, email))

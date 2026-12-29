@@ -35,6 +35,7 @@ export async function signinByPassword(b: Body, ip: string): Promise<Reply> {
  * /api/app/card {qr, password, skipMfa, label, deviceKey}: a company card signs in its cardholder, acting for the company.
  * On demo the card alone is enough (demo money is not real) and skipMfa is honored; elsewhere the cardholder's password is
  * needed too, so a card alone never opens a real account. Bad cards count against the address, so card codes cannot be guessed.
+ * PHP's card-lookup refuses an administrator's card (admin-card), except on a developer's own machine.
  */
 export async function signinByCard(b: Body, ip: string): Promise<Reply> {
   if (await addressBlocked(ip)) return no('flooding') // before the card lookup, so a blocked address learns nothing about cards
