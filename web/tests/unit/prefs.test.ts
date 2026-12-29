@@ -11,6 +11,11 @@ vi.mock('../../src/lib/server/acct-data', () => ({
 }))
 vi.mock('../../src/lib/server/php-tell', () => ({ tellAdmin: (...a: unknown[]) => tell(...a) }))
 
+const php = vi.fn(async (..._a: unknown[]) => ({ ok: true, message: 'Thanks!' }))
+let on = false
+vi.mock('../../src/lib/server/gift', () => ({ statementGiftOn: async () => on }))
+vi.mock('../../src/lib/server/php-gift', () => ({ phpStatementGift: (...a: unknown[]) => php(...a) }))
+
 const { prefsView, savePrefs } = await import('../../src/lib/server/prefs')
 const { StepError } = await import('../../src/lib/server/steps')
 const { stepNum } = await import('../../src/lib/cg-defs')
@@ -45,10 +50,10 @@ describe('prefsView', () => {
 })
 
 describe('savePrefs', () => {
-  beforeEach(() => { vi.clearAllMocks(); acct.mockResolvedValue(base) })
+  beforeEach(() => { vi.clearAllMocks(); on = false; acct.mockResolvedValue(base) })
 
   it('saves in one transaction, marks the step done and tells the staff about a new paper or SNAP request', async () => {
-    await savePrefs(5, 9, { roundup: true, paper: true, snap: true })
+    await savePrefs(5, 9, { roundup: true, paper: true, snap: true }, false)
     expect(updateAcct).toHaveBeenCalledWith(5, { roundup: true, paper: true, snap: 1 }, 9, 'conn')
     expect(stepDone).toHaveBeenCalledWith(5, 'preferences', 'conn')
     expect(tell).toHaveBeenCalledWith('Dee Four wants paper statements', 'paper', 5)
@@ -57,7 +62,7 @@ describe('savePrefs', () => {
 
   it('does not tell the staff again about a choice that was already made', async () => {
     acct.mockResolvedValue({ ...base, flags: flags(B.paper), data: { snap: 1 } })
-    await savePrefs(5, 9, { paper: true, snap: true })
+    await savePrefs(5, 9, { paper: true, snap: true }, false)
     expect(tell).not.toHaveBeenCalled()
   })
 
@@ -83,6 +88,27 @@ describe('savePrefs', () => {
     await expect(savePrefs(5, 9, { roundup: true })).rejects.toThrow('Choose how you want to receive statements.')
     await savePrefs(5, 9, { paper: false })
     expect(updateAcct).toHaveBeenCalledWith(5, { paper: false }, 9, 'conn')
+  })
+
+  it('starts the donation for printed statements, or ends it, only when that changes', async () => {
+    expect(await savePrefs(5, 9, { paper: true }, true)).toBe('Your information has been saved. Thanks!')
+    expect(php).toHaveBeenCalledWith(5, true)
+    expect(updateAcct).toHaveBeenCalledWith(5, { paper: true }, 9, 'conn')
+    on = true
+    php.mockClear()
+    expect(await savePrefs(5, 9, { paper: true }, true)).toBeUndefined()
+    await savePrefs(5, 9, { secret: true })
+    expect(php).not.toHaveBeenCalled()
+    await savePrefs(5, 9, { paper: true }, false)
+    await savePrefs(5, 9, { paper: false }, true)
+    expect(php.mock.calls).toEqual([[5, false], [5, false]])
+  })
+
+  it('saves nothing when the donation fails, or without one of the three choices', async () => {
+    await expect(savePrefs(5, 9, { paper: true })).rejects.toThrow('Choose one of the three options')
+    php.mockResolvedValueOnce({ ok: false, message: 'Not enough funds.' })
+    await expect(savePrefs(5, 9, { paper: true }, true)).rejects.toThrow('Not enough funds.')
+    expect(updateAcct).not.toHaveBeenCalled()
   })
 
   it('refuses an unknown account', async () => {

@@ -38,7 +38,7 @@ const SAVE: Record<string, (u: WhoamiUser, b: Body, ssid?: string) => Promise<vo
   donate: async (u, b) => saveGift(await acct(u.uid), giftInput(b)),
   fund: async (u, b) => saveFund(await acct(u.uid), u.agent, u.sponsored, fundInput(b)),
   photo: async (u, b) => savePhoto(await acct(u.uid), photoInput(b)),
-  preferences: (u, b) => savePrefs(u.uid, u.agent, bools(b, PREF_KEYS)),
+  preferences: (u, b) => savePrefs(u.uid, u.agent, bools(b, PREF_KEYS), typeof b.donate === 'boolean' ? b.donate : undefined),
   ssn: async (u, b) => saveSsn(await acct(u.uid), u.agent, ssnInput(b)),
   company: async (u, b) => saveCompany(await acct(u.uid), companyInput(b)),
   verifyemail: (u, b, ssid) => resendVerify(u.uid, ssid, b),
