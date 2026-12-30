@@ -104,8 +104,8 @@ describe('savePrefs', () => {
     expect(php.mock.calls).toEqual([[5, false], [5, false]])
   })
 
-  it('saves nothing when the donation fails, or without one of the three choices', async () => {
-    await expect(savePrefs(5, 9, { paper: true })).rejects.toThrow('Choose one of the three options')
+  it('saves nothing when the donation fails, or for printed statements without a word on it', async () => {
+    await expect(savePrefs(5, 9, { paper: true })).rejects.toThrow('Choose how you want to receive statements.')
     php.mockResolvedValueOnce({ ok: false, message: 'Not enough funds.' })
     await expect(savePrefs(5, 9, { paper: true }, true)).rejects.toThrow('Not enough funds.')
     expect(updateAcct).not.toHaveBeenCalled()
