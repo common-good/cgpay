@@ -47,8 +47,7 @@ export async function savePrefs(uid: number, by: number, input: Partial<Record<P
   const a = await getAcct(uid)
   if (!a) throw new StepError('No such account.')
   const v = prefsView(a)
-  if (typeof input.paper !== 'boolean' && !v.chosen) throw new StepError('Choose how you want to receive statements.')
-  if (input.paper && donate === undefined) throw new StepError('Choose one of the three options for printed statements.')
+  if (typeof input.paper === 'boolean' ? input.paper && donate === undefined : !v.chosen) throw new StepError('Choose how you want to receive statements.')
   const fields: Record<string, boolean | number> = {}
   for (const k of PREF_KEYS) {
     if (typeof input[k] !== 'boolean') continue
