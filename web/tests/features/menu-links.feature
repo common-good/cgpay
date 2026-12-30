@@ -137,10 +137,6 @@ Scenario: Every link a member sees in the menus opens its page
   Then on PHP page "settings/proxies"
 
   Given on PHP page "history"
-  When click "menu-settings-close"
-  Then on page "close-account"
-
-  Given on PHP page "history"
   When click "menu-show-email"
   Then on page "show-email"
 
