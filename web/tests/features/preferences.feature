@@ -34,6 +34,23 @@ Scenario: The last step ends the task, which PHP finishes, activating a verified
   | uid | ok | member | step_preferences | task | stepsLeft |
   | Dee | 1  | 1      | 1                |      |           |
 
+Rule: The link to close the account is here, quietly, but not during setup
+
+Scenario: An active member goes to close the account
+  Given signed in as "Dee"
+  When on page "settings/preferences"
+  And click "close-account"
+  Then on page "close-account"
+
+Scenario: A new member sees no link to close the account
+  Given signed in as "Dee"
+  And these "users" rows:
+  | uid | ok | member | activated | steps | task   | stepsLeft               |
+  | Dee | 0  | 0      | 0         | 0     | person | preferences donate fund |
+  When on page "settings/preferences"
+  Then see "step-progress"
+  And see not "close-account"
+
 Rule: A member who is already active can change preferences, and the changes are logged
 
 Scenario: An active member changes preferences

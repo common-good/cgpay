@@ -94,6 +94,9 @@
     </div>
   {/if}
 
+  {#snippet foot()}
+    {#if !data.progress}<p class="close"><a class="muted" href="/close-account" data-testid="close-account">Close this account</a></p>{/if}
+  {/snippet}
 </StepShell>
 
 {#if dlg === 'food'}<dialog class="dlg" use:modal onclose={() => dlg = null} aria-labelledby="food-h" data-testid="food-dialog">
@@ -117,6 +120,7 @@
 </dialog>{/if}
 
 <style>
+  .close { margin: var(--sp-5) 0 0; text-align: center; font-size: var(--fs-sm); }
   .with-info { display: flex; align-items: center; }
   .info { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); margin: -10px 0; border: 0; padding: 0; background: none; color: var(--cg-info); cursor: pointer; }
   .dlg { width: min(460px, calc(100% - 32px)); max-height: 88vh; border: 0; border-radius: var(--r-md); padding: var(--sp-5); box-shadow: var(--shadow-2); color: var(--cg-text); font-size: var(--fs-sm); line-height: 1.45; }
