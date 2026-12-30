@@ -17,6 +17,34 @@ describe('data layer', () => {
     expect(isForbidden('reset_codes')).toBe(false)
   })
 
+  it('lets node only update the sign-out columns of app_tokens', async () => {
+    await update('app_tokens', { revoked: 5, trusted: 0 }, { uid: 1, revoked: null })
+    await expect(insert('app_tokens', { uid: 1 })).rejects.toThrow(/not allowed/)
+    await expect(remove('app_tokens', { id: 1 })).rejects.toThrow(/not allowed/)
+    await expect(update('app_tokens', { tokenHash: 'x' }, { id: 1 })).rejects.toThrow(/column not allowed/)
+    await expect(update('app_tokens', { id: 1 }, { id: 999 })).rejects.toThrow(/column not allowed/) // a key matches, never changes
+  })
+
+  it('lets node only update used and expiry-checked columns of app_codes, with a greater-than where', async () => {
+    await update('app_codes', { usedAt: 5 }, { codeHash: 'h', usedAt: null, expires: { gt: 4 } })
+    expect(execute).toHaveBeenLastCalledWith('UPDATE `app_codes` SET `usedAt` = ? WHERE `codeHash` = ? AND `usedAt` IS NULL AND `expires` > ?', [5, 'h', 4])
+    await expect(insert('app_codes', { uid: 1 })).rejects.toThrow(/not allowed/)
+    await expect(update('app_codes', { dest: 'x' }, { codeHash: 'h' })).rejects.toThrow(/column not allowed/)
+    await expect(update('app_codes', { usedAt: 5 }, { uid: { gt: 1 } })).rejects.toThrow(/column not allowed/)
+    await expect(update('app_codes', { expires: 9 }, { codeHash: 'h' })).rejects.toThrow(/column not allowed/)
+  })
+
+  it('lets node add and clear flood rows, make and spend passcodes, and trust browsers, but no more', async () => {
+    await insert('flood', { event: 'e', identifier: 'i', timestamp: 1, expiration: 2 })
+    await remove('flood', { event: 'e', identifier: 'i' })
+    await expect(update('flood', { timestamp: 1 }, { event: 'e' })).rejects.toThrow(/not allowed/)
+    await update('signin_codes', { tries: 1 }, { id: 3, tries: 0 })
+    await expect(remove('signin_codes', { id: 3 })).rejects.toThrow(/not allowed/)
+    await expect(update('signin_codes', { id: 9 }, { id: 3 })).rejects.toThrow(/column not allowed/)
+    await update('device_trust', { lastUsed: 5 }, { id: 3 })
+    await expect(remove('device_trust', { id: 3 })).rejects.toThrow(/not allowed/)
+  })
+
   it('refuses tables not in the allowlist', async () => {
     await expect(insert('users', { uid: 1 })).rejects.toThrow(DataError)
     await expect(insert('nope', { uid: 1 })).rejects.toThrow(/not allowed/)

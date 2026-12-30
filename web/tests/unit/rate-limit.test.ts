@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { rateLimit } from '../../src/lib/server/rate-limit'
+import { rateLimit, sweep, bucketCount } from '../../src/lib/server/rate-limit'
 
 // The rate limiter uses an in-memory Map keyed by whatever string you pass, so
 // isolate each test by giving every one a unique key. Same clock across a test
@@ -123,5 +123,15 @@ describe('rateLimit E2E_RATE_LIMIT_MAX guard', () => {
     const start = 13_000_000
     for (let i = 0; i < 5; i++) cleanLimit('clean-prod', start + i)
     expect(cleanLimit('clean-prod', start + 5).ok).toBe(false)
+  })
+
+  it('forgets keys with nothing left to remember, and keeps blocked ones', () => {
+    const start = 9_000_000
+    rateLimit('sweep-quiet', start)
+    for (let i = 0; i < 6; i++) rateLimit('sweep-blocked', start + i)
+    const before = bucketCount()
+    sweep(start + 2 * 60_000)
+    expect(bucketCount()).toBeLessThan(before)
+    expect(rateLimit('sweep-blocked', start + 2 * 60_000).ok).toBe(false)
   })
 })

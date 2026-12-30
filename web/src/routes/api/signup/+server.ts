@@ -8,6 +8,7 @@ import { env } from '$env/dynamic/private'
 import { phpUrl } from '$lib/utils'
 import { rateLimit } from '$lib/server/rate-limit'
 import { validateSignup, type SignupInput } from '$lib/signup-validation'
+import { currentUser } from '$lib/server/auth'
 
 export const POST: RequestHandler = async ({ request, cookies, getClientAddress }) => {
   // Each successful call creates an account, sends email, and notifies staff
@@ -32,6 +33,8 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
     invitationCode?: string
     source?: string
     captchaToken?: string
+    co?: string
+    joint?: boolean
   }
 
   // Server-side re-validation: the client already ran the same checks, but
@@ -42,8 +45,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
     email: String(input.email ?? ''),
     phone: String(input.phone ?? ''),
     zip: String(input.zip ?? ''),
-    country: typeof input.country === 'number' ? input.country : undefined,
-    agreementAccepted: !!input.agreementAccepted
+    country: typeof input.country === 'number' ? input.country : undefined
   }, !input.country || input.country === 1228)
   if (Object.keys(errs).length > 0) {
     return json({ errors: errs, message: 'Please fix the errors above.' }, { status: 400 })
@@ -64,6 +66,8 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
   // so the new signup path carries the same attribution. (Read it server-side,
   // not client-side, so the ad cookie can stay HttpOnly in a future hardening.)
   const adCookie = cookies.get('ad')?.trim() ?? ''
+  const user = input.joint ? await currentUser(cookies) : null // a joint account joins the signed-in member's, never one the browser names
+  if (input.joint && !user?.manage) return json({ message: 'Sign in to the account you want to join, then try again.' }, { status: 401 })
 
   const payload = {
     fullName: String(input.fullName),
@@ -71,11 +75,12 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
     phone: String(input.phone),
     zip: String(input.zip),
     country: typeof input.country === 'number' ? input.country : 1228,
-    agreementAccepted: true,
     ...(input.captchaToken ? { captchaToken: String(input.captchaToken) } : {}),
     ...(input.invitationCode ? { invitationCode: String(input.invitationCode) } : {}),
     ...(input.source ? { source: String(input.source) } : {}),
-    ...(adCookie ? { source2: adCookie } : {})
+    ...(input.co ? { co: String(input.co).slice(0, 4000) } : {}),
+    ...(adCookie ? { source2: adCookie } : {}),
+    ...(user ? { jid: user.uid } : {})
   }
 
   let res: Response

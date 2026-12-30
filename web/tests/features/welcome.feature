@@ -31,7 +31,7 @@ Scenario: A visitor registers a business
   Given signed in as "nobody"
   And on page "welcome"
   When click "lnk-business"
-  Then on PHP page "signup-co"
+  Then on page "signup-co"
 
 Scenario: A visitor applies for fiscal sponsorship
   Given signed in as "nobody"

@@ -1,31 +1,30 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import QRCode from 'qrcode'
   import type { Device } from '$lib/app-shell'
-  import { mainId, qrUrl } from './lib/qr'
+  import { receiveQr } from './lib/qr'
+  import { UNAVAILABLE } from './lib/info'
 
-  let { device, intent, onscan, phpBase }: { device: Device, intent: string, onscan: () => void, phpBase: string } = $props()
+  // ontype opens the live site's page for typing it (false if the site cannot be reached).
+  let { device, intent, onscan, ontype }: { device: Device, intent: string, onscan: () => void, ontype: () => Promise<boolean> } = $props()
   const paying = intent === 'pay'
   let qr = $state('')
+  let err = $state('')
+  const type = async () => { err = ''; if (!await ontype()) err = UNAVAILABLE }
 
   // Paying, the member shows the card made for them; receiving, one that names just the account.
-  onMount(async () => { qr = paying ? device.qr : await QRCode.toDataURL(qrUrl(mainId(device.accountId), device.real), { width: 310 }) })
+  onMount(async () => { qr = paying ? device.qr : await receiveQr(device) })
 </script>
 
-<section class="page">
-  <h1>Show to {paying ? 'Pay' : 'Receive'}</h1>
+<h1>Show to {paying ? 'Pay' : 'Receive'}</h1>
+<section class="card stack pad">
   {#if qr}<img data-testid="qr" src={qr} alt={paying ? 'Pay' : 'Receive'} />{/if}
-  {#if paying}<p>Note: Only requests by an individual require confirmation.</p>{/if}
-  <div class="btns">
-    <button data-testid="btn-scan" onclick={onscan}>Scan to {paying ? 'Pay' : 'Charge'}</button>
-    <a data-testid="btn-type" href="{phpBase}tx/{intent}">Type to {paying ? 'Pay' : 'Charge'}</a>
-  </div>
+  {#if paying}<p class="muted">Note: Only requests by an individual require confirmation.</p>{/if}
+  <button class="btn btn-primary btn-block" data-testid="btn-scan" onclick={onscan}>Scan to {paying ? 'Pay' : 'Charge'}</button>
+  <button class="btn btn-secondary btn-block" data-testid="btn-type" onclick={type}>Type to {paying ? 'Pay' : 'Charge'}</button>
+  {#if err}<p class="alert alert-error" role="alert" data-testid="type-offline">{err}</p>{/if}
 </section>
 
 <style>
-  h1 { text-align: center; }
-  img { display: block; margin: 0 auto; max-width: 100%; width: 260px; }
-  p { text-align: center; font-size: 0.9rem; }
-  .btns { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
-  .btns a { text-align: center; padding: 14px; border-radius: 8px; border: 1px solid #1e7a3a; color: #1e7a3a; text-decoration: none; }
+  h1, .muted { text-align: center; }
+  img { display: block; margin: 0 auto; width: 260px; max-width: 100%; }
 </style>

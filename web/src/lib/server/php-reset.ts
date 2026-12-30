@@ -1,22 +1,24 @@
-// Server-to-server calls to the two slim PHP endpoints behind the password reset.
+// Server-to-server calls to the slim PHP endpoints behind the password reset and the sign-in passcode.
 // Node owns the codes and limits; PHP only sends the message and sets the password.
 
 import { callPhp, PhpCallError } from './php-client'
 
 export type Channel = 'email' | 'sms'
 
-/** Send the code. PHP may fall back from sms to email, so it says which channel it used (null if it sent nothing). */
-export async function phpResetDeliver(uid: number, channel: Channel, code: string): Promise<Channel | null> {
+/** Send a code node made: a reset code, or a sign-in passcode (email only). PHP may fall back from sms to email, so it says which channel it used (null if it sent nothing). */
+export async function phpSendCode(uid: number, code: string, purpose: 'reset' | 'signin', channel: Channel = 'email'): Promise<Channel | null> {
   try {
-    const r = await callPhp<{ channel?: unknown }>('/cgpay/reset-deliver', { body: { uid, channel, code } })
+    const r = await callPhp<{ channel?: unknown }>('/cgpay/send-code', { body: { uid, code, purpose, channel } })
     if (!r.ok) return null
     return r.data.channel === 'sms' || r.data.channel === 'email' ? r.data.channel : null
   } catch (e) {
     if (!(e instanceof PhpCallError)) throw e
-    console.error('[reset] deliver failed:', e.message)
+    console.error(`[${purpose}] send failed:`, e.message)
     return null
   }
 }
+
+export const phpResetDeliver = (uid: number, channel: Channel, code: string) => phpSendCode(uid, code, 'reset', channel)
 
 /** Set the new password for a code node has just verified. { refused } means PHP refused the password itself (too weak, say), with its reason. */
 export async function phpResetComplete(resetId: number, uid: number, newPassword: string): Promise<'ok' | 'failed' | { refused: string }> {

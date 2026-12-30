@@ -1,23 +1,40 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "earth.commongood.cgpay"
+    namespace = "earth.commongood.pay"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "earth.commongood.cgpay"
+        applicationId "earth.commongood.pay"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 500
+        versionName String.format("%d.%02d", versionCode.intdiv(100), versionCode % 100)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // The legacy app's links to /moved open in this app (an App Link): the live site of the env the app starts at (START_ENV, as in capacitor.config.ts; main's is pay.members).
+        def startEnv = System.getenv('START_ENV') ?: 'test'
+        manifestPlaceholders = [movedHost: startEnv == 'main' ? 'pay.members.commongood.earth' : "pay.${startEnv}.commongood.earth"]
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The upload key is never in the repo: its path and a file holding its password come from the environment or ~/.gradle/gradle.properties.
+    def opt = { k -> System.getenv(k) ?: findProperty(k) }
+    def keystore = opt('CGPAY_UPLOAD_KEYSTORE'), passFile = opt('CGPAY_UPLOAD_PASSWORD_FILE')
+    signingConfigs {
+        upload {
+            if (keystore && passFile) {
+                storeFile file(keystore)
+                storePassword file(passFile).text.trim()
+                keyAlias 'upload'
+                keyPassword storePassword
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig = keystore && passFile ? signingConfigs.upload : null
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

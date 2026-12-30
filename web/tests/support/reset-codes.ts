@@ -1,15 +1,8 @@
-import mysql from 'mysql2/promise'
 import { createHmac } from 'node:crypto'
+import { db } from './raw-db'
 
-// The reset_codes table, straight from the database (the PHP test endpoint knows nothing of it). Uses the app's own
-// DB_* settings, which are enough: the app's user may read and write exactly this table.
+// The reset_codes table, straight from the database (the PHP test endpoint knows nothing of it).
 type Rows = Record<string, unknown>[]
-
-let pool: mysql.Pool | undefined
-const db = () => pool ??= mysql.createPool({
-  host: process.env.DB_HOST ?? '127.0.0.1', port: Number(process.env.DB_PORT ?? 3306),
-  user: process.env.DB_USER, password: process.env.DB_PASSWORD, database: process.env.DB_NAME
-})
 
 // Must match hashCode() in src/lib/server/reset.ts.
 const hash = (uid: unknown, code: unknown) => {

@@ -1,0 +1,59 @@
+{
+    "note": "made by gen-passhash.php with includes/password.inc, PHP 8.2.35",
+    "fixed": [
+        {
+            "password": "k",
+            "setting": "$S$Dabcdefgh",
+            "hash": "$S$DabcdefghC/fByTyGhMiP5na5rd1gVUYeR0lY2nyeMh.QORiwARW"
+        },
+        {
+            "password": "k",
+            "setting": "$S$D.../ZZzz",
+            "hash": "$S$D.../ZZzzK2ZDewbYmbzU5buCSABOpllzgc2L23Oikn9RpEKnEHa"
+        },
+        {
+            "password": "",
+            "setting": "$S$DAAAAAAAA",
+            "hash": "$S$DAAAAAAAAfkNCv0NgyPBKBVLbHI9fQ/ruH7Fsw2NbrHYfFM9lj6e"
+        },
+        {
+            "password": "correct horse",
+            "setting": "$S$5saltsalt",
+            "hash": "$S$5saltsaltInvP7Oo06aDl/ezDW9bQRStBDX0pvHKlg0n7Q1usk4."
+        },
+        {
+            "password": "correct horse",
+            "setting": "$S$Asaltsalt",
+            "hash": "$S$Asaltsalt/AGwbUbSYRehEcjP6TlQGTw5i1FoQpd4QOPKsL.x/cE"
+        },
+        {
+            "password": "p\u00e4ssw\u00f6rd \ud83d\ude00",
+            "setting": "$S$Duni code",
+            "hash": "$S$Duni codetUDuWutpj.lIg5FOby5leKGCgpN/hYYPbp8HNqwtqyp"
+        },
+        {
+            "password": "quote\"s;and\\back",
+            "setting": "$S$8q1w2e3r4",
+            "hash": "$S$8q1w2e3r4dHxcaRHW6LhLaTbLk5Pp49TfbkXcTiOo4AFrH70JzBB"
+        },
+        {
+            "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "setting": "$S$6maxlen00",
+            "hash": "$S$6maxlen00S60gPNPdB31hF3HvEqMaDAU6b.UJ.3A1xqID5/Nvj0w"
+        }
+    ],
+    "random": [
+        {
+            "password": "k",
+            "hash": "$S$DSZ9AhWddUvB0gxU7veVDUnJLWptrSbWE6NrNOYxY5TqgkqypC1u"
+        },
+        {
+            "password": "caf\u00e9 123",
+            "hash": "$S$DYREnJWIvUW8FT0Kuuvv7s0F9pdMqEdYvWQ1lp1APtHhx6UkAyky"
+        },
+        {
+            "password": "another throwaway",
+            "hash": "$S$DL1wNP6/yuJGXvUrL2c1/rcesJh/VIfB9BMWx5//2pce86HcbIJZ"
+        }
+    ]
+}

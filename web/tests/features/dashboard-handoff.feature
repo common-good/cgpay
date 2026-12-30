@@ -10,10 +10,10 @@ Scenario: A camera-enabled device uses the legacy CGPay app
   When camera "present"
   Then pay and charge go to "legacy app"
 
-Scenario: A device without a camera keeps the PHP transaction links
+Scenario: A device without a camera opens the Pay and Charge form
   Given signed in as "Bea"
   When camera "absent"
-  Then pay and charge go to "PHP"
+  Then pay and charge go to "form"
 
 Rule: In the store app, Pay, Charge and Scan lead to the app's bundled screens
 

@@ -7,6 +7,9 @@ export default defineConfig({
   root: 'src',
   base: './',
   plugins: [svelte()],
-  resolve: { alias: { $lib: fileURLToPath(new URL('../src/lib', import.meta.url)) }, dedupe: ['svelte'] },
+  resolve: {
+    alias: { $lib: fileURLToPath(new URL('../src/lib', import.meta.url)), '$app/environment': fileURLToPath(new URL('src/lib/kit-env.ts', import.meta.url)) }, // the shared components' one SvelteKit import
+    dedupe: ['svelte']
+  },
   build: { outDir: '../dist', emptyOutDir: true }
 })

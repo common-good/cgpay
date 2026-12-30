@@ -34,8 +34,8 @@ const constants = {
     real: 'https://new.commongood.earth/api/',
   },
   sockets: {
-    test: 'wss://demo.commongood.earth:8081',
-    real: 'wss://new.commongood.earth:8081',
+    test: import.meta.env?.VITE_TEST_SOCKET_URL ?? 'wss://demo.commongood.earth:8081', // the switchboard for test mode; an env behind nginx is wss://<env host>/app-socket
+    real: import.meta.env?.VITE_REAL_SOCKET_URL ?? 'wss://new.commongood.earth:8081', // production; wss://new.commongood.earth/app-socket once members serves it there
   }
 }
 
