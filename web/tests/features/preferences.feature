@@ -12,7 +12,6 @@ Scenario: A new member saves preferences and goes on to the next step
   | Dee | 0  | 0      | 0         | 0     | person | preferences donate fund |
   When on page "settings/preferences"
   And click "roundup"
-  And click "statements-paper"
   And click "paper-free"
   And click "btn-save"
   Then on page "community/donate"
@@ -96,7 +95,8 @@ Scenario: A member who has not chosen must choose before saving
   | Dee | 1  | 0     | 0     |
   When on page "settings/preferences"
   Then unchecked "statements-electronic"
-  And unchecked "statements-paper"
+  And unchecked "paper-donate"
+  And unchecked "paper-free"
 
   When click "btn-save"
   Then error "Choose how you want to receive statements."
@@ -128,7 +128,7 @@ Scenario: A member cancels the consent, and nothing changes
   When on page "settings/preferences"
   And click "statements-electronic"
   And click "btn-consent-cancel"
-  Then checked "statements-paper"
+  Then checked "paper-free"
   And unchecked "statements-electronic"
   And see not "irs-disclaimer"
 
@@ -138,48 +138,12 @@ Scenario: Choosing electronic statements with the keyboard asks for consent too
   | uid | ok | paper | steps |
   | Dee | 1  | 1     | 0     |
   When on page "settings/preferences"
-  And click "statements-paper"
+  And click "paper-donate"
   And press "ArrowUp"
   Then see "irs-disclaimer"
   And unchecked "statements-electronic"
 
-Rule: A member who wants printed statements goes electronic after all, donates the monthly cost, or gets them at no charge
-
-Scenario: A member asks for printed statements but does not choose how
-  Given signed in as "Dee"
-  And these "users" rows:
-  | uid | ok | paper | steps |
-  | Dee | 1  | 0     | 0     |
-  When on page "settings/preferences"
-  Then see not "paper-ways"
-
-  When click "statements-paper"
-  Then see "paper-ways"
-  And unchecked "paper-not"
-  And unchecked "paper-donate"
-  And unchecked "paper-free"
-
-  When click "btn-save"
-  Then error "Choose one of the three options for printed statements."
-
-Scenario: A member asks for printed statements and accepts electronic ones after all
-  Given signed in as "Dee"
-  And these "users" rows:
-  | uid | ok | paper | steps |
-  | Dee | 1  | 1     | 0     |
-  When on page "settings/preferences"
-  And click "paper-not"
-  Then see "irs-disclaimer"
-
-  When click "btn-consent"
-  Then checked "statements-electronic"
-  And see not "paper-ways"
-
-  When click "btn-save"
-  Then on page ""
-  And these "users" rows:
-  | uid | paper |
-  | Dee | 0     |
+Rule: A member who wants printed statements donates the monthly cost or declines to
 
 Scenario: A member donates the monthly cost of printed statements, and later stops but keeps the statements
   Given signed in as "Bea"
@@ -187,7 +151,6 @@ Scenario: A member donates the monthly cost of printed statements, and later sto
   | uid | paper |
   | Bea | 0     |
   When on page "settings/preferences"
-  And click "statements-paper"
   And click "paper-donate"
   And click "btn-save"
   Then on page ""
@@ -223,7 +186,6 @@ Scenario: A new member's donation for printed statements waits until the account
   | uid | ok | member | activated | steps | task   | stepsLeft               |
   | Dee | 0  | 0      | 0         | 0     | person | preferences donate fund |
   When on page "settings/preferences"
-  And click "statements-paper"
   And click "paper-donate"
   Then see not "need-bank"
 
