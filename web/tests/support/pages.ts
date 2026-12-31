@@ -255,11 +255,11 @@ export default {
   /** The store app acts for this account, whatever the live site acts for (as after switching account on a PHP page). */
   async storeAppActsAs(app: App, who: string) { await this.appSignIn(app, who) },
 
-  /** The store app is a build that starts at demo (VITE_START_ENV=demo): the dev server writes the build's settings at the top of each module. */
+  /** The store app is a build that starts at demo (VITE_START_ENV=demo), which the dev server serves module by module. */
   async storeAppForDemo(app: App) {
     await app.page.route('**/lib/env.ts*', async r => {
       const res = await r.fetch()
-      await r.fulfill({ response: res, body: (await res.text()).replace('import.meta.env = {', 'import.meta.env = {"VITE_START_ENV": "demo", ') })
+      await r.fulfill({ response: res, body: (await res.text()).replace('import.meta.env.VITE_START_ENV', "'demo'") })
     })
   },
 
