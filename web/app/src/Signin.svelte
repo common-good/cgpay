@@ -27,7 +27,7 @@
     } catch { return { error: MESSAGES.offline } }
   }
 
-  // "demo" and "pass" (what store reviewers are told to type) go to the demo server for a fresh demo account, also in a build that starts at demo.
+  // Store reviewers are told to type "demo" and "pass".
   const isDemo = (id: string, pw: string) => id.toLowerCase() === 'demo' && pw === 'pass'
   const first = (id: string, pw: string) => isDemo(id, pw) ? go(demoSignIn(), ondemo) : go(signIn(id, pw), onsignedin)
 </script>

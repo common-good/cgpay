@@ -188,6 +188,6 @@ describe('a build that starts at demo', () => {
       expect(await secret.get('token')).toBe('demo.old')
       await d.restoreEnv()
       expect([d.START, d.env(), d.live(), d.target('real')]).toEqual(['demo', 'demo', 'https://pay.demo.commongood.earth', null])
-    } finally { vi.unstubAllEnvs() }
+    } finally { vi.unstubAllEnvs(); vi.resetModules() }
   })
 })
