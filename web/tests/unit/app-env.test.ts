@@ -176,3 +176,18 @@ describe('keepsEmail', () => {
     for (const [e, yes] of [['dev', true], ['demo', false], ['staging', false], ['beta', false], ['main', false]] as const) { ls.set('env', e); expect(keepsEmail()).toBe(yes) }
   })
 })
+
+describe('a build that starts at demo', () => {
+  it('keeps a demo sign-in where it is, now and at the next start, and has no real env to go to', async () => {
+    vi.resetModules()
+    vi.stubEnv('VITE_START_ENV', 'demo')
+    try {
+      const d = await import('../../app/src/lib/env'), { secret } = await import('../../app/src/lib/secure')
+      await secret.set('token', 'demo.old')
+      await d.switchTo('demo')
+      expect(await secret.get('token')).toBe('demo.old')
+      await d.restoreEnv()
+      expect([d.START, d.env(), d.live(), d.target('real')]).toEqual(['demo', 'demo', 'https://pay.demo.commongood.earth', null])
+    } finally { vi.unstubAllEnvs() }
+  })
+})
