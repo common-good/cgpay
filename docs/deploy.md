@@ -5,7 +5,7 @@ How the SvelteKit app is configured and deployed. Branch rules are in `CLAUDE.md
 ## Capistrano
 
 - Deploys happen from the top-level repo (not `web/`): `cap test deploy` (also `dev`, `staging`, `demo`, `beta`, `main`)
-- Releases: `cap3.cmd` (double-click on Windows) or `./cap3.sh` deploys main of cg and cgpay to main, main-standby, beta, beta-standby and demo, from the folders `cg-deploy` and `cgpay-deploy` (worktrees beside the repos). Arguments are in the header of `cap3.sh`.
+- Releases: `cap3.cmd` (double-click on Windows) or `./cap3.sh` deploys main of cg and cgpay to main, main-standby, beta, beta-standby and demo. It makes and updates its own clones in `cap3/` in your home folder, and installs their Ruby gems. `-n` does that without deploying: run it first on a new computer. Arguments are in the header of `cap3.sh`.
 - Ruby 4.0+ needed for Capistrano bundler (system Ruby 2.6 doesn't work - use `/usr/local/Cellar/ruby/4.0.3/bin/ruby`)
 
 ## Env vars
