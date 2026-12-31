@@ -46,6 +46,7 @@ GWhen('signup code emailed to {string}', async ({ app }, email: string) => t.sig
 GWhen('stale session cookie', async ({ app }) => t.staleSessionCookie(app))
 GWhen('storage full', async ({ app }) => t.storageFull(app))
 GWhen('store app acts as {string}', async ({ app }, who: string) => t.storeAppActsAs(app, who))
+GWhen('store app built for demo', async ({ app }) => t.storeAppForDemo(app))
 GWhen('store app has no account', async ({ app }) => t.storeAppNoAccount(app))
 GWhen('store app opens', async ({ app }) => t.storeAppOpens(app))
 GWhen('store app opens its home', async ({ app }) => t.storeAppOpens(app, '/#screen=home'))

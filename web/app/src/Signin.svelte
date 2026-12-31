@@ -1,7 +1,7 @@
 <script lang="ts">
   import SigninForm from '$lib/components/SigninForm.svelte'
   import { signIn, confirmCode, demoSignIn, type Reply, type Signed } from './lib/auth'
-  import { live, START } from './lib/env'
+  import { live } from './lib/env'
 
   // The store app's sign-in: the website's form, but it gets a token (kept on the phone) instead of a cookie, and it shows with no connection too.
   // msg: why the screen is here instead of what the member expected (a legacy app's link that did not work).
@@ -27,8 +27,8 @@
     } catch { return { error: MESSAGES.offline } }
   }
 
-  // "demo" and "pass" (what store reviewers are told to type) go to the demo server for a fresh demo account.
-  const isDemo = (id: string, pw: string) => START !== 'demo' && id.toLowerCase() === 'demo' && pw === 'pass'
+  // Store reviewers are told to type "demo" and "pass".
+  const isDemo = (id: string, pw: string) => id.toLowerCase() === 'demo' && pw === 'pass'
   const first = (id: string, pw: string) => isDemo(id, pw) ? go(demoSignIn(), ondemo) : go(signIn(id, pw), onsignedin)
 </script>
 

@@ -255,6 +255,14 @@ export default {
   /** The store app acts for this account, whatever the live site acts for (as after switching account on a PHP page). */
   async storeAppActsAs(app: App, who: string) { await this.appSignIn(app, who) },
 
+  /** The store app is a build that starts at demo (VITE_START_ENV=demo), which the dev server serves module by module. */
+  async storeAppForDemo(app: App) {
+    await app.page.route('**/lib/env.ts*', async r => {
+      const res = await r.fetch()
+      await r.fulfill({ response: res, body: (await res.text()).replace('import.meta.env.VITE_START_ENV', "'demo'") })
+    })
+  },
+
   async storeAppNoAccount(app: App) { await this.storeAppOpens(app) },
 
   /** The legacy app's link to /moved (with the code kept by legacyMove) opens in the store app (a phone that has it), or in the browser (one that does not). */
