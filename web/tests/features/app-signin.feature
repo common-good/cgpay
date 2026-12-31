@@ -620,6 +620,21 @@ Scenario: A reviewer types demo and pass
   And see "Hi, Demo"
   And count "app_tokens" is 0
 
+Scenario: A tester types demo and pass in an app built for demo
+  Given server is demo
+  And store app built for demo
+  And store app has no account
+  When input:
+  | identifier | password |
+  | demo       | pass     |
+  And click "btn-signin"
+  Then on page ""
+  And see "Hi, Demo"
+
+  When store app opens
+  Then on page ""
+  And see "Hi, Demo"
+
 Scenario: Demo and pass do nothing where there is no demo
   Given store app has no account
   When input:
