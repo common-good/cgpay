@@ -20,7 +20,7 @@
   <div class="auth-card stack" role="region" aria-labelledby="close-h1">
     <div class="auth-head">
       <h1 id="close-h1">Close your account</h1>
-      <p>Your CGPay app account is your Common Good account. You can close it here{app ? '' : ', or in the CGPay app (This device, then Close my account)'}.</p>
+      <p>Your CGPay app account is your Common Good account. You can close it here{app ? '' : ', or in the CGPay app (Settings, Preferences, then Close this account)'}.</p>
     </div>
 
     {#if form?.done}

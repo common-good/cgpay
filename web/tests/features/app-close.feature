@@ -3,14 +3,41 @@ Feature: Close my account in the store app
   I can close my account in the store app
   So I can leave without writing to Common Good (the app stores require a way to do it in the app).
 
-  This device has a "Close my account" item. It opens the website's close-account page, signed in from
-  the app's token. The page first says what closing does to this account, then closes it with the member's password. The rules are PHP's (Acct::close):
+  As on the website, the Preferences page (under Settings in the menu) ends with a "Close this account" link; This device, which is about
+  the phone and not the account, has none. The close-account page first says what closing does to this account, then closes it with the member's password. The rules are PHP's (Acct::close):
   an account with no transactions is deleted; any other is closed, its records kept; a positive balance goes to the bank.
 
 Background:
   Given store app has no account
 
-Rule: This device's Close my account opens the website's page, which says what closing does and closes with the password
+Rule: The way to closing the account is the Preferences page, not This device
+
+Scenario: A member finds it from the menu
+  When input:
+  | identifier | password |
+  | Dee Four   | k        |
+  And click "btn-signin"
+  And click "nav-settings"
+  Then on PHP page "settings"
+
+  When click "menu-settings-preferences"
+  Then on page "settings/preferences"
+
+  When click "close-account"
+  Then on page "close-account"
+  And see "close-plan"
+
+Scenario: This device does not offer it
+  When input:
+  | identifier | password |
+  | Dee Four   | k        |
+  And click "btn-signin"
+  And click "btn-acct-menu"
+  And click "menu-settings"
+  Then on page "settings"
+  And see not "Close my account"
+
+Rule: The website's page says what closing does and closes with the password
 
 Scenario: A member with no transactions deletes the account
   Given these "users" rows:
@@ -20,9 +47,10 @@ Scenario: A member with no transactions deletes the account
   | identifier | password |
   | Dee Four   | k        |
   And click "btn-signin"
-  And click "btn-acct-menu"
-  And click "menu-settings"
-  And click "btn-close-account"
+  Then on page ""
+
+  When on page "settings/preferences"
+  And click "close-account"
   Then on page "close-account"
   And see "close-plan"
 
@@ -48,9 +76,10 @@ Scenario: A member with a balance and a bank closes the account
   | identifier | password |
   | Dee Four   | k        |
   And click "btn-signin"
-  And click "btn-acct-menu"
-  And click "menu-settings"
-  And click "btn-close-account"
+  Then on page ""
+
+  When on page "settings/preferences"
+  And click "close-account"
   And input "input-password": "k"
   And click "btn-close"
   Then see "close-done"
@@ -69,9 +98,10 @@ Scenario: A member gives the wrong password
   | identifier | password |
   | Dee Four   | k        |
   And click "btn-signin"
-  And click "btn-acct-menu"
-  And click "menu-settings"
-  And click "btn-close-account"
+  Then on page ""
+
+  When on page "settings/preferences"
+  And click "close-account"
   And input "input-password": "wrong"
   And click "btn-close"
   Then see "close-error"
@@ -84,9 +114,10 @@ Scenario: The only manager of a company is sent to staff
   | identifier | password |
   | Bea Two    | k        |
   And click "btn-signin"
-  And click "btn-acct-menu"
-  And click "menu-settings"
-  And click "btn-close-account"
+  Then on page ""
+
+  When on page "settings/preferences"
+  And click "close-account"
   Then see "btn-close-ask"
 
   When input "input-password": "k"
@@ -95,17 +126,3 @@ Scenario: The only manager of a company is sent to staff
 
   When click "btn-close-leave"
   Then on page ""
-
-Rule: With no connection the app says closing is not available
-
-Scenario: A member opens Close my account offline
-  When input:
-  | identifier | password |
-  | Dee Four   | k        |
-  And click "btn-signin"
-  And click "btn-acct-menu"
-  And click "menu-settings"
-  And network off
-  And click "btn-close-account"
-  Then text "msg": "Not available: the internet cannot be reached right now."
-  And on page "home"

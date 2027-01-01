@@ -94,7 +94,7 @@
       </button>
     </form>
 
-    <div class="auth-foot"><p>Remembered it? <a class="link" href="/login">Sign in</a></p></div>
+    <div class="auth-foot"><p>Remembered it? <a class="link" href="/login" data-testid="lnk-signin">Sign in</a></p></div>
   </div>
 </main>
 

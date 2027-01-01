@@ -36,8 +36,8 @@
   import Tx from './Tx.svelte'
   import TxStart from './TxStart.svelte'
 
-  // The bundled screens of the store app. The live dashboard opens them with #intent=pay|charge, or with #screen=accounts, settings, feedback or signout
-  // (its account menu; feedback only fetches the app's log for the website's form); #screen=home opens the app's own home. Never with credentials, which come only from the app's store (fetched with its token).
+  // The bundled screens of the store app. The live dashboard opens them with #intent=pay|charge, or with #screen=accounts, settings, feedback, signin or signout
+  // (its account menu, and signin from its sign-in page; feedback only fetches the app's log for the website's form); #screen=home opens the app's own home. Never with credentials, which come only from the app's store (fetched with its token).
   // With intent it adds &acct=uid, the account the live site acts for, so the app can act for it too (see follow).
   // Opened with nothing (the app starting), they go on to the live dashboard when it can be reached.
   const cold = !location.hash
@@ -138,7 +138,7 @@
     await loadClock(); clock = clockOff()
     needsUpdate().then(u => { update = u; clock = clockOff() }) // in the background: a slow server must not hold up the screens, and queued payments still go out
     dropUnused().catch(() => {})
-    const hasToken = !!await token()
+    const hasToken = !!await token(), want = hash.get('screen')
     signedIn = hasToken
     if (Capacitor.isNativePlatform()) CapApp.addListener('appUrlOpen', e => { const c = movedCode(e.url); if (c) claim(c); else if (movedParam(e.url, 'n')) legacyBack = true })
     const moved = hash.get('claim') || (Capacitor.isNativePlatform() ? movedCode((await CapApp.getLaunchUrl())?.url) : '')
@@ -147,12 +147,11 @@
     if (!signedIn && await lookForLegacy()) return
     if (!signedIn) return void (screen = 'signin') // no account on the phone: skip the home screen
     // With no credentials yet the screens wait for them; otherwise check in the background, but not when the live site sent us here
-    // (it just checked the session, and a late refresh could undo an account the member is choosing now).
-    if (hasToken) { if (!device) await check(); else if (cold) check() }
+    // (it just checked the session, and a late refresh could undo an account the member is choosing now), unless its session had ended (signin).
+    if (hasToken) { if (!device || want === 'signin') await check(); else if (cold) check() }
     if (screen === 'signin') return
     acct = await current()
     if (sent && acct && acct.uid !== sent && !await follow(sent)) otherAcct = otherA?.name || 'another account'
-    const want = hash.get('screen')
     queued = await waiting()
     if (await settle()) { // a cash register opens to Charge, locked again (unless a manager's unlock is still on, coming back from the live site)
       const u = cold ? null : await unlocked(); scope = u?.scope ?? ''; since = u?.since ?? 0
@@ -467,7 +466,7 @@
 {/snippet}
 
 {#if !screen || screen === 'signin'}
-  <main data-screen={screen}>
+  <main class="under-status" data-screen={screen}>
     {#if demo}<div class="demo-banner" data-testid="demo-mark">DEMO: no money here is real</div>{/if}
     {#if screen}<Signin {onsignedin} ondemo={s => { to = 'demo'; onswitched(s) }} msg={signinMsg} />{/if}
   </main>
@@ -499,7 +498,7 @@
     {:else if screen === 'accounts'}
       <Accounts ondone={chosen} />
     {:else if screen === 'settings'}
-      <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} onclose={signedIn && !register ? () => liveTo('close-account') : undefined} />
+      <Settings co={acct?.isCo && signedIn && scope !== 'company' ? acct : null} onownerop={ownerOp} {authed} onlockoff={k => { lockOff = k; unlocking = 'settings'; screen = 'unlock' }} />
     {:else if screen === 'tx-start' && device}
       <TxStart {device} {intent} onscan={() => screen = 'scan'} ontype={() => goLive(`tx/${intent}`)} />
     {:else if screen === 'scan'}

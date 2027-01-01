@@ -19,6 +19,7 @@ const BUNDLED = `http://localhost:${process.env.E2E_APP_PORT ?? '5180'}`
 const REAL_WAIT_MAX = 5 // seconds
 
 // An element id (like btn-signin or ckNum) starts with a lowercase letter and has no spaces or punctuation except - and _.
+const STATUS_BAR = 40 // px
 const looksLikeId = (s: string) => /^[a-z][A-Za-z0-9_-]*$/.test(s)
 
 const phpBase = () => (process.env.PUBLIC_PHP_BASE_URL ?? 'http://localhost/cg/cgmembers').replace(/\/+$/, '')
@@ -80,6 +81,16 @@ export default {
 
   /** A phone-sized window, where the header's menu folds behind its button. */
   async narrowScreen(app: App) { await app.page.setViewportSize({ width: 390, height: 800 }) },
+
+  /** The phone draws its status bar over the top of the page, and says so in the safe area (a phone's edge-to-edge screen). */
+  async phoneStatusBar(app: App) {
+    const cdp = await app.page.context().newCDPSession(app.page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets: { top: STATUS_BAR } } as never)
+  },
+
+  async soBelowStatusBar(app: App, id: string) {
+    await expect.poll(async () => (await app.page.getByTestId(id).boundingBox())?.y, `below the status bar "${id}"`).toBe(STATUS_BAR)
+  },
 
   /** The browser holds this cookie with this value ("" means it holds none). */
   async soCookie(app: App, name: string, value: string) {

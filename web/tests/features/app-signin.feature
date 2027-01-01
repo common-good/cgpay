@@ -32,6 +32,35 @@ Scenario: The sign-in screen shows with no connection, and says so when asked to
   Then error "No connection. Connect to the internet to sign in."
   And on page "signin"
 
+Scenario: The DEMO bar on the sign-in screen starts below the phone's status bar
+  Given phone has a status bar
+  And store app built for demo
+  When store app has no account
+  Then on page "signin"
+  And below the status bar "demo-mark"
+
+Rule: In the app, the website's sign-in page gives way to the app's own, which signs in the app and not only the website
+
+Scenario: The website sends a signed-out visitor to sign in
+  Given store app has no account
+  When on page "settings/preferences"
+  Then on page "signin"
+  And see not "topnav"
+
+Scenario: A member still signed in to the app lands on its home
+  Given signed in as "Bea"
+  And in the store app
+  When on page "login"
+  Then on page "home"
+  And see "Hi, Bea"
+
+Scenario: A member signed out of every device signs in again
+  Given signed in as "Bea"
+  And in the store app
+  And all devices signed out for "Bea"
+  When on page "login"
+  Then on page "signin"
+
 Rule: The right password signs the app in and opens the member's dashboard
 
 Scenario: A member signs in
@@ -632,6 +661,33 @@ Scenario: A tester types demo and pass in an app built for demo
   And see "Hi, Demo"
 
   When store app opens
+  Then on page ""
+  And see "Hi, Demo"
+
+Scenario: A phone's keyboard adds a capital and a space to demo and pass
+  Given server is demo
+  And store app has no account
+  When input:
+  | identifier | password |
+  | Demo       | Pass%_   |
+  And click "btn-signin"
+  Then on page ""
+  And see "Hi, Demo"
+
+Scenario: A tester goes to Reset password and back before typing demo and pass
+  Given server is demo
+  And store app built for demo
+  And store app has no account
+  When click "lnk-reset"
+  Then on page "reset"
+
+  When click "lnk-signin"
+  Then on page "signin"
+
+  When input:
+  | identifier | password |
+  | demo       | pass     |
+  And click "btn-signin"
   Then on page ""
   And see "Hi, Demo"
 

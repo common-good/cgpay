@@ -27,8 +27,8 @@
     } catch { return { error: MESSAGES.offline } }
   }
 
-  // Store reviewers are told to type "demo" and "pass".
-  const isDemo = (id: string, pw: string) => id.toLowerCase() === 'demo' && pw === 'pass'
+  // Store reviewers are told to type "demo" and "pass" (a phone's keyboard may add a capital or a space).
+  const isDemo = (id: string, pw: string) => id.toLowerCase() === 'demo' && pw.trim().toLowerCase() === 'pass'
   const first = (id: string, pw: string) => isDemo(id, pw) ? go(demoSignIn(), ondemo) : go(signIn(id, pw), onsignedin)
 </script>
 

@@ -12,7 +12,7 @@
   let { screen = 'home', name = '', links = [], items = [], photo = null, gate, open = $bindable(false), acctOpen = $bindable(false), demo = false, banner, wide = false, onback, onclickcapture, children }: Props = $props()
 </script>
 
-<div class="frame" data-screen={screen} {onclickcapture} role="presentation">
+<div class="frame under-status" data-screen={screen} {onclickcapture} role="presentation">
   {#if demo}<div class="demo-banner" data-testid="demo-mark">DEMO: no money here is real</div>{/if}
   {@render banner?.()}
   <SiteHeader {name} {links} {items} {photo} {gate} bind:open bind:acctOpen />
@@ -27,6 +27,5 @@
 
 <style>
   .frame { min-height: 100dvh; display: flex; flex-direction: column; }
-  .frame::before { content: ''; height: env(safe-area-inset-top); background: var(--cg-navy); } /* under the phone's status bar */
   .link-button { justify-self: start; }
 </style>

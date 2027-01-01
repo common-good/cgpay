@@ -84,6 +84,6 @@
   .passcode { display: grid; gap: var(--sp-4); }
   .check { display: flex; gap: var(--sp-2); align-items: center; font-size: var(--fs-sm); }
   .auth-foot { margin-top: calc(var(--sp-5) - var(--sp-4)); }
-  .auth.app { background: var(--cg-surface); padding-top: max(var(--sp-6), env(safe-area-inset-top)); }
+  .auth.app { background: var(--cg-surface); padding-top: var(--sp-6); }
   .auth.app .auth-card { border: 0; box-shadow: none; padding: 0; }
 </style>

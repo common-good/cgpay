@@ -3,10 +3,10 @@
   import { goto } from '$app/navigation'
   import { env } from '$env/dynamic/public'
   import SigninForm from '$lib/components/SigninForm.svelte'
-  import { inApp } from '$lib/app-shell'
+  import { appUrl, inApp } from '$lib/app-shell'
 
-  let app = $state(false) // in the store app the top bar is hidden on this page (see +layout.svelte)
-  onMount(() => { app = inApp() })
+  // The store app signs in on its own screen, which gets it a token and knows the demo sign-in; this page would sign in only the website.
+  onMount(() => { if (inApp()) location.replace(appUrl({ screen: 'signin' }, env.PUBLIC_APP_URL)) })
   const phpBase = (env.PUBLIC_PHP_BASE_URL ?? '').replace(/\/$/, '')
 
   /** Post to a sign-in step; on success go home signed in. */
@@ -23,7 +23,7 @@
 </script>
 
 <main>
-  <SigninForm {app} signupHref={phpBase && phpBase + '/signup'} forgotHref="/reset"
+  <SigninForm signupHref={phpBase && phpBase + '/signup'} forgotHref="/reset"
     first={(identifier, password) => post('/api/login', { identifier, password })} second={(mfa, code, trust) => post('/api/login/confirm', { mfa, code, trust })} />
 </main>
 

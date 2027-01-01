@@ -7,7 +7,7 @@
 
   // The app's settings, kept on the phone. co: the company account in use, when its manager may choose whether it is a cash register here (the owner-operated setting).
   // authed: the password (or a manager's unlock) opened these settings; without it, turning a lock off goes to onlockoff, which asks for the password first.
-  let { co = null, onownerop, authed = false, onlockoff, onclose }: { co?: Account | null, onownerop?: (on: boolean) => Promise<boolean>, authed?: boolean, onlockoff?: (k: keyof Settings) => void, onclose?: () => void } = $props()
+  let { co = null, onownerop, authed = false, onlockoff }: { co?: Account | null, onownerop?: (on: boolean) => Promise<boolean>, authed?: boolean, onlockoff?: (k: keyof Settings) => void } = $props()
   let s = $state<Settings>(), own = $state(false), saving = $state(false), error = $state(''), multi = $state(false)
   let self = $state(false)
   onMount(async () => { [s, multi] = await Promise.all([settings(), several()]); if (co) { own = (await ownerOperated()).includes(co.uid); self = (await selfServe()).includes(co.uid) } })
@@ -48,5 +48,4 @@
       <label class="check"><input type="checkbox" data-testid="set-selfServe" checked={self} onchange={e => setSelf(e.currentTarget)} /> Self-serve: customers scan their own card and pay on this device</label>
     {/if}
   </div>
-  {#if onclose}<button class="btn btn-danger" data-testid="btn-close-account" onclick={onclose}>Close my account</button>{/if}
 {/if}
