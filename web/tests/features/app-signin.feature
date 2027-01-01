@@ -669,7 +669,7 @@ Scenario: A phone's keyboard adds a capital and a space to demo and pass
   And store app has no account
   When input:
   | identifier | password |
-  | Demo       | Pass%_   |
+  | Demo%_     | Pass%_   |
   And click "btn-signin"
   Then on page ""
   And see "Hi, Demo"
