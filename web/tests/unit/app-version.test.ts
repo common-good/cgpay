@@ -24,7 +24,7 @@ describe('app version: Android and iPhone share one number', () => {
     expect(new Set(builds).size).toBe(1)
   })
 
-  it('iPhone equals Android (name 4.30 = build 430)', () => {
+  it('iPhone equals Android (name 4.31 = build 431)', () => {
     expect(all(/MARKETING_VERSION = ([^;]+);/g, pbx)).toEqual([name, name])
     expect(all(/CURRENT_PROJECT_VERSION = ([^;]+);/g, pbx)).toEqual([String(code), String(code)])
   })
