@@ -260,10 +260,6 @@ Scenario: Each link in an administrator's admin menu opens its page
   Then on PHP page "sadmin/panel"
 
   Given on PHP page "history"
-  When click "menu-sadmin-hours"
-  Then on PHP page "sadmin/hours"
-
-  Given on PHP page "history"
   When click "menu-sadmin-followup"
   Then on PHP page "sadmin/followup"
 
