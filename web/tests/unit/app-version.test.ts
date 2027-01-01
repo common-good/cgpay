@@ -10,7 +10,7 @@ const name = `${Math.floor(code / 100)}.${String(code % 100).padStart(2, '0')}`
 
 describe('app version: Android and iPhone share one number', () => {
   it('Android versionName is computed from versionCode, not typed', () => {
-    expect(code).toBeGreaterThanOrEqual(500)
+    expect(code).toBeGreaterThan(426) // the legacy app got to 4.2.6
     expect(gradle).toMatch(/^\s*versionName\s+String\.format\("%d\.%02d",\s*versionCode\.intdiv\(100\),\s*versionCode % 100\)\s*$/m)
     expect(gradle).not.toMatch(/versionName\s+"/)
   })
@@ -24,7 +24,7 @@ describe('app version: Android and iPhone share one number', () => {
     expect(new Set(builds).size).toBe(1)
   })
 
-  it('iPhone equals Android (name 5.00 = build 500)', () => {
+  it('iPhone equals Android (name 4.30 = build 430)', () => {
     expect(all(/MARKETING_VERSION = ([^;]+);/g, pbx)).toEqual([name, name])
     expect(all(/CURRENT_PROJECT_VERSION = ([^;]+);/g, pbx)).toEqual([String(code), String(code)])
   })
